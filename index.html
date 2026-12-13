@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF6F0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141018" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Movie Spinner">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>Movie Spinner</title>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Movie Spinner</h1>
+    <div class="topbar-btns">
+      <button id="plexBtn" class="icon-btn" aria-label="Plex connection">🔌</button>
+      <button id="soundBtn" class="icon-btn" aria-label="Toggle sound">🔊</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- SPIN TAB -->
+    <section id="view-spin" class="view">
+      <div id="connectPanel" class="panel connect-panel" hidden>
+        <h2>Connect your Plex library</h2>
+        <p>Sign in with Plex and the wheel fills itself with the movies on your server. New movies show up on their own.</p>
+        <button type="button" id="connectBtn" class="primary wide">Connect Plex</button>
+      </div>
+
+      <div class="segmented" id="modeSwitch">
+        <button data-mode="unwatched">Haven’t seen</button>
+        <button data-mode="all">All movies</button>
+      </div>
+
+      <div class="wheel-wrap">
+        <div id="pointer" class="pointer" aria-hidden="true"></div>
+        <canvas id="wheel" aria-label="Movie wheel. Swipe to spin."></canvas>
+      </div>
+      <p class="hint" id="wheelHint">Swipe the wheel to spin it</p>
+      <button id="spinBtn" class="primary big">Spin</button>
+
+      <div id="spinFilterBox" class="spin-filters">
+        <div id="spinFilters" class="filters"></div>
+        <p id="spinCount" class="footnote"></p>
+      </div>
+    </section>
+
+    <!-- MOVIE NIGHTS TAB -->
+    <section id="view-week" class="view" hidden>
+      <ul id="weekList" class="week"></ul>
+      <p class="footnote center">Tap a night to pick a movie, or let it surprise you.</p>
+    </section>
+
+    <!-- MOVIES TAB -->
+    <section id="view-library" class="view" hidden>
+      <div class="lib-status">
+        <span id="libStatus" class="footnote"></span>
+        <button type="button" id="refreshBtn" class="link-btn">↻ Refresh</button>
+      </div>
+      <input id="movieFilter" class="list-filter" type="search" placeholder="🔍 Search movies" autocomplete="off" aria-label="Search movies">
+      <div class="segmented sort-switch" id="movieSort" role="group" aria-label="Sort movies">
+        <button data-sort="az">A–Z</button>
+        <button data-sort="new">Newest</button>
+        <button data-sort="year">Year</button>
+        <button data-sort="unwatched">Unwatched</button>
+      </div>
+      <ul id="movieList" class="list movies"></ul>
+    </section>
+    <p id="appVersion" class="footnote center version"></p>
+  </main>
+
+  <nav class="tabbar">
+    <button data-tab="spin"><span class="tab-ico">🎡</span><span>Spin</span></button>
+    <button data-tab="week"><span class="tab-ico">📅</span><span>Movie Nights</span></button>
+    <button data-tab="library"><span class="tab-ico">🎬</span><span>Movies</span></button>
+  </nav>
+
+  <!-- Result popup -->
+  <dialog id="resultDialog" class="card-dialog">
+    <img id="resultPoster" class="result-poster" alt="" hidden>
+    <p class="result-label">Tonight it’s…</p>
+    <p id="resultName" class="result-name"></p>
+    <p id="resultMeta" class="result-meta"></p>
+    <p id="resultSummary" class="result-summary"></p>
+    <div id="resultActions" class="stack"></div>
+  </dialog>
+
+  <!-- One movie -->
+  <dialog id="movieDialog" class="sheet">
+    <div id="movieBody"></div>
+    <div class="row sticky-row">
+      <span class="spacer"></span>
+      <button type="button" class="primary" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <!-- Pick a movie for a night -->
+  <dialog id="pickDialog" class="sheet">
+    <h3 id="pickTitle"></h3>
+    <div id="pickCurrent"></div>
+    <div class="pick-actions">
+      <button type="button" id="pickRandom" class="secondary">🎲 Surprise me</button>
+      <button type="button" id="pickClear">Clear night</button>
+    </div>
+    <input id="pickFilter" class="list-filter" type="search" placeholder="🔍 Find a movie" autocomplete="off" aria-label="Find a movie">
+    <ul id="pickList" class="list movies pick-movies"></ul>
+    <div class="row sticky-row">
+      <span class="spacer"></span>
+      <button type="button" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <!-- Plex connection -->
+  <dialog id="plexDialog" class="sheet">
+    <h3>🔌 Plex</h3>
+
+    <!-- Step 1: sign in -->
+    <div id="plexSignIn">
+      <p class="footnote">Sign in with your Plex account. Movie Spinner only reads your movie list; it never changes anything on your server.</p>
+      <button type="button" id="plexSignInBtn" class="primary wide" disabled>Sign in with Plex</button>
+      <p id="plexSignInStatus" class="footnote center" role="status"></p>
+      <details class="advanced">
+        <summary>Connect by address instead</summary>
+        <form id="plexManualForm">
+          <label>Server address
+            <input id="plexManualUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://…plex.direct:32400">
+          </label>
+          <label>Plex token
+            <input id="plexManualToken" autocomplete="off" spellcheck="false" autocapitalize="off">
+          </label>
+          <button type="submit" class="secondary wide">Connect</button>
+          <p class="footnote">When the app is on an https:// address, the server address has to be https:// too (browsers block plain http).</p>
+        </form>
+      </details>
+    </div>
+
+    <!-- Step 2: pick a server and libraries -->
+    <div id="plexPick" hidden>
+      <p class="pick-head">Server</p>
+      <div id="plexServers" class="stack"></div>
+      <p class="pick-head">Movie libraries to spin</p>
+      <div id="plexSections" class="stack"></div>
+      <p id="plexPickStatus" class="footnote center" role="status"></p>
+      <button type="button" id="plexPickSave" class="primary wide" disabled>Use these movies</button>
+    </div>
+
+    <!-- Step 3: connected -->
+    <div id="plexOn" hidden>
+      <p id="plexOnServer" class="plex-server"></p>
+      <p id="plexOnInfo" class="footnote center" role="status"></p>
+      <button type="button" id="plexRefresh" class="primary wide">↻ Refresh now</button>
+      <button type="button" id="plexChange" class="secondary wide">Change server or libraries</button>
+      <p class="footnote">The list updates by itself when you open the app, when you come back to it, and every few minutes while it’s open.</p>
+      <button type="button" id="plexSignOut" class="danger wide">Sign out of Plex</button>
+    </div>
+
+    <div class="row">
+      <span class="spacer"></span>
+      <button type="button" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
