@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 1; // keep in step with CACHE in sw.js
+const APP_VERSION = 2; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -628,7 +628,7 @@ function posterUrl(m, width = 92) {
   const q = new URLSearchParams({
     width, height: Math.round(width * 1.5), minSize: 1, upscale: 1, url: m.th, 'X-Plex-Token': plex.server.token,
   });
-  return `${uri}/photo/:/transcode?${q}`;
+  return via(`${uri}/photo/:/transcode?${q}`);
 }
 const thumbHtml = (m, w = 92) => {
   const src = m && posterUrl(m, w);
@@ -839,16 +839,27 @@ function plexTv(path, { method = 'GET', token = plex.userToken, params = {} } = 
   return fetchJson(`${PLEX_TV}/${path}?${q}`, { method });
 }
 
+/* --- The relay --- */
+// Plex servers only let Plex's own website (and localhost) read from them in a browser.
+// So when the app runs from GitHub Pages, calls to your server go through a tiny free
+// Cloudflare Worker (relay/worker.js) that passes them along. On localhost we talk direct.
+const RELAY_URL = 'https://movie-spinner-relay.dinnerspinner.workers.dev';
+const useRelay = !['localhost', '127.0.0.1'].includes(location.hostname);
+const via = (url) => (useRelay ? `${RELAY_URL}/pms?u=${encodeURIComponent(url)}` : url);
+
 /* --- Finding a way to reach the server --- */
 // Plex lists several addresses for a server (home network, internet, Plex relay).
 // We try them all at once and keep the first that answers.
+// Through the relay only internet addresses work (it can't see inside your home network).
 const pageIsHttps = location.protocol === 'https:';
 function usableConns(server) {
-  return server.conns.filter((c) => !pageIsHttps || c.uri.startsWith('https:'))
+  return server.conns.filter((c) => (useRelay
+    ? !c.local && /^https:\/\/[^/]+\.plex\.direct(:\d+)?$/.test(c.uri)
+    : !pageIsHttps || c.uri.startsWith('https:')))
     .sort((a, b) => (a.relay - b.relay) || (b.local - a.local));
 }
 async function probe(uri, id, timeout) {
-  const j = await fetchJson(`${uri}/identity`, { timeout });
+  const j = await fetchJson(via(`${uri}/identity`), { timeout });
   const got = j.MediaContainer && j.MediaContainer.machineIdentifier;
   if (id && got && got !== id) throw new Error('different server');
   return { uri, id: got };
@@ -858,13 +869,14 @@ async function findConnection(server) {
     try { return (await probe(server.uri, server.id, 4000)).uri; } catch (e) { /* try the rest */ }
   }
   const conns = usableConns(server);
-  if (!conns.length) throw new Error(pageIsHttps ? 'This server has no secure (https) address' : 'No address for this server');
+  if (!conns.length) throw new Error(useRelay ? NOT_REACHABLE : 'No address for this server');
   try {
-    return (await Promise.any(conns.map((c) => probe(c.uri, server.id, 8000)))).uri;
+    return (await Promise.any(conns.map((c) => probe(c.uri, server.id, 12000)))).uri;
   } catch (e) {
-    throw new Error('Can’t reach your Plex server right now');
+    throw new Error(useRelay ? NOT_REACHABLE : 'Can’t reach your Plex server right now');
   }
 }
+const NOT_REACHABLE = 'Can’t reach your Plex server from outside your home. In Plex settings, turn on Remote Access, or under Network turn on “Enable Relay”';
 let connChecked = false; // found a working address this session
 async function serverUri() {
   if (connChecked && plex.server.uri) return plex.server.uri;
@@ -878,11 +890,11 @@ async function serverUri() {
 async function pms(path, params = {}) {
   const q = new URLSearchParams({ ...params, 'X-Plex-Token': plex.server.token }).toString();
   try {
-    return await fetchJson(`${await serverUri()}${path}?${q}`, { timeout: 30000 });
+    return await fetchJson(via(`${await serverUri()}${path}?${q}`), { timeout: 30000 });
   } catch (e) {
     if (e.auth || !connChecked) throw e;
     connChecked = false;
-    return fetchJson(`${await serverUri()}${path}?${q}`, { timeout: 30000 });
+    return fetchJson(via(`${await serverUri()}${path}?${q}`), { timeout: 30000 });
   }
 }
 
@@ -1070,7 +1082,7 @@ async function choosePickServer(id) {
   try {
     pick.server.uri = await findConnection(pick.server);
     const q = new URLSearchParams({ 'X-Plex-Token': pick.server.token });
-    const j = await fetchJson(`${pick.server.uri}/library/sections?${q}`);
+    const j = await fetchJson(via(`${pick.server.uri}/library/sections?${q}`));
     if (pick.server.id !== id) return; // tapped another server meanwhile
     pick.sectionList = ((j.MediaContainer && j.MediaContainer.Directory) || [])
       .filter((d) => d.type === 'movie').map((d) => ({ key: String(d.key), title: d.title }));
@@ -1080,7 +1092,7 @@ async function choosePickServer(id) {
   } catch (e) {
     if (pick.server.id !== id) return;
     $('#plexSections').innerHTML = `<p class="footnote center">${esc(e.message === 'Failed to fetch' ? 'Can’t reach this server' : e.message)}.
-      ${pageIsHttps ? 'Make sure Remote Access or “Secure connections” is on in Plex settings.' : ''}</p>
+</p>
       <button type="button" class="secondary" data-retry="${esc(id)}">Try again</button>`;
   }
 }
@@ -1129,6 +1141,7 @@ $('#plexManualForm').addEventListener('submit', async (e) => {
   if (!url || !token) { status.textContent = 'Enter both the address and the token.'; return; }
   if (!/^https?:\/\//i.test(url)) url = `${pageIsHttps ? 'https' : 'http'}://${url}`;
   if (pageIsHttps && url.startsWith('http:')) { status.textContent = 'The address needs to start with https://'; return; }
+  if (useRelay && !/\.plex\.direct(:\d+)?$/.test(new URL(url).host)) { status.textContent = 'Use the server’s https://….plex.direct:port address (from Plex).'; return; }
   status.textContent = 'Connecting…';
   try {
     const { id } = await probe(url, '', 8000);

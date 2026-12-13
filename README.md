@@ -16,12 +16,21 @@ Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay
 
 ## Plex connection (🔌 button)
 **Sign in with Plex** opens Plex's own sign-in page; approve Movie Spinner and come back. Then choose your
-server and which movie libraries to spin. The phone talks straight to plex.tv and your Plex server:
-there is no relay or middle server, and the app only reads your library (it never changes anything).
+server and which movie libraries to spin. The app only reads your library (it never changes anything).
 
-It picks the best way to reach your server by itself: your home network first, then the internet
-(needs Remote Access on in Plex), then Plex's relay. When the app is served over https it can only use Plex's
-secure `plex.direct` addresses, which Plex sets up automatically.
+## Relay (`relay/`)
+Plex servers only let Plex's own website (and `localhost`) read from them in a browser, so the live app
+can't talk to your server directly. Calls to your server go through a tiny Cloudflare Worker on the free plan,
+https://movie-spinner-relay.dinnerspinner.workers.dev, which passes them along. It only answers the app's own
+address (`ALLOWED_ORIGINS` in `relay/worker.js`), only for Plex `*.plex.direct` servers, and only for the
+read-only paths the app uses (movie list, library list, posters). Nothing is stored. Sign-in (plex.tv) goes direct.
+
+Because the relay is on the internet, your server needs **Remote Access** on, or **Enable Relay** on
+(Plex settings → Network; it's on by default). When the app runs on `localhost` it skips the relay.
+
+    cd relay && npm install     # first time only
+    npx wrangler dev            # run locally
+    npx wrangler deploy         # publish changes
 
 **Staying up to date**: the movie list reloads from Plex when the app opens, when you switch back to it
 (if it's been over a minute), every 5 minutes while it's open, and when you tap ↻ Refresh. New movies show up
