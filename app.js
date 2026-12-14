@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 7; // keep in step with CACHE in sw.js
+const APP_VERSION = 8; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -591,10 +591,8 @@ function showResult(k) {
 }
 function resultButtons(m) {
   $('#resultActions').innerHTML = `
-    <button class="primary" data-res="tonight">🍿 Watch it tonight</button>
-    <button data-res="days">📅 Plan for another night</button>
+    <button class="primary" data-res="watchlist">＋ Add to watchlist</button>
     <button data-res="similar">🔎 Find similar</button>
-    <a class="btn plex" href="${plexWebUrl(m)}" target="_blank" rel="noopener">▶ Open in Plex</a>
     <button data-res="again">Spin again</button>
     <button data-res="close">Done</button>`;
 }
@@ -632,14 +630,66 @@ $('#resultActions').addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.res === 'days') { showResultDays(); return; }
   if (b.dataset.res === 'similar') { if (m) showSimilar(m); return; }
+  if (b.dataset.res === 'watchlist') { if (m) addToWatchlist(m, b); return; }
   if (b.dataset.res === 'back') { $('.result-label').textContent = 'Tonight it’s…'; resultButtons(m); return; }
   dlg.close();
-  if (b.dataset.res === 'tonight' && m) {
-    planMovie(dayKey(new Date()), m);
-    toast('Planned for tonight 🍿');
-  }
   if (b.dataset.res === 'again') { reshuffle(); $('#spinBtn').click(); }
 });
+
+/* ================= Plex watchlist ================= */
+// Your Plex account's watchlist lives on Plex's "Discover" service, which lets any
+// website call it. It needs Plex's own id for the movie (from the plex://movie/… guid).
+const DISCOVER = 'https://discover.provider.plex.tv';
+const watchlistToken = () => plex.userToken || (plex.server && plex.server.token) || '';
+
+async function discoverFetch(path, params = {}, method = 'GET') {
+  const q = new URLSearchParams({
+    ...params,
+    'X-Plex-Product': PRODUCT,
+    'X-Plex-Client-Identifier': plex.clientId,
+    'X-Plex-Token': watchlistToken(),
+  });
+  const res = await fetch(`${DISCOVER}${path}?${q}`, {
+    method, headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000),
+  });
+  if (res.status === 401) throw Object.assign(new Error('signed out'), { auth: true });
+  if (!res.ok) throw new Error(`Plex answered ${res.status}`);
+  const text = await res.text();
+  return text ? JSON.parse(text) : {};
+}
+
+// Plex's id for a movie: from its guid, or (older agent-matched movies) by title and year.
+async function discoverId(m) {
+  const g = /^plex:\/\/movie\/([0-9a-f]+)/i.exec(m.gu || '');
+  if (g) return g[1];
+  const j = await discoverFetch('/library/search', {
+    query: m.t, limit: 10, searchTypes: 'movies', searchProviders: 'discover', includeMetadata: 1,
+  });
+  const found = [];
+  for (const group of (j.MediaContainer && j.MediaContainer.SearchResults) || []) {
+    for (const r of group.SearchResult || []) if (r.Metadata) found.push(r.Metadata);
+  }
+  const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const movies = found.filter((x) => x.type === 'movie' && x.ratingKey);
+  const hit = movies.find((x) => norm(x.title) === norm(m.t) && (!m.y || Math.abs((x.year || 0) - m.y) <= 1))
+    || movies.find((x) => norm(x.title) === norm(m.t));
+  return hit ? String(hit.ratingKey) : '';
+}
+
+async function addToWatchlist(m, btn) {
+  if (!watchlistToken()) { toast('Sign in to Plex first'); return; }
+  btn.disabled = true;
+  try {
+    const id = await discoverId(m);
+    if (!id) { toast('Plex couldn’t find this movie to add'); return; }
+    await discoverFetch('/actions/addToWatchlist', { ratingKey: id }, 'PUT');
+    btn.textContent = '✓ On your watchlist';
+    toast('Added to your Plex watchlist');
+  } catch (e) {
+    btn.disabled = false;
+    toast(e.auth ? 'Plex sign-in expired. Sign out and back in.' : 'Couldn’t reach Plex. Try again.');
+  }
+}
 
 /* ================= Find similar (plain rules + Plex's own list, no AI) ================= */
 // Plex's "similar" list for a movie, kept to movies in your library. Empty if Plex has none.
@@ -1005,6 +1055,7 @@ function rtScores(x) {
 function toMovie(x, section) {
   return {
     k: String(x.ratingKey),
+    gu: x.guid || '',
     t: x.title || 'Untitled',
     st: x.titleSort || '',
     y: x.year || 0,
