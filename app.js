@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 16; // keep in step with CACHE in sw.js
+const APP_VERSION = 17; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -444,12 +444,26 @@ async function playVcr() {
 
 /* The picked movie's VHS box sits above the VCR; tap it for the details. */
 const vhsSlot = $('#vhsSlot');
+// Spine and frame colors seen on real sleeves: [sleeve, ink]
+const SLEEVES = [
+  ['#111111', '#f2efe6'], ['#111111', '#e8c547'], ['#111111', '#d8332b'],
+  ['#ece7d8', '#b3121b'], ['#ece7d8', '#1c1c1c'], ['#1d2c63', '#f2efe6'],
+  ['#7a1114', '#f4e3a8'], ['#b9babc', '#151515'], ['#16402c', '#f2efe6'],
+];
 function fillVhsBox(k) {
   const m = movieByKey(k);
   if (!m) return;
   $('#vhsBox').dataset.k = k;
   $('#vhsBox').setAttribute('aria-label', `${m.t}. Tap for details.`);
   $('#vhsTitle').textContent = m.t;
+  // Each movie gets its own printed sleeve: a spine color and a layout, the same every time.
+  const h = [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const [sleeve, ink] = SLEEVES[h % SLEEVES.length];
+  const box = $('#vhsBox');
+  box.style.setProperty('--sleeve', sleeve);
+  box.style.setProperty('--ink', ink);
+  box.classList.toggle('framed', (h >> 4) % 3 === 0);
+  $('#vhsCatNo').textContent = String(10000 + (h % 89999));
   const img = $('#vhsPoster');
   const noArt = $('#vhsNoArt');
   const src = posterUrl(m, 400);
