@@ -1,14 +1,14 @@
 # Movie Spinner
 
-An iPhone-friendly PWA: swipe the wheel to pick a movie from your Plex library, and plan movie nights.
+An iPhone-friendly PWA: press PLAY on a retro VCR to pick a movie from your Plex library, and plan movie nights.
 Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay for. A sibling of Dinner Spinner.
 
 ## Features
-- **Spin tab**: flick the wheel (or tap Spin). "Haven't seen" spins only movies you haven't watched in Plex;
-  "All movies" spins everything. Filter chips narrow it by genre, length, decade, and family ratings (G/PG).
-  Big libraries show a random 16 matching movies on the wheel (🔀 Shuffle draws a new 16), so every matching
-  movie has the same chance. The result shows the poster, year, runtime, rating and plot, with
-  **Watch it tonight**, **Plan for another night** and **Open in Plex**.
+- **Spin tab**: press PLAY (or tap the VCR). It searches through your movies on its green display, slows
+  down, and the tray pops up with the pick's tape, with tape-motor and eject sounds made in the browser.
+  "Haven't seen" picks only movies you haven't watched in Plex; "All movies" picks from everything. Filter
+  chips narrow it by genre, length, decade and Rotten Tomatoes score. The result shows the poster, year,
+  runtime and plot, with **Spin again**, **Find similar** and **Add to watchlist**.
 - **Movie Nights tab**: the next 7 nights. Tap one to pick a movie (search), 🎲 Surprise me, or clear it.
 - **Movies tab**: your whole Plex movie list with posters, search, and sort (A–Z, Newest, Year, Unwatched).
   Movies added in the last 14 days get a **New** tag. Tap a movie to read about it, open it in Plex, plan it,

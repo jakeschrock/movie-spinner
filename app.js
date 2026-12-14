@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 12; // keep in step with CACHE in sw.js
+const APP_VERSION = 13; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -135,7 +135,7 @@ const metaLine = (m, score = true) => [m.y, runtime(m.d), m.r,
 function showTab(tab) {
   $$('.view').forEach((v) => { v.hidden = v.id !== `view-${tab}`; });
   $$('.tabbar button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
-  if (tab === 'spin') { renderSpin(); resizeWheel(); }
+  if (tab === 'spin') renderSpin();
   if (tab === 'week') renderWeek();
   if (tab === 'library') renderMovieList();
   window.scrollTo(0, 0);
@@ -151,34 +151,97 @@ function unlockAudio() {
   }
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
 }
-function tickSound() {
-  if (!state.sound || !audioCtx) return;
-  const t = audioCtx.currentTime;
+// VCR noises, made on the fly with Web Audio (no sound files).
+let noiseBuf = null;
+function noise() {
+  if (!noiseBuf) {
+    noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuf;
+  return src;
+}
+const soundOn = () => state.sound && audioCtx;
+// A short filtered click: relays, keys, the counter flipping.
+function clickSound(at = 0, vol = 0.12, freq = 2400) {
+  if (!soundOn()) return;
+  const t = audioCtx.currentTime + at;
+  const n = noise();
+  const f = audioCtx.createBiquadFilter();
+  f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 3;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  n.connect(f).connect(g).connect(audioCtx.destination);
+  n.start(t, Math.random() * 0.5);
+  n.stop(t + 0.04);
+}
+// A low thud, for the tray hitting its stop.
+function thudSound(at = 0, vol = 0.35, from = 150, to = 55) {
+  if (!soundOn()) return;
+  const t = audioCtx.currentTime + at;
   const o = audioCtx.createOscillator();
   const g = audioCtx.createGain();
-  o.type = 'triangle';
-  o.frequency.value = 1400;
-  g.gain.setValueAtTime(0.08, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+  o.type = 'sine';
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + 0.16);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
   o.connect(g).connect(audioCtx.destination);
   o.start(t);
-  o.stop(t + 0.04);
+  o.stop(t + 0.22);
 }
-function dingSound() {
-  if (!state.sound || !audioCtx) return;
+function keySound() { clickSound(0, 0.18, 1800); thudSound(0.01, 0.12, 220, 120); }
+// The tray springing up: latch click, spring, thud, a little rattle.
+function ejectSound() {
+  clickSound(0, 0.2, 3000);
+  clickSound(0.05, 0.08, 1200);
+  thudSound(0.12, 0.4);
+  clickSound(0.2, 0.06, 2000);
+  clickSound(0.27, 0.04, 2600);
+}
+// The tray pushed back down.
+function loadSound() { clickSound(0, 0.1, 1500); thudSound(0.38, 0.25, 120, 60); clickSound(0.4, 0.12, 2200); }
+// Tape motor and heads whirring while it searches. setRate(0..1) slows it down.
+function motorSound() {
+  if (!soundOn()) return { setRate() {}, stop() {} };
   const t = audioCtx.currentTime;
-  [880, 1320].forEach((f, i) => {
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.type = 'sine';
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t + i * 0.09);
-    g.gain.exponentialRampToValueAtTime(0.15, t + i * 0.09 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.5);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(t + i * 0.09);
-    o.stop(t + i * 0.09 + 0.55);
-  });
+  const out = audioCtx.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(1, t + 0.15);
+  out.connect(audioCtx.destination);
+  const hum = audioCtx.createOscillator();
+  hum.type = 'sawtooth';
+  hum.frequency.value = 70;
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 320;
+  const humG = audioCtx.createGain();
+  humG.gain.value = 0.06;
+  hum.connect(lp).connect(humG).connect(out);
+  const whir = noise();
+  whir.loop = true;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.5;
+  const whirG = audioCtx.createGain();
+  whirG.gain.value = 0.07;
+  whir.connect(bp).connect(whirG).connect(out);
+  hum.start(t);
+  whir.start(t);
+  return {
+    setRate(r) {
+      const now = audioCtx.currentTime;
+      hum.frequency.setTargetAtTime(40 + 40 * r, now, 0.05);
+      bp.frequency.setTargetAtTime(500 + 1100 * r, now, 0.05);
+    },
+    stop() {
+      const now = audioCtx.currentTime;
+      out.gain.setTargetAtTime(0.0001, now, 0.05);
+      hum.stop(now + 0.3);
+      whir.stop(now + 0.3);
+    },
+  };
 }
 function renderSoundBtn() { $('#soundBtn').textContent = state.sound ? 'SOUND ON' : 'MUTE'; }
 $('#soundBtn').addEventListener('click', () => {
@@ -253,21 +316,11 @@ $('#spinCount').addEventListener('click', (e) => {
   }
 });
 
-/* ================= Wheel ================= */
-// VCR on-screen look: blues with a yellow slice now and then.
-const COLORS = [
-  { bg: '#3448D8', fg: '#FFFFFF' },
-  { bg: '#1F30B8', fg: '#FFFFFF' },
-  { bg: '#4A5EE6', fg: '#FFFFFF' },
-  { bg: '#FFE14D', fg: '#1A2BB4' },
-  { bg: '#2638C6', fg: '#FFFFFF' },
-  { bg: '#3F53DF', fg: '#FFFFFF' },
-];
-const WHEEL_FONT = 'VT323, "Courier New", monospace';
-// Every matching movie gets a slice, in random order. With hundreds the slices are too thin
-// for names, so names only appear once filters narrow it down; the hint shows the movie
-// under the pointer while it spins.
-let wheelSample = null; // the movies on the wheel right now
+/* ================= VCR (picks the movie) ================= */
+// Every matching movie is in the pool, in random order. PLAY shuttles through titles on
+// the display, slows down, then the tray pops up with the pick's tape.
+let wheelSample = null; // the movies in the pool right now
+let spinning = false;
 
 function wheelItems() {
   if (!wheelSample) {
@@ -282,273 +335,115 @@ function wheelItems() {
 }
 function reshuffle() {
   wheelSample = null;
-  lastIndex = -1;
   renderSpinFilters();
   drawWheel();
 }
 
-const canvas = $('#wheel');
-const ctx = canvas.getContext('2d');
-let rotation = 0;     // radians
-let velocity = 0;     // radians per ms
-let spinning = false;
-let dragging = false;
-let rafId = 0;
-let lastAngle = 0;
-let samples = [];
-let dragTravel = 0;
-let lastIndex = -1;
-let lastTick = 0;
-
-const FRICTION = 0.9984;     // velocity multiplier per ms
-const STOP_SPEED = 0.00012;  // rad/ms
-const MIN_FLICK = 0.003;     // below this a release doesn't spin
-
-function resizeWheel() {
-  const size = canvas.clientWidth;
-  if (!size) return;
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
-  drawWheel();
-}
-
-function colorFor(i, n) {
-  let c = i % COLORS.length;
-  if (n > 1 && i === n - 1 && c === 0) c = 1; // last slice shouldn't match the first
-  return COLORS[c];
-}
-
-function fitText(text, maxWidth) {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
-  return t + '…';
-}
+const vcr = $('#vcr');
+const tray = $('#vcrTray');
+$('#vcrChans').innerHTML = Array.from({ length: 12 }, (_, i) => `<span>${i + 2}</span>`).join('');
+const chans = $$('#vcrChans span');
+const pad4 = (n) => String(n % 10000).padStart(4, '0');
 
 function emptyWheelText() {
-  if (!isConnected()) return 'Connect Plex first';
-  if (!lib.movies.length) return 'Loading movies…';
-  return 'No movies match';
+  if (!isConnected()) return 'Connect Plex';
+  if (!lib.movies.length) return 'Loading…';
+  return 'No match';
 }
 
+// The resting display: how many movies are in the pool.
 function drawWheel() {
-  const items = wheelItems();
-  const n = items.length;
-  const w = canvas.width;
-  const r = w / 2;
-  const dpr = window.devicePixelRatio || 1;
-  if (w < 40 * dpr) return; // not laid out yet (tab hidden)
-  ctx.clearRect(0, 0, w, w);
-
-  if (n === 0) {
-    ctx.fillStyle = '#2234C2';
-    ctx.beginPath();
-    ctx.arc(r, r, r, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3 * dpr;
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `${24 * dpr}px ${WHEEL_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(emptyWheelText().toUpperCase(), r, r);
-    return;
-  }
-
-  const arc = TAU / n;
-  const fontPx = labelPx(n);
-  const labels = fontPx >= 10 * dpr;
-
-  ctx.save();
-  ctx.translate(r, r);
-  ctx.rotate(rotation);
-  for (let i = 0; i < n; i++) {
-    const { bg, fg } = colorFor(i, n);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, r, i * arc, (i + 1) * arc);
-    ctx.closePath();
-    ctx.fillStyle = bg;
-    ctx.fill();
-    if (n > 1 && labels) {
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.stroke();
-    }
-    if (!labels) continue;
-    ctx.save();
-    ctx.rotate(i * arc + arc / 2);
-    ctx.fillStyle = fg;
-    ctx.font = `${Math.round(fontPx * 1.25)}px ${WHEEL_FONT}`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(fitText(items[i].name.toUpperCase(), r * 0.66), r - 14 * dpr, 0);
-    ctx.restore();
-  }
-  ctx.restore();
-
-  // Rim
-  ctx.beginPath();
-  ctx.arc(r, r, r - 2 * dpr, 0, TAU);
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 4 * dpr;
-  ctx.stroke();
-
-  // Hub
-  ctx.beginPath();
-  ctx.arc(r, r, r * 0.13, 0, TAU);
-  ctx.fillStyle = '#1A2BB4';
-  ctx.fill();
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 3 * dpr;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(r, r, r * 0.05, 0, TAU);
-  ctx.fillStyle = '#FFE14D';
-  ctx.fill();
-}
-
-// Which slice is under the pointer (top of the wheel)?
-// Name size for n slices; names need the slice about as tall as the text where it sits.
-function labelPx(n) {
-  const dpr = window.devicePixelRatio || 1;
-  return Math.min(20 * dpr, (220 / n + 6) * dpr, (TAU / n) * ((canvas.width || 340 * dpr) / 2) * 0.6); // before layout, guess a phone-size wheel
-}
-const wheelLabels = () => labelPx(wheelItems().length) >= 10 * (window.devicePixelRatio || 1);
-
-function indexUnderPointer(n) {
-  const arc = TAU / n;
-  const a = (((-Math.PI / 2 - rotation) % TAU) + TAU) % TAU;
-  return Math.min(n - 1, Math.floor(a / arc));
-}
-
-function checkTick() {
+  if (spinning) return;
   const n = wheelItems().length;
-  if (!n) return;
-  const idx = indexUnderPointer(n);
-  if (idx !== lastIndex) {
-    if (lastIndex !== -1 && spinning && !wheelLabels()) {
-      $('#wheelHint').textContent = wheelItems()[idx].name;
-    }
-    const now = performance.now();
-    if (lastIndex !== -1 && now - lastTick > 45) { // at most ~20 ticks a second
-      lastTick = now;
-      tickSound();
-      const p = $('#pointer');
-      p.classList.remove('flick');
-      void p.offsetWidth; // restart animation
-      p.classList.add('flick');
-    }
-    lastIndex = idx;
-  }
+  $('#vcrMode').textContent = tray.classList.contains('up') ? 'EJECT ⏏' : 'STOP ■';
+  $('#vcrCount').textContent = state.wheelMode === 'all' ? 'CH01' : 'CH02';
+  $('#vcrBig').textContent = n ? `${n} ${n === 1 ? 'MOVIE' : 'MOVIES'}` : emptyWheelText();
+  chans.forEach((c, i) => c.classList.toggle('on', i === (state.wheelMode === 'all' ? 0 : 1)));
 }
 
-function angleAt(e) {
-  const rect = canvas.getBoundingClientRect();
-  return Math.atan2(e.clientY - (rect.top + rect.height / 2), e.clientX - (rect.left + rect.width / 2));
+// Big title on the label; long ones shrink, then wrap to two lines.
+function fitTapeTitle() {
+  const el = $('#vcrTitle');
+  const box = el.parentElement.clientHeight;
+  el.classList.remove('two');
+  let s = Math.round(box * 0.5);
+  el.style.fontSize = `${s}px`;
+  while (el.scrollWidth > el.clientWidth && s > box * 0.3) el.style.fontSize = `${--s}px`;
+  if (el.scrollWidth <= el.clientWidth) return;
+  el.classList.add('two');
+  s = Math.round(box * 0.4);
+  el.style.fontSize = `${s}px`;
+  while ((el.scrollHeight > box * 0.95 || el.scrollWidth > el.clientWidth) && s > 6) el.style.fontSize = `${--s}px`;
 }
 
-function startSpin(v) {
-  velocity = v;
-  spinning = true;
-  $('#wheelHint').textContent = 'Spinning…';
-  setOsdMode('FF ▶▶');
-  let last = performance.now();
-  cancelAnimationFrame(rafId);
-  const step = (now) => {
-    const dt = Math.min(now - last, 50);
-    last = now;
-    rotation += velocity * dt;
-    const f = Math.abs(velocity) < 0.004 ? FRICTION - 0.0006 : FRICTION; // settle naturally
-    velocity *= Math.pow(f, dt);
-    drawWheel();
-    checkTick();
-    if (Math.abs(velocity) < STOP_SPEED) {
-      spinning = false;
-      setOsdMode('PLAY ▶');
-      finishSpin();
-      return;
-    }
-    rafId = requestAnimationFrame(step);
-  };
-  rafId = requestAnimationFrame(step);
-}
-
-function finishSpin() {
-  rotation %= TAU;
+async function playVcr() {
   const items = wheelItems();
-  if (!items.length) return;
-  const winner = items[indexUnderPointer(items.length)];
-  $('#wheelHint').textContent = 'Swipe the wheel to spin it';
-  dingSound();
-  if (navigator.vibrate) navigator.vibrate(40);
-  showResult(winner.id);
-}
-
-canvas.addEventListener('pointerdown', (e) => {
-  if (!wheelItems().length) return;
-  unlockAudio();
-  cancelAnimationFrame(rafId);
-  spinning = false;
-  setOsdMode('PLAY ▶');
-  dragging = true;
-  canvas.setPointerCapture(e.pointerId);
-  lastAngle = angleAt(e);
-  dragTravel = 0;
-  samples = [{ t: performance.now(), rot: rotation }];
-});
-
-canvas.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  const a = angleAt(e);
-  let d = a - lastAngle;
-  if (d > Math.PI) d -= TAU;
-  if (d < -Math.PI) d += TAU;
-  rotation += d;
-  dragTravel += Math.abs(d);
-  lastAngle = a;
-  const now = performance.now();
-  samples.push({ t: now, rot: rotation });
-  while (samples.length > 2 && now - samples[0].t > 100) samples.shift();
-  drawWheel();
-  checkTick();
-});
-
-function endDrag() {
-  if (!dragging) return;
-  dragging = false;
-  const now = performance.now();
-  const first = samples[0];
-  const last = samples[samples.length - 1];
-  const dt = Math.max(last.t - first.t, 1);
-  let v = (last.rot - first.rot) / dt;
-  if (now - last.t > 80) v = 0; // finger paused before lifting: no flick
-
-  if (Math.abs(v) < MIN_FLICK) {
-    $('#wheelHint').textContent = dragTravel < 0.05 ? 'Swipe the wheel to spin it' : 'Give it a harder flick!';
-    return;
-  }
-  const speed = Math.min(Math.max(Math.abs(v), 0.018), 0.06) * (0.9 + Math.random() * 0.2);
-  startSpin(Math.sign(v) * speed);
-}
-canvas.addEventListener('pointerup', endDrag);
-canvas.addEventListener('pointercancel', endDrag);
-
-$('#spinBtn').addEventListener('click', () => {
-  if (!wheelItems().length) {
+  if (!items.length) {
     if (!isConnected()) openPlex();
     else toast(lib.movies.length ? 'No movies match those filters' : 'Still loading your movies…');
     return;
   }
   if (spinning) return;
   unlockAudio();
-  startSpin(0.035 + Math.random() * 0.02);
-});
+  spinning = true;
+  keySound();
+  $('#vcrPlayKey').classList.add('down');
+  $('#wheelHint').textContent = 'Searching…';
 
-if ('ResizeObserver' in window) new ResizeObserver(resizeWheel).observe(canvas);
-window.addEventListener('resize', resizeWheel);
+  if (tray.classList.contains('up')) { // put the last tape away first
+    tray.classList.remove('up');
+    $('#vcrMode').textContent = 'LOAD';
+    loadSound();
+    await sleep(500);
+  }
+
+  const winner = items[Math.floor(Math.random() * items.length)];
+  setOsdMode('SEARCH ▶▶');
+  $('#vcrMode').textContent = 'SEARCH ▶▶';
+  $('#vcrRec').classList.add('on');
+  vcr.classList.add('running');
+  const motor = motorSound();
+  const steps = 24;
+  let counter = Math.floor(Math.random() * 3000);
+  for (let i = 0; i < steps; i++) {
+    const show = i === steps - 1 ? winner : items[Math.floor(Math.random() * items.length)];
+    $('#vcrBig').textContent = show.name;
+    counter += 37 + i * 11;
+    $('#vcrCount').textContent = pad4(counter);
+    chans.forEach((c, j) => c.classList.toggle('on', j === i % chans.length));
+    clickSound(0, 0.05 + 0.05 * (i / steps), 2600);
+    motor.setRate(1 - i / steps);
+    await sleep(40 + i * i * 0.6);
+  }
+  motor.stop();
+  vcr.classList.remove('running');
+  $('#vcrRec').classList.remove('on');
+  $('#vcrPlayKey').classList.remove('down');
+
+  // Pop the tray up with the tape.
+  $('#vcrTitle').textContent = winner.name;
+  fitTapeTitle();
+  $('#vcrMode').textContent = 'EJECT ⏏';
+  await sleep(220);
+  tray.classList.add('up');
+  ejectSound();
+  vcr.classList.remove('thunk');
+  void vcr.offsetWidth; // restart the jolt
+  vcr.classList.add('thunk');
+  if (navigator.vibrate) navigator.vibrate(40);
+  setOsdMode('PLAY ▶');
+  $('#wheelHint').textContent = 'Press PLAY to pick a movie';
+  await sleep(1200); // let the tape sit there a moment
+  spinning = false;
+  drawWheel();
+  showResult(winner.id);
+}
+
+$('#spinBtn').addEventListener('click', playVcr);
+vcr.addEventListener('click', playVcr);
+vcr.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playVcr(); }
+});
 
 /* ================= Mode switch ================= */
 function renderSpin() {
@@ -1381,11 +1276,10 @@ function renderOsdClock() {
   const h = d.getHours();
   const mon = d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
   $('#osdClock').textContent = `${h < 12 ? 'AM' : 'PM'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${mon}.${d.getDate()}`;
+  $('#vcrClock').textContent = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 renderOsdClock();
 setInterval(renderOsdClock, 15000);
-// The wheel is drawn on a canvas, so redraw once the pixel font has loaded.
-if (document.fonts) document.fonts.load(`20px ${WHEEL_FONT}`).then(drawWheel).catch(() => {});
 
 /* ================= Boot ================= */
 renderSoundBtn();
