@@ -495,11 +495,12 @@ button.big { font-size: 34px; padding: 8px 40px; border-radius: 0; letter-spacin
 .hint { color: #FFFFFF; font-size: 21px; text-transform: uppercase; }
 
 /* Filters read like a VCR setup menu */
-.osd-head { margin: 4px 0 8px; color: var(--gold); text-transform: uppercase; font-size: 20px; }
-.filter-title { width: 76px; font-size: 18px; font-weight: 400; color: #FFFFFF; text-transform: uppercase; line-height: 1; }
-.chip { border: none; padding: 4px 8px; font-size: 20px; border-radius: 0; color: var(--muted); }
+.osd-head { margin: 4px 0 8px; color: var(--gold); text-transform: uppercase; font-size: 23px; }
+.filter-title { width: 88px; font-size: 21px; font-weight: 400; color: #FFFFFF; text-transform: uppercase; line-height: 1; }
+.chip { border: none; padding: 5px 9px; font-size: 24px; border-radius: 0; color: var(--muted); }
+.chip[data-group="decade"] { text-transform: none; } /* 1990s, not 1990S: an uppercase S reads as a 5 */
 .chip[aria-pressed="true"] { background: #FFFFFF; color: var(--bg); text-shadow: none; }
-.spin-filters .footnote { text-transform: uppercase; }
+.spin-filters .footnote { text-transform: uppercase; font-size: 21px; }
 
 .footnote { font-size: 18px; }
 .panel { border: 2px solid #FFFFFF; background: var(--card); }

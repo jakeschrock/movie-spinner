@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 10; // keep in step with CACHE in sw.js
+const APP_VERSION = 11; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -232,11 +232,10 @@ function renderSpinFilters() {
   const all = pool.length;
   const n = filteredMovies().length;
   const on = Object.values(spinFilter).some(Boolean);
-  const sample = n > 1 && !wheelLabels() ? '<br>Every movie is on the wheel. Filter down to see their names.' : '';
   $('#spinCount').innerHTML = !lib.movies.length ? ''
     : !all ? (state.wheelMode === 'unwatched' ? 'You’ve seen everything! Switch to All movies.' : 'Every movie is off the wheel.')
-      : on ? `${n} of ${all} movies match · <button type="button" class="link-btn" id="spinClear">Show all</button>${sample}`
-        : `${all} movies to pick from. Tap a filter to narrow it down.${sample}`;
+      : on ? `${n} of ${all} movies match · <button type="button" class="link-btn" id="spinClear">Show all</button>`
+        : `${all} movies to pick from`;
 }
 
 $('#spinFilters').addEventListener('click', (e) => {
