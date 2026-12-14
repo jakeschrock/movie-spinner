@@ -48,13 +48,18 @@
       <div class="vhs-slot" id="vhsSlot" inert>
         <div class="vhs-slot-inner">
           <button type="button" class="vhs-box" id="vhsBox">
-            <span class="vhs-spine" aria-hidden="true"></span>
-            <span class="vhs-cover">
-              <img id="vhsPoster" alt="" hidden>
-              <span class="vhs-noart" id="vhsNoArt"></span>
+            <span class="vhs-3d">
+              <span class="vhs-spine" aria-hidden="true">
+                <span class="vhs-spine-title" id="vhsTitle"></span>
+                <span class="vhs-spine-logo">VHS</span>
+              </span>
+              <span class="vhs-front">
+                <img id="vhsPoster" alt="" hidden>
+                <span class="vhs-noart" id="vhsNoArt"></span>
+                <span class="vhs-sticker" aria-hidden="true">Be kind<br>rewind</span>
+                <span class="vhs-logo" aria-hidden="true">VHS</span>
+              </span>
             </span>
-            <span class="vhs-badge" aria-hidden="true">VHS</span>
-            <span class="vhs-strip"><span id="vhsTitle"></span></span>
           </button>
           <span class="vhs-tap" aria-hidden="true">Tap the box for info</span>
         </div>
@@ -226,7 +231,6 @@
   </dialog>
 
   <div id="toast" class="toast" hidden></div>
-  <div class="scanlines" aria-hidden="true"></div>
 
   <script src="app.js"></script>
 </body>

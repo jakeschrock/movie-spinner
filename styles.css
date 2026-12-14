@@ -628,26 +628,19 @@ dialog label { font-weight: 400; font-size: 19px; }
 .toast { background: var(--accent); color: var(--bg); border-radius: 0; text-shadow: none; font-size: 20px; box-shadow: 4px 4px 0 var(--shadow); }
 .toast-action { color: var(--bg); text-decoration: underline; border: none; }
 
-/* Faint scanlines over the whole screen, like an old TV */
-.scanlines {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 50;
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 3px);
-}
-
 /* ---------- VHS box: the pick, above the VCR ---------- */
 /* The slot grows open (pushing the VCR down) and the box drops in. */
 .vhs-slot { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ease; }
 .vhs-slot.show { grid-template-rows: 1fr; }
-.vhs-slot-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 0 10px; }
+.vhs-slot-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 0 24px; }
+
+/* A cardboard sleeve turned a little so its spine shows. Sizes in cqw follow the box width. */
 .vhs-box {
-  position: relative; display: block; flex: none;
-  width: min(34vw, 170px); aspect-ratio: .57; margin: 2px 0 4px; padding: 0;
-  border: none; border-radius: 2px; background: #0d0d0d; overflow: hidden;
-  box-shadow: 6px 6px 0 var(--shadow), inset 0 0 0 1px #333;
-  text-transform: none; text-shadow: none; color: #fff;
+  position: relative; display: block; flex: none; container-type: inline-size;
+  width: min(32vw, 160px); aspect-ratio: .56; margin: 6px 0 12px 8%; padding: 0;
+  border: none; border-radius: 0; background: none; box-shadow: none;
+  perspective: 900px; text-transform: none; text-shadow: none; color: #fff;
+  filter: drop-shadow(7px 8px 0 var(--shadow));
   opacity: 0; transform: translateY(-24px) rotate(-3deg);
   transition: opacity .2s, transform .2s;
 }
@@ -657,29 +650,67 @@ dialog label { font-weight: 400; font-size: 19px; }
 }
 .vhs-slot.show .vhs-box:active { transform: scale(.97); transition-delay: 0s; }
 .vhs-box * { text-shadow: none; }
-.vhs-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 7%; background: linear-gradient(90deg, #000, #3a3a3a 55%, #141414); }
-.vhs-cover { position: absolute; left: 7%; right: 0; top: 0; bottom: 15%; background: var(--card); }
-.vhs-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vhs-3d { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(28deg); }
+
+.vhs-front {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 1.5px;
+  background: #111;
+}
+.vhs-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Card texture, scuffed corners and edges */
+.vhs-front::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    radial-gradient(circle at 0 0, rgba(255,255,240,.35), transparent 5%),
+    radial-gradient(circle at 100% 0, rgba(255,255,240,.3), transparent 5%),
+    radial-gradient(circle at 0 100%, rgba(255,255,240,.3), transparent 5%),
+    radial-gradient(circle at 100% 100%, rgba(255,255,240,.35), transparent 5%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay; opacity: .55;
+  box-shadow: inset 0 0 0 1px rgba(255,255,240,.25), inset 0 0 8px rgba(0,0,0,.55);
+}
+/* Shrink wrap: a broad sheen, a crease, and a light catch on the near edge */
+.vhs-front::after {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,.35), transparent 4%),
+    linear-gradient(118deg, transparent 22%, rgba(255,255,255,.28) 30%, rgba(255,255,255,.06) 42%, transparent 50%),
+    linear-gradient(72deg, transparent 63%, rgba(255,255,255,.12) 64%, transparent 66%);
+}
 .vhs-noart {
-  position: absolute; inset: 0; display: grid; place-items: center; padding: 10%;
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 12%;
   background: linear-gradient(160deg, #2a3be0, #0b1470); color: var(--accent);
-  font-family: VT323, "Courier New", monospace; font-size: 30px; line-height: 1; text-align: center; text-transform: uppercase;
+  font-family: VT323, "Courier New", monospace; font-size: 17cqw; line-height: 1; text-align: center; text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 .vhs-noart:empty { display: none; }
-.vhs-badge {
-  position: absolute; top: 3.5%; right: 5%; padding: 1px 6px;
-  background: #fff; color: #111; font: italic 900 12px/1.2 Helvetica, Arial, sans-serif; letter-spacing: .06em;
-  box-shadow: 1px 1px 0 rgba(0,0,0,.5);
+.vhs-logo {
+  position: absolute; right: 5%; bottom: 3.5%; z-index: 3; padding: .4cqw 2.5cqw;
+  background: #fff; color: #111; border-radius: 1px;
+  font: italic 900 7cqw/1.15 Helvetica, Arial, sans-serif; letter-spacing: .04em;
+  box-shadow: 0 0 0 .8cqw #111;
 }
-.vhs-strip {
-  position: absolute; left: 7%; right: 0; bottom: 0; height: 15%;
-  display: flex; align-items: center; justify-content: center; padding: 0 7%;
-  background: linear-gradient(#1b1b1b, #050505); border-top: 2px solid var(--accent);
-  font-family: VT323, "Courier New", monospace; font-size: 20px; line-height: .95; text-align: center; text-transform: uppercase;
+.vhs-sticker {
+  position: absolute; left: 4%; top: 5%; z-index: 3; padding: 1.5cqw 3cqw;
+  background: #ff6a1a; color: #fff; border-radius: 1px;
+  font: 800 6cqw/1 Helvetica, Arial, sans-serif; text-transform: uppercase; text-align: center;
+  transform: rotate(-8deg); box-shadow: 1px 1px 2px rgba(0,0,0,.5);
 }
-.vhs-strip span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-/* Shrink-wrap plastic sheen */
-.vhs-box::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.22), transparent 35%, transparent 70%, rgba(255,255,255,.08)); }
+
+.vhs-spine {
+  position: absolute; top: 0; bottom: 0; right: 100%; width: 26%;
+  transform-origin: right center; transform: rotateY(-90deg);
+  background: linear-gradient(90deg, #050505, #1c1c1c 45%, #0a0a0a);
+  box-shadow: inset 0 0 0 1px rgba(255,255,240,.15);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 6cqw 0 5cqw; overflow: hidden;
+}
+.vhs-spine::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.35); pointer-events: none; } /* turned away from the light */
+.vhs-spine-title {
+  writing-mode: vertical-rl; flex: 1; min-height: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 800 9cqw/1 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .02em; color: #f4f4ee;
+}
+.vhs-spine-logo { margin-top: 3cqw; padding: 2cqw .3cqw; background: #f4f4ee; color: #111; font: italic 900 6cqw/1 Helvetica, Arial, sans-serif; writing-mode: vertical-rl; }
+
 .vhs-tap { color: var(--muted); font-size: 18px; text-transform: uppercase; margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) { .vhs-slot, .vhs-box, .vhs-slot.show .vhs-box { transition: none; } }
