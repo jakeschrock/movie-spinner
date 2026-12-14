@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 28; // keep in step with CACHE in sw.js
+const APP_VERSION = 29; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -576,8 +576,28 @@ function fillVhsBack(m) {
     }
     return false;
   };
+  // Wrap the text around the thumb notch cut into the back's left edge, wherever it lands in the summary
+  const wrapNotch = () => {
+    sum.querySelectorAll('.vhs-notch-gap').forEach((el) => el.remove());
+    const cq = $('#vhsBox').offsetWidth / 100;
+    const back = sum.parentElement;
+    const ry = 11 * cq + cq * 1.5; // the notch's half height, plus a little air
+    const cy = back.clientHeight / 2 - sum.offsetTop; // its middle, measured from the summary's top
+    const top = Math.max(0, cy - ry), bottom = Math.min(sum.clientHeight, cy + ry);
+    if (bottom <= top) return;
+    const pad = parseFloat(getComputedStyle(back).paddingLeft);
+    const push = Object.assign(document.createElement('span'), { className: 'vhs-notch-gap' });
+    push.style.height = `${top}px`;
+    const gap = Object.assign(document.createElement('span'), { className: 'vhs-notch-gap' });
+    Object.assign(gap.style, {
+      clear: 'left', width: `${12 * cq - pad}px`, height: `${bottom - top}px`,
+      shapeOutside: `ellipse(${11.5 * cq}px ${ry}px at ${-pad}px ${cy - top}px)`,
+    });
+    sum.prepend(push, gap);
+  };
   stills.hidden = stills.dataset.art !== 'yes';
-  if (!tryFit(5) && !stills.hidden) stills.hidden = true;
+  wrapNotch();
+  if (!tryFit(5) && !stills.hidden) { stills.hidden = true; wrapNotch(); }
   const ok = tryFit(4.2);
   sum.classList.toggle('clipped', !ok);
 }
