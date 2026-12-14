@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 8; // keep in step with CACHE in sw.js
+const APP_VERSION = 9; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -573,7 +573,7 @@ function showResult(k) {
   const dlg = $('#resultDialog');
   dlg.dataset.k = k;
   const poster = $('#resultPoster');
-  const src = posterUrl(m, 240);
+  const src = posterUrl(m, 400);
   poster.onerror = () => { poster.hidden = true; };
   poster.hidden = !src;
   poster.removeAttribute('src');
@@ -591,9 +591,9 @@ function showResult(k) {
 }
 function resultButtons(m) {
   $('#resultActions').innerHTML = `
-    <button class="primary" data-res="watchlist">＋ Add to watchlist</button>
+    <button class="primary" data-res="again">Spin again</button>
     <button data-res="similar">🔎 Find similar</button>
-    <button data-res="again">Spin again</button>
+    <button data-res="watchlist">＋ Add to watchlist</button>
     <button data-res="close">Done</button>`;
 }
 

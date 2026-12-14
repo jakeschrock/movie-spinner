@@ -324,8 +324,8 @@ dialog label input { margin-top: 4px; font-weight: 400; }
 @keyframes pop { from { transform: scale(.7); opacity: 0; } }
 .result-poster {
   display: block;
-  width: 120px;
-  height: 180px;
+  width: min(200px, 55vw);
+  aspect-ratio: 2 / 3;
   object-fit: cover;
   margin: 0 auto 12px;
   border-radius: 10px;
