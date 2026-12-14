@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 36; // keep in step with CACHE in sw.js
+const APP_VERSION = 37; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -960,7 +960,7 @@ function logoUrl(m) {
   const uri = plex.server && plex.server.uri;
   const path = m.lg === null || m.lg === undefined ? `/library/metadata/${m.k}/clearLogo` : m.lg;
   if (!path || !uri) return '';
-  const q = new URLSearchParams({ width: 480, height: 160, format: 'png', url: path, 'X-Plex-Token': plex.server.token });
+  const q = new URLSearchParams({ width: 360, height: 120, format: 'png', url: path, 'X-Plex-Token': plex.server.token });
   return via(`${uri}/photo/:/transcode?${q}`);
 }
 const thumbHtml = (m, w = 92) => {
@@ -1112,7 +1112,7 @@ function spineHtml(m) {
   const logo = `<span class="vlt-logo"><span class="vlt-mk">${mark}</span><span class="vlt-st">${studio}</span></span>`;
   const lg = logoUrl(m);
   const ttl = `<span class="vlt-tw"><span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`
-    + (lg ? `<img class="vlt-lg" src="${esc(lg)}" alt="" loading="lazy" decoding="async" onload="vaultLogo(this)" onerror="this.remove()">` : '')
+    + (lg ? `<img class="vlt-lg" data-src="${esc(lg)}" alt="" decoding="async">` : '')
     + '</span>';
   const foot = `<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
   const inner = {
@@ -1134,10 +1134,40 @@ function spineHtml(m) {
     + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${crease}${stk}</div></div>`;
 }
 
-// A logo arrived: it replaces the typed title (a tiny or blank image doesn't count)
-function vaultLogo(img) {
-  if (img.naturalWidth < 40 || img.naturalHeight < 10) { img.remove(); return; }
-  img.closest('.vlt-sp').classList.add('has-logo');
+// Title logos load as their tapes come into view, a few at a time: through the Plex relay each
+// one takes about a second, and asking for dozens at once makes them time out.
+// A failed one is tried again twice; after that the spine keeps its typed title.
+const LOGO_AT_ONCE = 4;
+const logoQueue = [];
+let logosLoading = 0;
+const logoSeen = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    logoSeen.unobserve(e.target);
+    logoQueue.push(e.target);
+  }
+  nextLogo();
+}, { rootMargin: '150px' });
+function nextLogo() {
+  while (logosLoading < LOGO_AT_ONCE && logoQueue.length) {
+    const img = logoQueue.shift();
+    if (!img.isConnected) continue; // the shelves were redrawn meanwhile
+    logosLoading++;
+    const done = () => { logosLoading--; nextLogo(); };
+    img.onload = () => {
+      // a tiny or blank image doesn't count
+      if (img.naturalWidth < 40 || img.naturalHeight < 10) img.remove();
+      else img.closest('.vlt-sp').classList.add('has-logo');
+      done();
+    };
+    img.onerror = () => {
+      const tries = (+img.dataset.tries || 0) + 1;
+      img.dataset.tries = tries;
+      if (tries <= 2) setTimeout(() => { if (img.isConnected) { logoQueue.push(img); nextLogo(); } }, tries * 3000);
+      done();
+    };
+    img.src = img.dataset.src + (img.dataset.tries ? `&retry=${img.dataset.tries}` : '');
+  }
 }
 
 // Shrink each title to fit its spine; a long one goes to two lines, like real sleeves.
@@ -1169,7 +1199,7 @@ function renderVault() {
   }
   // For the staff-pick stickers; at most one try every 5 minutes, so a failed load can't loop
   if (Date.now() - vaultWatchlistTry > 5 * 60 * 1000) { vaultWatchlistTry = Date.now(); loadWatchlist(); }
-  const sig = `${lib.at}|${n}|${watchlist.at}`;
+  const sig = `${watchlist.ids.size}|${watchlist.titles.size}|${lib.movies.map((m) => `${m.k}:${m.t}:${m.w}:${m.a}:${m.lg ? 1 : 0}:${m.g.join(',')}`).join('|')}`;
   if (sig === vaultDrawn) return; // already on the shelves
   vaultDrawn = sig;
   closeVaultPeek();
@@ -1178,6 +1208,8 @@ function renderVault() {
     <div class="vlt-bay"><div class="vlt-row">${list.map(spineHtml).join('')}</div>
     <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">3 DAY</span></div></div></section>`).join('');
   fitSpineTitles(box);
+  logoQueue.length = 0;
+  $$('.vlt-lg', box).forEach((img) => logoSeen.observe(img));
 }
 
 // Tap a tape: it slides up off the shelf and its card shows below
