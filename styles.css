@@ -342,6 +342,10 @@ dialog label input { margin-top: 4px; font-weight: 400; }
 }
 .result-summary:empty { display: none; }
 
+.result-similar { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); text-align: left; }
+.similar-head { margin: 0 0 8px; font-weight: 700; }
+.similar-list .movie-row .movie-tags .tag.off { display: none; }
+
 .stack { display: flex; flex-direction: column; gap: 8px; }
 .stack a.btn, .stack button { width: 100%; padding: 12px; }
 .stack .day-choice { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; }

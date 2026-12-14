@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 6; // keep in step with CACHE in sw.js
+const APP_VERSION = 7; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -585,12 +585,15 @@ function showResult(k) {
   $('#resultScores').hidden = !rtLine(m);
   $('#resultSummary').textContent = m.s || '';
   resultButtons(m);
-  dlg.showModal();
+  hideSimilar();
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
 }
 function resultButtons(m) {
   $('#resultActions').innerHTML = `
     <button class="primary" data-res="tonight">🍿 Watch it tonight</button>
     <button data-res="days">📅 Plan for another night</button>
+    <button data-res="similar">🔎 Find similar</button>
     <a class="btn plex" href="${plexWebUrl(m)}" target="_blank" rel="noopener">▶ Open in Plex</a>
     <button data-res="again">Spin again</button>
     <button data-res="close">Done</button>`;
@@ -628,6 +631,7 @@ $('#resultActions').addEventListener('click', (e) => {
   const b = e.target.closest('[data-res]');
   if (!b) return;
   if (b.dataset.res === 'days') { showResultDays(); return; }
+  if (b.dataset.res === 'similar') { if (m) showSimilar(m); return; }
   if (b.dataset.res === 'back') { $('.result-label').textContent = 'Tonight it’s…'; resultButtons(m); return; }
   dlg.close();
   if (b.dataset.res === 'tonight' && m) {
@@ -635,6 +639,66 @@ $('#resultActions').addEventListener('click', (e) => {
     toast('Planned for tonight 🍿');
   }
   if (b.dataset.res === 'again') { reshuffle(); $('#spinBtn').click(); }
+});
+
+/* ================= Find similar (plain rules + Plex's own list, no AI) ================= */
+// Plex's "similar" list for a movie, kept to movies in your library. Empty if Plex has none.
+const plexSimilarCache = new Map();
+async function plexSimilar(k) {
+  if (plexSimilarCache.has(k)) return plexSimilarCache.get(k);
+  let keys = [];
+  try {
+    const j = await pms(`/library/metadata/${k}/similar`, { count: 30 });
+    keys = ((j.MediaContainer && j.MediaContainer.Metadata) || []).map((x) => String(x.ratingKey));
+  } catch { /* fall back to our own scoring */ }
+  plexSimilarCache.set(k, keys);
+  return keys;
+}
+
+// Score every other movie by what it shares with this one.
+function similarScore(m, o, plexRank) {
+  const share = (a = [], b = []) => a.filter((x) => b.includes(x)).length;
+  const g = share(m.g, o.g);
+  const people = share(m.dr, o.dr) * 3 + share(m.c, o.c) * 1.5;
+  if (!g && !people && plexRank < 0) return 0;
+  let s = m.g.length ? (g / Math.max(m.g.length, o.g.length)) * 6 : 0;
+  s += people;
+  if (plexRank >= 0) s += 6 - plexRank * 0.15; // Plex's own pick, best first
+  if (m.y && o.y) s += Math.max(0, 2 - Math.abs(m.y - o.y) / 10); // same era
+  if (m.r && m.r === o.r) s += 0.5;
+  s += (o.rt || 0) / 100; // nudge toward well-reviewed
+  return s;
+}
+
+const SIMILAR_MAX = 10;
+async function showSimilar(m) {
+  const box = $('#resultSimilar');
+  box.hidden = false;
+  box.innerHTML = '<p class="footnote center">Looking for similar movies…</p>';
+  const plexKeys = isConnected() ? await plexSimilar(m.k) : [];
+  if ($('#resultDialog').dataset.k !== m.k) return; // moved on while waiting
+  const unseenOnly = state.wheelMode === 'unwatched';
+  const list = lib.movies
+    .filter((o) => o.k !== m.k && (!unseenOnly || !o.w))
+    .map((o) => ({ o, s: similarScore(m, o, plexKeys.indexOf(o.k)) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, SIMILAR_MAX)
+    .map((x) => x.o);
+  box.innerHTML = `<p class="similar-head">Like ${esc(m.t)}${unseenOnly ? ' (haven’t seen)' : ''}</p>`
+    + (list.length
+      ? `<ul class="list movies similar-list">${list.map((o) => `<li>${movieRowHtml(o)}</li>`).join('')}</ul>`
+      : '<p class="footnote center">Nothing close in your library.</p>');
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function hideSimilar() {
+  $('#resultSimilar').hidden = true;
+  $('#resultSimilar').innerHTML = '';
+}
+// Tap a similar movie to make it the pick, no respin needed.
+$('#resultSimilar').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-k]');
+  if (row) showResult(row.dataset.k);
 });
 
 /* ================= Posters ================= */
@@ -947,6 +1011,8 @@ function toMovie(x, section) {
     d: x.duration ? Math.round(x.duration / 60000) : 0,
     r: x.contentRating || '',
     g: (x.Genre || []).map((g) => g.tag),
+    dr: (x.Director || []).map((p) => p.tag),
+    c: (x.Role || []).slice(0, 5).map((p) => p.tag),
     w: x.viewCount > 0 ? 1 : 0,
     a: x.addedAt || 0,
     ar: Number(x.audienceRating || x.rating) || 0,
