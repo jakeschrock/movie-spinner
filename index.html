@@ -17,17 +17,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="osd-line" aria-hidden="true">
-      <span id="osdMode">PLAY ▶</span>
-      <span id="osdClock"></span>
-    </div>
-    <div class="topbar-main">
-      <h1>Movie<br>Spinner</h1>
-      <div class="topbar-btns">
-        <button id="plexBtn" class="osd-btn" aria-label="Plex connection">PLEX ○</button>
-        <button id="soundBtn" class="osd-btn" aria-label="Toggle sound">SOUND ON</button>
-      </div>
-    </div>
+    <h1>Movie Spinner</h1>
   </header>
 
   <main>
@@ -39,11 +29,8 @@
         <button type="button" id="connectBtn" class="primary wide">Connect Plex</button>
       </div>
 
-      <div class="segmented" id="modeSwitch">
-        <button data-mode="all">CH01 All movies</button>
-        <button data-mode="unwatched">CH02 Haven’t seen</button>
-      </div>
-
+      <!-- The VCR and the pick's VHS box, centered on the first screen -->
+      <div class="spin-stage">
       <!-- The picked movie's VHS box. Tap it for the details. -->
       <div class="vhs-slot" id="vhsSlot" inert>
         <div class="vhs-slot-inner">
@@ -107,13 +94,25 @@
           <div class="vcr-base" aria-hidden="true"><span>SP·LP·SLP SPEED</span><span>— TRACKING —</span></div>
         </div>
       </div>
-      <p class="hint" id="wheelHint">Press PLAY to pick a movie</p>
       <button id="spinBtn" class="primary big">▶ Play</button>
+      </div>
 
       <div id="spinFilterBox" class="spin-filters">
         <p class="osd-head" aria-hidden="true">— Spin setup —</p>
+        <div class="filters">
+          <div class="filter-row" id="modeSwitch">
+            <span class="filter-title">Show</span>
+            <button type="button" class="chip" data-mode="all">All movies</button>
+            <button type="button" class="chip" data-mode="unwatched">Haven’t seen</button>
+          </div>
+        </div>
         <div id="spinFilters" class="filters"></div>
         <p id="spinCount" class="footnote"></p>
+      </div>
+
+      <div class="settings-row">
+        <button id="plexBtn" class="osd-btn" aria-label="Plex connection">PLEX ○</button>
+        <button id="soundBtn" class="osd-btn" aria-label="Toggle sound">SOUND ON</button>
       </div>
     </section>
 

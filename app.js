@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 17; // keep in step with CACHE in sw.js
+const APP_VERSION = 18; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -388,7 +388,6 @@ async function playVcr() {
   spinning = true;
   keySound();
   $('#vcrPlayKey').classList.add('down');
-  $('#wheelHint').textContent = 'Searching…';
 
   const hadBox = hideVhsBox();
   if (tray.classList.contains('up')) { // put the last tape away first
@@ -401,7 +400,6 @@ async function playVcr() {
   const winner = items[Math.floor(Math.random() * items.length)];
   if (hadBox) await sleep(250); // let the old box fade before swapping its art
   fillVhsBox(winner.id); // loads the poster while the VCR searches
-  setOsdMode('SEARCH ▶▶');
   $('#vcrMode').textContent = 'SEARCH ▶▶';
   $('#vcrRec').classList.add('on');
   vcr.classList.add('running');
@@ -434,8 +432,6 @@ async function playVcr() {
   void vcr.offsetWidth; // restart the jolt
   vcr.classList.add('thunk');
   if (navigator.vibrate) navigator.vibrate(40);
-  setOsdMode('PLAY ▶');
-  $('#wheelHint').textContent = 'Press PLAY to spin again';
   await sleep(450); // tape pops, then its box drops in above the VCR
   showVhsBox();
   spinning = false;
@@ -1321,13 +1317,10 @@ $('#plexSignOut').addEventListener('click', () => {
 });
 
 /* ================= VCR on-screen display ================= */
-// The top line reads like a VCR: PLAY normally, FF while the wheel spins, plus the time.
-function setOsdMode(text) { $('#osdMode').textContent = text; }
+// The VCR's display shows the time while it's stopped.
 function renderOsdClock() {
   const d = new Date();
   const h = d.getHours();
-  const mon = d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
-  $('#osdClock').textContent = `${h < 12 ? 'AM' : 'PM'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${mon}.${d.getDate()}`;
   $('#vcrClock').textContent = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 renderOsdClock();
