@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 37; // keep in step with CACHE in sw.js
+const APP_VERSION = 38; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1112,7 +1112,7 @@ function spineHtml(m) {
   const logo = `<span class="vlt-logo"><span class="vlt-mk">${mark}</span><span class="vlt-st">${studio}</span></span>`;
   const lg = logoUrl(m);
   const ttl = `<span class="vlt-tw"><span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`
-    + (lg ? `<img class="vlt-lg" data-src="${esc(lg)}" alt="" decoding="async">` : '')
+    + (lg ? `<img class="vlt-lg" data-src="${esc(lg)}" data-key="${esc(logoKey(m))}" alt="" decoding="async">` : '')
     + '</span>';
   const foot = `<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
   const inner = {
@@ -1130,14 +1130,21 @@ function spineHtml(m) {
   else if (onWatchlist(m)) stk += '<span class="vlt-stk vlt-staff">Staff<br>pick!</span>';
   const crease = r() < .3 ? `<span class="vlt-crease" style="--cy:${Math.round(30 + r() * 120)}px;--cr:${(r() * 6 - 3).toFixed(1)}deg"></span>` : '';
   const cls = `vlt-tape${m.w ? ' seen' : ''}${h % 11 === 3 ? ' lean' : ''}${isDark(a) ? '' : ' light'}`;
-  return `<div class="${cls}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${183 + Math.round(r() * 2)}px">`
+  return `<div class="${cls}${lg ? ' lg-wait' : ''}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${183 + Math.round(r() * 2)}px">`
     + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${crease}${stk}</div></div>`;
 }
 
-// Title logos load as their tapes come into view, a few at a time: through the Plex relay each
-// one takes about a second, and asking for dozens at once makes them time out.
-// A failed one is tried again twice; after that the spine keeps its typed title.
+// Title logos are saved on the phone for good, so after the first time they show at once.
+// Saved under the movie and its logo's Plex path (which changes when Plex gets a new logo),
+// not under the server's address, so a different connection doesn't mean downloading again.
+// New ones download as their tapes come into view, a few at a time (through the Plex relay each
+// takes about a second, and dozens at once time out); a failed one is tried twice more.
+const LOGO_STORE = 'rental-roulette-logos'; // sw.js leaves this one alone when it updates
 const LOGO_AT_ONCE = 4;
+const logoKey = (m) => `${location.origin}/__logo/${encodeURIComponent(m.k)}?p=${encodeURIComponent(m.lg || 'clearLogo')}`;
+const logoBlobs = new Map(); // key -> object URL, so a redraw reuses them
+const logoStore = ('caches' in window) ? caches.open(LOGO_STORE).catch(() => null) : Promise.resolve(null);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // ask iOS not to clear it
 const logoQueue = [];
 let logosLoading = 0;
 const logoSeen = new IntersectionObserver((entries) => {
@@ -1148,25 +1155,65 @@ const logoSeen = new IntersectionObserver((entries) => {
   }
   nextLogo();
 }, { rootMargin: '150px' });
+
+function showLogo(img, url) {
+  img.onload = () => {
+    const wait = img.closest('.vlt-tape');
+    if (img.naturalWidth < 40 || img.naturalHeight < 10) img.remove(); // a tiny or blank image doesn't count
+    else img.closest('.vlt-sp').classList.add('has-logo');
+    if (wait) wait.classList.remove('lg-wait');
+  };
+  img.onerror = () => { const t = img.closest('.vlt-tape'); if (t) t.classList.remove('lg-wait'); img.remove(); };
+  img.src = url;
+}
+// After drawing the shelves: saved logos go straight on; the rest wait for their tape to be seen.
+async function placeLogos(box) {
+  const store = await logoStore;
+  const imgs = $$('.vlt-lg', box);
+  const keys = new Set();
+  await Promise.all(imgs.map(async (img) => {
+    const key = img.dataset.key;
+    keys.add(key);
+    let url = logoBlobs.get(key);
+    if (!url && store) {
+      const hit = await store.match(key).catch(() => null);
+      if (hit) { url = URL.createObjectURL(await hit.blob()); logoBlobs.set(key, url); }
+    }
+    if (!img.isConnected) return;
+    if (url) { showLogo(img, url); return; }
+    img.closest('.vlt-tape').classList.remove('lg-wait'); // typed title until it downloads
+    logoSeen.observe(img);
+  }));
+  // Forget logos of movies that have left the library
+  if (store && imgs.length) {
+    for (const req of await store.keys()) if (!keys.has(req.url)) store.delete(req);
+  }
+}
 function nextLogo() {
   while (logosLoading < LOGO_AT_ONCE && logoQueue.length) {
     const img = logoQueue.shift();
     if (!img.isConnected) continue; // the shelves were redrawn meanwhile
     logosLoading++;
-    const done = () => { logosLoading--; nextLogo(); };
-    img.onload = () => {
-      // a tiny or blank image doesn't count
-      if (img.naturalWidth < 40 || img.naturalHeight < 10) img.remove();
-      else img.closest('.vlt-sp').classList.add('has-logo');
-      done();
-    };
-    img.onerror = () => {
-      const tries = (+img.dataset.tries || 0) + 1;
-      img.dataset.tries = tries;
-      if (tries <= 2) setTimeout(() => { if (img.isConnected) { logoQueue.push(img); nextLogo(); } }, tries * 3000);
-      done();
-    };
-    img.src = img.dataset.src + (img.dataset.tries ? `&retry=${img.dataset.tries}` : '');
+    downloadLogo(img).finally(() => { logosLoading--; nextLogo(); });
+  }
+}
+async function downloadLogo(img) {
+  const key = img.dataset.key;
+  try {
+    const res = await fetch(img.dataset.src, { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const blob = await res.blob();
+    if (!/^image\//.test(blob.type)) throw new Error('not an image');
+    const store = await logoStore;
+    if (store) store.put(key, new Response(blob, { headers: { 'Content-Type': blob.type } })).catch(() => {});
+    const url = URL.createObjectURL(blob);
+    logoBlobs.set(key, url);
+    if (img.isConnected) showLogo(img, url);
+  } catch (e) {
+    if (String(e.message) === '404') { img.remove(); return; } // Plex has no logo for this one
+    const tries = (+img.dataset.tries || 0) + 1;
+    img.dataset.tries = tries;
+    if (tries <= 2) setTimeout(() => { if (img.isConnected) { logoQueue.push(img); nextLogo(); } }, tries * 3000);
   }
 }
 
@@ -1209,7 +1256,7 @@ function renderVault() {
     <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">3 DAY</span></div></div></section>`).join('');
   fitSpineTitles(box);
   logoQueue.length = 0;
-  $$('.vlt-lg', box).forEach((img) => logoSeen.observe(img));
+  placeLogos(box);
 }
 
 // Tap a tape: it slides up off the shelf and its card shows below

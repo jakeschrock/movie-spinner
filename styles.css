@@ -937,6 +937,8 @@ dialog label { font-weight: 400; font-size: 19px; }
   transform: translate(-50%, -50%) rotate(-90deg); opacity: 0; pointer-events: none;
   filter: drop-shadow(0 0 .6px rgba(0,0,0,.7)); }
 .has-logo .vlt-lg { opacity: 1; }
+/* While its saved logo is being looked up (a moment), the spine shows no title at all */
+.lg-wait .vlt-ttl { visibility: hidden; }
 .has-logo .vlt-ttl { color: transparent; text-shadow: none !important; }
 /* Light sleeves: logos are made for dark backgrounds, so print them in black ink */
 .vlt-tape.light .vlt-lg { filter: brightness(0) opacity(.86); }
