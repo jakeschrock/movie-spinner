@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 4; // keep in step with CACHE in sw.js
+const APP_VERSION = 5; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -126,7 +126,10 @@ const isConnected = () => !!(plex.server && plex.sections.length);
 const NEW_DAYS = 14; // "New" tag on movies added in the last two weeks
 const isNew = (m) => m.a && Date.now() / 1000 - m.a < NEW_DAYS * 86400;
 const runtime = (min) => (!min ? '' : min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`);
-const metaLine = (m) => [m.y, runtime(m.d), m.r, m.ar ? `★ ${m.ar.toFixed(1)}` : ''].filter(Boolean).join(' · ');
+// Rotten Tomatoes: Tomatometer (critics) and audience score, when Plex's ratings source is Rotten Tomatoes.
+const rtLine = (m) => [m.rt ? `🍅 ${m.rt}%` : '', m.ra ? `🍿 ${m.ra}%` : ''].filter(Boolean).join(' · ');
+const metaLine = (m, score = true) => [m.y, runtime(m.d), m.r,
+  score && (m.rt ? `🍅 ${m.rt}%` : (m.ar ? `★ ${m.ar.toFixed(1)}` : ''))].filter(Boolean).join(' · ');
 const FAMILY = new Set(['G', 'PG', 'TV-G', 'TV-Y', 'TV-Y7', 'TV-PG', 'gb/U', 'gb/PG', 'ca/G', 'ca/PG', 'au/G', 'au/PG']);
 
 /* ================= Tabs ================= */
@@ -187,9 +190,10 @@ $('#soundBtn').addEventListener('click', () => {
 });
 
 /* ================= Wheel filters (plain rules, no AI) ================= */
-const spinFilter = { genre: '', length: '', rating: '', decade: '' }; // not saved: each visit starts with everything
+const spinFilter = { genre: '', length: '', rating: '', decade: '', rt: '' }; // not saved: each visit starts with everything
 const LENGTHS = { 90: '≤ 1½ h', 120: '≤ 2 h', 150: '≤ 2½ h' };
 const RATINGS = { family: '👪 Family (G / PG)' };
+const RT_MINS = { 60: '🍅 60%+', 75: '🍅 75%+', 90: '🍅 90%+' };
 const decadeOf = (m) => (m.y ? `${Math.floor(m.y / 10) * 10}` : '');
 
 // Every movie the current mode allows (before the chips).
@@ -200,7 +204,8 @@ function passes(m, f = spinFilter) {
   return (!f.genre || m.g.includes(f.genre))
     && (!f.length || (m.d && m.d <= Number(f.length)))
     && (!f.rating || FAMILY.has(m.r))
-    && (!f.decade || decadeOf(m) === f.decade);
+    && (!f.decade || decadeOf(m) === f.decade)
+    && (!f.rt || (m.rt || 0) >= Number(f.rt));
 }
 const filteredMovies = () => modeMovies().filter((m) => passes(m));
 
@@ -219,6 +224,7 @@ function renderSpinFilters() {
     ['length', 'Length', Object.entries(LENGTHS).filter(([n]) => pool.some((m) => m.d && m.d <= Number(n)))],
     ['decade', 'Decade', [...decades.keys()].sort().reverse().map((d) => [d, `${d}s`])],
     ['rating', 'Rating', pool.some((m) => FAMILY.has(m.r)) ? Object.entries(RATINGS) : []],
+    ['rt', 'Rotten Tomatoes', Object.entries(RT_MINS).filter(([n]) => pool.some((m) => m.rt >= Number(n)))],
   ];
   $('#spinFilters').innerHTML = groups.map(([group, title, opts]) => {
     if (!opts.length && !spinFilter[group]) return '';
@@ -578,7 +584,9 @@ function showResult(k) {
   if (src) poster.src = src;
   $('.result-label').textContent = 'Tonight it’s…';
   $('#resultName').textContent = m.t;
-  $('#resultMeta').textContent = [metaLine(m), m.g.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+  $('#resultMeta').textContent = [metaLine(m, !m.rt), m.g.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
+  $('#resultScores').textContent = rtLine(m);
+  $('#resultScores').hidden = !rtLine(m);
   $('#resultSummary').textContent = m.s || '';
   resultButtons(m);
   dlg.showModal();
@@ -791,7 +799,7 @@ function openMovie(k) {
   const on = !state.offWheel.includes(k);
   $('#movieBody').innerHTML = `
     <div class="movie-hero">${thumbHtml(m, 220).replace('class="thumb"', '')}
-      <div><h3>${esc(m.t)}</h3><p class="footnote">${esc(metaLine(m))}</p>
+      <div><h3>${esc(m.t)}</h3><p class="footnote">${esc(metaLine(m, !m.rt))}</p>${m.rt ? `<p class="result-scores">${esc(rtLine(m))}</p>` : ''}
       <div class="movie-tags">${isNew(m) ? '<span class="tag new">New</span>' : ''}${m.w ? '<span class="tag seen">Seen</span>' : ''}
       ${m.g.map((g) => `<span class="tag">${esc(g)}</span>`).join('')}</div></div>
     </div>
@@ -921,6 +929,19 @@ async function pms(path, params = {}) {
 }
 
 /* --- Reading the movies --- */
+// Plex gives scores out of 10 with an image saying where they came from.
+function rtScores(x) {
+  const isRt = (img) => String(img || '').startsWith('rottentomatoes');
+  const pct = (v) => Math.round(Number(v) * 10) || 0;
+  let rt = isRt(x.ratingImage) ? pct(x.rating) : 0;
+  let ra = isRt(x.audienceRatingImage) ? pct(x.audienceRating) : 0;
+  for (const r of x.Rating || []) { // newer servers also list them like this
+    if (!isRt(r.image)) continue;
+    if (r.type === 'critic' && !rt) rt = pct(r.value);
+    if (r.type === 'audience' && !ra) ra = pct(r.value);
+  }
+  return { rt, ra };
+}
 function toMovie(x, section) {
   return {
     k: String(x.ratingKey),
@@ -933,6 +954,7 @@ function toMovie(x, section) {
     w: x.viewCount > 0 ? 1 : 0,
     a: x.addedAt || 0,
     ar: Number(x.audienceRating || x.rating) || 0,
+    ...rtScores(x),
     s: x.summary || '',
     th: x.thumb || '',
     sec: section,

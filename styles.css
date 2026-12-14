@@ -335,6 +335,7 @@ dialog label input { margin-top: 4px; font-weight: 400; }
 .result-label { margin: 0; color: var(--muted); }
 .result-name { margin: 4px 0 4px; font-size: 28px; font-weight: 800; line-height: 1.15; word-break: break-word; }
 .result-meta { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.result-scores { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
 .result-summary {
   margin: 0 0 16px; font-size: 14px; text-align: left;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
