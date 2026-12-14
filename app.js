@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 11; // keep in step with CACHE in sw.js
+const APP_VERSION = 12; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -588,12 +588,20 @@ function showResult(k) {
   $('#resultMeta').textContent = [metaLine(m, !m.rt), m.g.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
   $('#resultScores').textContent = rtLine(m);
   $('#resultScores').hidden = !rtLine(m);
-  $('#resultSummary').textContent = m.s || '';
+  const sum = $('#resultSummary');
+  sum.textContent = m.s || '';
+  sum.classList.remove('open');
   resultButtons(m);
   hideSimilar();
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
+  // Only offer "More" when the 4-line clamp actually cut the summary off.
+  $('#resultMore').hidden = sum.scrollHeight <= sum.clientHeight + 1;
 }
+$('#resultMore').addEventListener('click', () => {
+  $('#resultSummary').classList.add('open');
+  $('#resultMore').hidden = true;
+});
 function resultButtons(m) {
   $('#resultActions').innerHTML = `
     <button class="primary" data-res="again">◀◀ Spin again</button>

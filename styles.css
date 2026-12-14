@@ -329,6 +329,8 @@ dialog label input { margin-top: 4px; font-weight: 400; }
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 .result-summary:empty { display: none; }
+.result-summary.open { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.more-btn { display: block; margin: -12px 0 14px; padding: 4px 0; font-size: 19px; }
 
 .result-similar { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); text-align: left; }
 .similar-head { margin: 0 0 8px; font-weight: 700; }
