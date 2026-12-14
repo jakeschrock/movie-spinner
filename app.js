@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 38; // keep in step with CACHE in sw.js
+const APP_VERSION = 39; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1139,6 +1139,8 @@ function spineHtml(m) {
 // not under the server's address, so a different connection doesn't mean downloading again.
 // New ones download as their tapes come into view, a few at a time (through the Plex relay each
 // takes about a second, and dozens at once time out); a failed one is tried twice more.
+// The ones not yet seen trickle in behind them, two at a time, so in the end every tape has its logo;
+// the Vault header counts them and says when they're all set.
 const LOGO_STORE = 'rental-roulette-logos'; // sw.js leaves this one alone when it updates
 const LOGO_AT_ONCE = 4;
 const logoKey = (m) => `${location.origin}/__logo/${encodeURIComponent(m.k)}?p=${encodeURIComponent(m.lg || 'clearLogo')}`;
@@ -1146,24 +1148,54 @@ const logoBlobs = new Map(); // key -> object URL, so a redraw reuses them
 const logoStore = ('caches' in window) ? caches.open(LOGO_STORE).catch(() => null) : Promise.resolve(null);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // ask iOS not to clear it
 const logoQueue = [];
+const logoLater = []; // not on screen yet: downloaded in the background when nothing seen is waiting
+const LOGO_LATER_AT_ONCE = 2;
 let logosLoading = 0;
+// Every tape with a logo to show, and which of them are settled (on the tape, or Plex has none, or it gave up)
+const logoTally = { keys: new Set(), done: new Set(), failed: new Set(), downloaded: 0, told: false };
+function logoSettled(key, failed) {
+  if (!key || !logoTally.keys.has(key)) return;
+  logoTally.done.add(key);
+  if (failed) logoTally.failed.add(key); else logoTally.failed.delete(key);
+  showLogoTally();
+}
+function showLogoTally() {
+  const el = $('#vaultLogos');
+  const all = logoTally.keys.size;
+  const done = logoTally.done.size;
+  const failed = logoTally.failed.size;
+  const finished = all > 0 && done >= all;
+  el.classList.toggle('done', finished && !failed);
+  if (!all) el.textContent = '';
+  else if (!finished) el.textContent = `logos ${done} of ${all}`;
+  else el.textContent = failed ? `logos set · ${failed} wouldn’t load` : 'all logos set ✓';
+  // Say so once, when this visit had to download some (not when they all came off the phone)
+  if (finished && logoTally.downloaded && !logoTally.told) {
+    logoTally.told = true;
+    toast(failed ? `Vault logos done · ${failed} wouldn’t load` : 'All Vault logos are set');
+  }
+}
 const logoSeen = new IntersectionObserver((entries) => {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
     logoSeen.unobserve(e.target);
+    if (e.target.dataset.q) continue; // already on its way in the background
+    e.target.dataset.q = '1';
     logoQueue.push(e.target);
   }
   nextLogo();
 }, { rootMargin: '150px' });
 
 function showLogo(img, url) {
+  const key = img.dataset.key;
   img.onload = () => {
     const wait = img.closest('.vlt-tape');
     if (img.naturalWidth < 40 || img.naturalHeight < 10) img.remove(); // a tiny or blank image doesn't count
     else img.closest('.vlt-sp').classList.add('has-logo');
     if (wait) wait.classList.remove('lg-wait');
+    logoSettled(key);
   };
-  img.onerror = () => { const t = img.closest('.vlt-tape'); if (t) t.classList.remove('lg-wait'); img.remove(); };
+  img.onerror = () => { const t = img.closest('.vlt-tape'); if (t) t.classList.remove('lg-wait'); img.remove(); logoSettled(key); };
   img.src = url;
 }
 // After drawing the shelves: saved logos go straight on; the rest wait for their tape to be seen.
@@ -1171,6 +1203,11 @@ async function placeLogos(box) {
   const store = await logoStore;
   const imgs = $$('.vlt-lg', box);
   const keys = new Set();
+  logoTally.keys = new Set(imgs.map((i) => i.dataset.key));
+  for (const k of [...logoTally.done]) if (!logoTally.keys.has(k)) logoTally.done.delete(k);
+  for (const k of [...logoTally.failed]) if (!logoTally.keys.has(k)) logoTally.failed.delete(k);
+  if (logoTally.done.size < logoTally.keys.size) logoTally.told = false; // new movies with logos to fetch
+  showLogoTally();
   await Promise.all(imgs.map(async (img) => {
     const key = img.dataset.key;
     keys.add(key);
@@ -1183,15 +1220,25 @@ async function placeLogos(box) {
     if (url) { showLogo(img, url); return; }
     img.closest('.vlt-tape').classList.remove('lg-wait'); // typed title until it downloads
     logoSeen.observe(img);
+    logoLater.push(img);
   }));
+  nextLogo(); // start on the ones off screen
   // Forget logos of movies that have left the library
   if (store && imgs.length) {
     for (const req of await store.keys()) if (!keys.has(req.url)) store.delete(req);
   }
 }
 function nextLogo() {
-  while (logosLoading < LOGO_AT_ONCE && logoQueue.length) {
-    const img = logoQueue.shift();
+  while (logosLoading < LOGO_AT_ONCE) {
+    let img = logoQueue.shift();
+    if (!img) {
+      // Nothing on screen waiting: take an unseen one, leaving room for tapes scrolled to
+      if (logosLoading >= LOGO_LATER_AT_ONCE) break;
+      do img = logoLater.shift(); while (img && (img.dataset.q || !img.isConnected));
+      if (!img) break;
+      img.dataset.q = '1';
+      logoSeen.unobserve(img);
+    }
     if (!img.isConnected) continue; // the shelves were redrawn meanwhile
     logosLoading++;
     downloadLogo(img).finally(() => { logosLoading--; nextLogo(); });
@@ -1208,12 +1255,14 @@ async function downloadLogo(img) {
     if (store) store.put(key, new Response(blob, { headers: { 'Content-Type': blob.type } })).catch(() => {});
     const url = URL.createObjectURL(blob);
     logoBlobs.set(key, url);
+    logoTally.downloaded++;
     if (img.isConnected) showLogo(img, url);
   } catch (e) {
-    if (String(e.message) === '404') { img.remove(); return; } // Plex has no logo for this one
+    if (String(e.message) === '404') { img.remove(); logoSettled(key); return; } // Plex has no logo for this one
     const tries = (+img.dataset.tries || 0) + 1;
     img.dataset.tries = tries;
     if (tries <= 2) setTimeout(() => { if (img.isConnected) { logoQueue.push(img); nextLogo(); } }, tries * 3000);
+    else logoSettled(key, true); // gave up for now; the next visit tries again
   }
 }
 
@@ -1241,6 +1290,8 @@ function renderVault() {
   $('#vaultCount').textContent = n ? `${n} tape${n === 1 ? '' : 's'}` : '';
   if (!n) {
     vaultDrawn = '';
+    logoTally.keys = new Set();
+    showLogoTally();
     box.innerHTML = `<p class="empty">${isConnected() ? 'Loading your movies…' : 'Connect Plex to stock the shelves.'}</p>`;
     return;
   }
@@ -1256,6 +1307,7 @@ function renderVault() {
     <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">3 DAY</span></div></div></section>`).join('');
   fitSpineTitles(box);
   logoQueue.length = 0;
+  logoLater.length = 0;
   placeLogos(box);
 }
 

@@ -871,6 +871,9 @@ dialog label { font-weight: 400; font-size: 19px; }
 /* ================= The Vault: tapes on video-store shelves ================= */
 .vlt-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; font-size: 20px; color: var(--muted); }
 .vlt-title { color: var(--accent); font-size: 26px; text-transform: uppercase; }
+.vlt-tally { text-align: right; }
+#vaultLogos { display: block; font-size: 16px; }
+#vaultLogos.done { color: var(--accent); }
 .vlt-hint { text-align: center; font-size: 18px; color: var(--muted); margin: 0 0 14px; }
 #view-vault .empty { text-align: center; color: var(--muted); font-size: 20px; padding: 30px 10px; }
 /* Shelves run edge to edge, past main's side padding */
