@@ -630,8 +630,9 @@ dialog label { font-weight: 400; font-size: 19px; }
 
 /* ---------- VHS box: the pick, above the VCR ---------- */
 /* The slot grows open (pushing the VCR down) and the box drops in. */
-.vhs-slot { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ease; }
+.vhs-slot { position: relative; z-index: 5; /* over the VCR when the box zooms */ display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ease; }
 .vhs-slot.show { grid-template-rows: 1fr; }
+.vhs-slot.open .vhs-slot-inner { overflow: visible; }
 .vhs-slot-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 0 24px; }
 
 /* A worn cardboard sleeve turned a little so its spine shows. Sizes in cqw follow the box width.
@@ -640,7 +641,7 @@ dialog label { font-weight: 400; font-size: 19px; }
   --sleeve: #0d0d0d; --ink: #f2efe6;
   position: relative; display: block; flex: none; container-type: inline-size;
   /* As big as the first screen allows, leaving room for the VCR and PLAY below it */
-  width: clamp(130px, calc((100dvh - 470px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .56), min(54vw, 280px));
+  width: clamp(150px, calc((100dvh - 430px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .56), min(54vw, 280px));
   aspect-ratio: .56; margin: 4px 0 10px 8%; padding: 0;
   border: none; border-radius: 0; background: none; box-shadow: none;
   perspective: 900px; text-transform: none; text-shadow: none; color: var(--ink);
@@ -660,7 +661,9 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vhs-slot.show .vhs-box.dragging:active { transform: none; }
 .vhs-3d {
   position: absolute; inset: 0; transform-style: preserve-3d;
-  transform-origin: 50% 50% -13cqw; transform: rotateY(var(--ry, 28deg));
+  transform-origin: 50% 50% -13cqw;
+  /* --zoom grows it on its back; it grows downward, over the VCR, keeping its top in place */
+  transform: translateY(calc((var(--zoom, 1) - 1) * 50%)) scale(var(--zoom, 1)) rotateY(var(--ry, 28deg));
 }
 .vhs-front, .vhs-back, .vhs-spine, .vhs-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 /* app.js shows only the faces pointed at you (backface-visibility alone leaks through on iOS) */
@@ -704,20 +707,18 @@ dialog label { font-weight: 400; font-size: 19px; }
     linear-gradient(rgba(255,220,150,.08), rgba(120,90,40,.12)),
     linear-gradient(100deg, rgba(255,255,255,.1), transparent 30%), /* matte: only a soft light */
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay; opacity: .7;
-  box-shadow: inset 0 0 10px rgba(0,0,0,.45);
+  mix-blend-mode: overlay; opacity: .45;
+  box-shadow: inset 0 0 8px rgba(0,0,0,.25);
 }
 .vhs-front::after {
   content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
   background: url("img/wear-front.svg") 0 0 / 100% 100% no-repeat;
   transform: scale(var(--wear-x, 1), var(--wear-y, 1)); /* each box is scuffed in its own spots */
 }
-/* Wear stays subtle even at its worst */
-.vhs-front::after { opacity: .6; }
-.vhs-box[data-wear="light"] .vhs-front::after { opacity: .3; }
-.vhs-box[data-wear="heavy"] .vhs-front::after { opacity: .65; }
-.vhs-spine::after { opacity: .75; }
-.vhs-box[data-wear="heavy"] .vhs-front::after { background-image: url("img/wear-heavy.svg"); }
+/* Wear stays faint: the box should read clean */
+.vhs-front::after { opacity: .2; }
+.vhs-box[data-wear="light"] .vhs-front::after { opacity: .1; }
+.vhs-spine::after { opacity: .45; }
 
 /* Sun fading from a shop window (--sun), old clear tape, and a fold across the front */
 .vhs-scuffs {
@@ -779,9 +780,8 @@ dialog label { font-weight: 400; font-size: 19px; }
   transform: rotate(var(--stk-rot, -8deg)); box-shadow: .5px .5px 1px rgba(0,0,0,.5);
   filter: saturate(.8);
 }
-.vhs-box[data-sticker="rewind"] .vhs-sticker { /* half peeled off */
-  display: block; background: #e8662a; color: #fff3e6; padding-right: 4cqw;
-  clip-path: polygon(0 0, 100% 0, 92% 22%, 100% 38%, 86% 55%, 95% 74%, 88% 100%, 0 100%);
+.vhs-box[data-sticker="rewind"] .vhs-sticker {
+  display: block; background: #e8662a; color: #fff3e6;
 }
 .vhs-box[data-sticker="new"] .vhs-sticker { display: block; background: #f1d23a; color: #c4161c; font-size: 6.5cqw; }
 .vhs-box[data-sticker="price"] .vhs-sticker {
@@ -791,12 +791,6 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vhs-box[data-sticker="nights"] .vhs-sticker { display: block; background: #2f8f4e; color: #f2f6e8; font-size: 5cqw; }
 .vhs-box[data-sticker="staff"] .vhs-sticker {
   display: block; background: #1f5fbf; color: #fff; font-size: 5.5cqw;
-  clip-path: polygon(0 0, 100% 0, 100% 70%, 84% 100%, 0 100%); /* a corner torn away */
-}
-.vhs-box[data-sticker="residue"] .vhs-sticker { /* torn off: just paper fluff and glue */
-  display: block; width: 22cqw; height: 11cqw; padding: 0; box-shadow: none;
-  background: rgba(250,248,235,.5);
-  clip-path: polygon(4% 10%, 40% 0, 72% 8%, 100% 2%, 94% 48%, 100% 90%, 62% 100%, 30% 92%, 0 100%, 6% 55%);
 }
 
 /* Spine: the sleeve color with a studio badge, a big condensed title, the VHS logo and a catalog number */
@@ -851,10 +845,10 @@ dialog label { font-weight: 400; font-size: 19px; }
   background:
     linear-gradient(rgba(255,220,150,.08), rgba(120,90,40,.12)),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay; opacity: .6; box-shadow: inset 0 0 10px rgba(0,0,0,.45);
+  mix-blend-mode: overlay; opacity: .4; box-shadow: inset 0 0 8px rgba(0,0,0,.25);
 }
 .vhs-back::after {
-  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .45;
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .1;
   background: url("img/wear-front.svg") 0 0 / 100% 100% no-repeat;
   transform: scale(calc(var(--wear-x, 1) * -1), var(--wear-y, 1));
 }
@@ -899,6 +893,7 @@ dialog label { font-weight: 400; font-size: 19px; }
   background: var(--bars) content-box no-repeat, #f4f1e8;
 }
 
+.vhs-box.reading + .vhs-tap { visibility: hidden; }
 .vhs-tap { color: var(--muted); font-size: 18px; text-transform: uppercase; margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) { .vhs-slot, .vhs-box, .vhs-slot.show .vhs-box { transition: none; } }
 

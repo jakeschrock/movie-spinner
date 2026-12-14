@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 23; // keep in step with CACHE in sw.js
+const APP_VERSION = 24; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -465,8 +465,7 @@ const STICKERS = [
   [.4, 'new', 'New<br>release'],
   [.58, 'price', '$1.99'],
   [.72, 'nights', '2 night<br>rental'],
-  [.84, 'staff', 'Staff<br>pick'],
-  [1, 'residue', ''],
+  [1, 'staff', 'Staff<br>pick'],
 ];
 // Small seeded random numbers, so a movie's box looks the same every time
 function seededRandom(seed) {
@@ -506,21 +505,21 @@ function fillVhsBox(k) {
   $('#vhsStudio').innerHTML = studio; // fixed text from STUDIOS
   $('#vhsCatNo').textContent = String(10000 + (h % 89999));
 
-  // Wear: from barely handled to a store's most-rented copy
-  d.wear = pick(['light', 'medium', 'medium', 'heavy']);
+  // Wear: kept light, so the box reads clean
+  d.wear = pick(['light', 'light', 'medium']);
   box.style.setProperty('--wear-x', rnd() < .5 ? 1 : -1); // so the scuffs aren't in the same spots
   box.style.setProperty('--wear-y', rnd() < .5 ? 1 : -1);
-  const fade = rnd() ** 1.5; // most are mildly faded, a few sat in a sunny window
+  const fade = (rnd() ** 1.5) * .6; // most are mildly faded, a few sat in a sunny window
   box.style.setProperty('--sat', (.88 - fade * .35).toFixed(2));
   box.style.setProperty('--sepia', (.08 + fade * .3).toFixed(2));
   box.style.setProperty('--bright', (.98 - fade * .1).toFixed(2));
-  box.style.setProperty('--sun', (fade * .55).toFixed(2));
-  d.tape = rnd() < .15 ? pick(['top', 'side']) : '';
-  d.crease = rnd() < .2 ? 'yes' : '';
+  box.style.setProperty('--sun', (fade * .2).toFixed(2));
+  d.tape = ''; // no old tape or creases: the box stays minimal
+  d.crease = '';
 
-  // Most boxes have no sticker; some have a store's, and a few just the glue where one was
+  // Most boxes have no sticker; a few have a store's
   const r = rnd();
-  const sticker = r < .5 ? null : STICKERS.find((s) => (r - .5) / .5 < s[0]) || STICKERS[STICKERS.length - 1];
+  const sticker = r < .75 ? null : STICKERS.find((s) => (r - .75) / .25 < s[0]) || STICKERS[STICKERS.length - 1];
   const st = $('#vhsSticker');
   d.sticker = sticker ? sticker[1] : '';
   st.innerHTML = sticker ? sticker[2] : ''; // fixed text from STICKERS
@@ -628,6 +627,12 @@ function showVhsAngle(deg) {
   box.classList.toggle('show-back', c < 0);
   box.classList.toggle('show-spine', s > 0); // the left spine faces you when turned right
   box.classList.toggle('show-side', s < 0);
+  // Turned to the back, the box grows over the VCR for reading
+  const back = Math.max(0, Math.min(1, (1 - Math.cos(((deg - VHS_REST) * Math.PI) / 180)) / 2));
+  const w = box.offsetWidth || 1;
+  const big = Math.max(1, Math.min(1.45, (document.documentElement.clientWidth - 32) / w));
+  box.style.setProperty('--zoom', (1 + (big - 1) * back).toFixed(3));
+  box.classList.toggle('reading', back > .5);
 }
 function turnVhsTo(deg, { animate = true } = {}) {
   cancelAnimationFrame(vhsAnim);
@@ -645,7 +650,13 @@ function turnVhsTo(deg, { animate = true } = {}) {
   };
   vhsAnim = requestAnimationFrame(step);
 }
-const settleVhs = (deg) => VHS_REST + Math.round((deg - VHS_REST) / 180) * 180;
+const VHS_BACK = 180; // the back lies flat, facing you, so it's easy to read
+// The nearest resting angle: the front (turned a little) or the back (flat)
+const settleVhs = (deg) => {
+  const f = VHS_REST + Math.round((deg - VHS_REST) / 360) * 360;
+  const b = VHS_BACK + Math.round((deg - VHS_BACK) / 360) * 360;
+  return Math.abs(deg - f) <= Math.abs(deg - b) ? f : b;
+};
 showVhsAngle(VHS_REST);
 {
   const box = $('#vhsBox');
@@ -689,16 +700,20 @@ showVhsAngle(VHS_REST);
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    turnVhsTo(settleVhs(vhsTurn) + (e.key === 'ArrowRight' ? 180 : -180));
+    turnVhsTo(settleVhs(settleVhs(vhsTurn) + (e.key === 'ArrowRight' ? 180 : -180)));
   });
 }
 function showVhsBox() {
   vhsSlot.inert = false;
   vhsSlot.classList.add('show');
+  clearTimeout(vhsOpenTimer);
+  vhsOpenTimer = setTimeout(() => vhsSlot.classList.add('open'), 450); // once it has grown open, the box may zoom past it
 }
+let vhsOpenTimer = 0;
 function hideVhsBox() {
   const was = vhsSlot.classList.contains('show');
-  vhsSlot.classList.remove('show');
+  vhsSlot.classList.remove('show', 'open');
+  clearTimeout(vhsOpenTimer);
   vhsSlot.inert = true;
   return was;
 }
