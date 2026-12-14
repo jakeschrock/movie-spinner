@@ -774,13 +774,23 @@ dialog label { font-weight: 400; font-size: 19px; }
   mask: linear-gradient(#000 calc(50% - 11cqw), transparent 0 calc(50% + 11cqw), #000 0);
 }
 .vhs-side::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.3); pointer-events: none; }
-.vhs-label { /* sits in the cassette's shallow label recess */
+.vhs-label { /* a plain white paper sticker in the cassette's label recess: big serif title, small studio logo at the end */
   position: relative; width: 15cqw; height: 80%;
-  display: flex; justify-content: center; padding: 4cqw 0; box-sizing: border-box;
-  background: #ece5d3; border-block: 2.5cqw solid var(--sleeve); border-radius: .6cqw;
-  box-shadow: 0 0 0 .8cqw #070707, inset 0 0 1.5cqw rgba(110,85,40,.35);
+  display: flex; flex-direction: column; align-items: center; padding: 3cqw 0 2.5cqw; box-sizing: border-box;
+  background: #efebe0; border-radius: .5cqw;
+  box-shadow: 0 0 0 .8cqw #070707, inset 0 0 1.2cqw rgba(110,85,40,.3);
 }
-.vhs-label .vhs-spine-title { font-size: 8cqw; color: #1c1a17; }
+.vhs-label-title {
+  writing-mode: vertical-rl; flex: 1; min-height: 0; overflow: hidden; text-align: center; text-wrap: balance;
+  font: 500 var(--label-fs, 11cqw)/1.05 "Times New Roman", Times, Georgia, serif;
+  text-transform: uppercase; letter-spacing: .12em; color: #141210;
+}
+.vhs-label-logo {
+  writing-mode: vertical-rl; display: flex; align-items: center; gap: .6cqw; margin-top: 2cqw;
+  padding: .6cqw .3cqw; border: .35cqw solid #141210; color: #141210;
+  font: 800 3cqw/1 Helvetica, Arial, sans-serif;
+}
+.vhs-label-logo small { font-size: 1.9cqw; letter-spacing: .04em; white-space: nowrap; }
 .vhs-notch { /* the cassette shows through the cutout */
   position: absolute; z-index: 6; top: calc(50% - 11cqw); right: -10cqw; width: 20cqw; height: 22cqw;
   border-radius: 50%; background: radial-gradient(circle at 30% 50%, #1e1e1e, #0c0c0c 70%);

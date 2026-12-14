@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 29; // keep in step with CACHE in sw.js
+const APP_VERSION = 30; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -476,6 +476,11 @@ function fillVhsBox(k) {
   $('#vhsBox').setAttribute('aria-label', `${m.t}. Tap for details. Drag, or use the arrow keys, to turn the box over.`);
   $('#vhsTitle').textContent = m.t;
   $('#vhsSideTitle').textContent = m.t;
+  // The cassette label's title fills the sticker's width, shrinking only when a long title needs the room
+  // (a long one takes two lines, like a hand-typed label)
+  const lines = m.t.length > 20 ? 2 : 1;
+  const labelFs = Math.min(lines === 1 ? 11 : 6, 116 / Math.max(1, (m.t.length / lines) * .8));
+  $('#vhsSideTitle').style.setProperty('--label-fs', labelFs.toFixed(2) + 'cqw');
   // Each movie gets its own sleeve and its own history of wear, the same every time.
   const h = [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const rnd = seededRandom(h);
@@ -488,6 +493,8 @@ function fillVhsBox(k) {
   const [mark, studio] = pick(STUDIOS);
   $('#vhsMark').textContent = mark;
   $('#vhsStudio').innerHTML = studio; // fixed text from STUDIOS
+  $('#vhsLabelMark').textContent = mark;
+  $('#vhsLabelStudio').textContent = studio.replace('<br>', ' ');
   $('#vhsCatNo').textContent = String(10000 + (h % 89999));
 
   // Wear: kept light, so the box reads clean
