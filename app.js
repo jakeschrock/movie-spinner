@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 9; // keep in step with CACHE in sw.js
+const APP_VERSION = 10; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -180,7 +180,7 @@ function dingSound() {
     o.stop(t + i * 0.09 + 0.55);
   });
 }
-function renderSoundBtn() { $('#soundBtn').textContent = state.sound ? '🔊' : '🔇'; }
+function renderSoundBtn() { $('#soundBtn').textContent = state.sound ? 'SOUND ON' : 'MUTE'; }
 $('#soundBtn').addEventListener('click', () => {
   state.sound = !state.sound;
   save();
@@ -255,16 +255,16 @@ $('#spinCount').addEventListener('click', (e) => {
 });
 
 /* ================= Wheel ================= */
+// VCR on-screen look: blues with a yellow slice now and then.
 const COLORS = [
-  { bg: '#C8102E', fg: '#FFFFFF' },
-  { bg: '#F2B705', fg: '#1E1A24' },
-  { bg: '#1F2A44', fg: '#FFFFFF' },
-  { bg: '#6C8EAD', fg: '#FFFFFF' },
-  { bg: '#8E3B8E', fg: '#FFFFFF' },
-  { bg: '#2A9D8F', fg: '#FFFFFF' },
-  { bg: '#E07A1F', fg: '#FFFFFF' },
-  { bg: '#3E5641', fg: '#FFFFFF' },
+  { bg: '#3448D8', fg: '#FFFFFF' },
+  { bg: '#1F30B8', fg: '#FFFFFF' },
+  { bg: '#4A5EE6', fg: '#FFFFFF' },
+  { bg: '#FFE14D', fg: '#1A2BB4' },
+  { bg: '#2638C6', fg: '#FFFFFF' },
+  { bg: '#3F53DF', fg: '#FFFFFF' },
 ];
+const WHEEL_FONT = 'VT323, "Courier New", monospace';
 // Every matching movie gets a slice, in random order. With hundreds the slices are too thin
 // for names, so names only appear once filters narrow it down; the hint shows the movie
 // under the pointer while it spins.
@@ -343,15 +343,18 @@ function drawWheel() {
   ctx.clearRect(0, 0, w, w);
 
   if (n === 0) {
-    ctx.fillStyle = '#D9D0DE';
+    ctx.fillStyle = '#2234C2';
     ctx.beginPath();
     ctx.arc(r, r, r, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = '#4A4152';
-    ctx.font = `600 ${16 * dpr}px -apple-system, sans-serif`;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3 * dpr;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `${24 * dpr}px ${WHEEL_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(emptyWheelText(), r, r);
+    ctx.fillText(emptyWheelText().toUpperCase(), r, r);
     return;
   }
 
@@ -371,40 +374,40 @@ function drawWheel() {
     ctx.fillStyle = bg;
     ctx.fill();
     if (n > 1 && labels) {
-      ctx.strokeStyle = 'rgba(255,255,255,.85)';
-      ctx.lineWidth = 2 * dpr;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.5 * dpr;
       ctx.stroke();
     }
     if (!labels) continue;
     ctx.save();
     ctx.rotate(i * arc + arc / 2);
     ctx.fillStyle = fg;
-    ctx.font = `700 ${fontPx}px -apple-system, "SF Pro Rounded", sans-serif`;
+    ctx.font = `${Math.round(fontPx * 1.25)}px ${WHEEL_FONT}`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fitText(items[i].name, r * 0.66), r - 14 * dpr, 0);
+    ctx.fillText(fitText(items[i].name.toUpperCase(), r * 0.66), r - 14 * dpr, 0);
     ctx.restore();
   }
   ctx.restore();
 
   // Rim
   ctx.beginPath();
-  ctx.arc(r, r, r - 3 * dpr, 0, TAU);
-  ctx.strokeStyle = 'rgba(255,255,255,.9)';
-  ctx.lineWidth = 6 * dpr;
+  ctx.arc(r, r, r - 2 * dpr, 0, TAU);
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 4 * dpr;
   ctx.stroke();
 
   // Hub
   ctx.beginPath();
   ctx.arc(r, r, r * 0.13, 0, TAU);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.shadowColor = 'rgba(0,0,0,.25)';
-  ctx.shadowBlur = 8 * dpr;
+  ctx.fillStyle = '#1A2BB4';
   ctx.fill();
-  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 3 * dpr;
+  ctx.stroke();
   ctx.beginPath();
-  ctx.arc(r, r, r * 0.06, 0, TAU);
-  ctx.fillStyle = '#C8102E';
+  ctx.arc(r, r, r * 0.05, 0, TAU);
+  ctx.fillStyle = '#FFE14D';
   ctx.fill();
 }
 
@@ -452,6 +455,7 @@ function startSpin(v) {
   velocity = v;
   spinning = true;
   $('#wheelHint').textContent = 'Spinning…';
+  setOsdMode('FF ▶▶');
   let last = performance.now();
   cancelAnimationFrame(rafId);
   const step = (now) => {
@@ -464,6 +468,7 @@ function startSpin(v) {
     checkTick();
     if (Math.abs(velocity) < STOP_SPEED) {
       spinning = false;
+      setOsdMode('PLAY ▶');
       finishSpin();
       return;
     }
@@ -488,6 +493,7 @@ canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
   cancelAnimationFrame(rafId);
   spinning = false;
+  setOsdMode('PLAY ▶');
   dragging = true;
   canvas.setPointerCapture(e.pointerId);
   lastAngle = angleAt(e);
@@ -591,9 +597,9 @@ function showResult(k) {
 }
 function resultButtons(m) {
   $('#resultActions').innerHTML = `
-    <button class="primary" data-res="again">Spin again</button>
-    <button data-res="similar">🔎 Find similar</button>
-    <button data-res="watchlist">＋ Add to watchlist</button>
+    <button class="primary" data-res="again">◀◀ Spin again</button>
+    <button data-res="similar">≈ Find similar</button>
+    <button data-res="watchlist">+ Add to watchlist</button>
     <button data-res="close">Done</button>`;
 }
 
@@ -1324,7 +1330,10 @@ function renderPlexOn() {
     : `${lib.movies.length} movies · updated ${ago(lib.at)}${syncError ? ` · ⚠️ ${syncError}` : ''}`;
   $('#plexRefresh').disabled = refreshing;
 }
-function renderPlexBtn() { $('#plexBtn').classList.toggle('on', isConnected()); }
+function renderPlexBtn() {
+  $('#plexBtn').classList.toggle('on', isConnected());
+  $('#plexBtn').textContent = isConnected() ? 'PLEX ●' : 'PLEX ○';
+}
 
 function openPlex() {
   const dlg = $('#plexDialog');
@@ -1356,6 +1365,20 @@ $('#plexSignOut').addEventListener('click', () => {
   preparePin();
   refreshViews();
 });
+
+/* ================= VCR on-screen display ================= */
+// The top line reads like a VCR: PLAY normally, FF while the wheel spins, plus the time.
+function setOsdMode(text) { $('#osdMode').textContent = text; }
+function renderOsdClock() {
+  const d = new Date();
+  const h = d.getHours();
+  const mon = d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+  $('#osdClock').textContent = `${h < 12 ? 'AM' : 'PM'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${mon}.${d.getDate()}`;
+}
+renderOsdClock();
+setInterval(renderOsdClock, 15000);
+// The wheel is drawn on a canvas, so redraw once the pixel font has loaded.
+if (document.fonts) document.fonts.load(`20px ${WHEEL_FONT}`).then(drawWheel).catch(() => {});
 
 /* ================= Boot ================= */
 renderSoundBtn();

@@ -3,24 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FAF6F0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141018" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#1A2BB4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Movie Spinner">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <title>Movie Spinner</title>
 </head>
 <body>
   <header class="topbar">
-    <h1>Movie Spinner</h1>
-    <div class="topbar-btns">
-      <button id="plexBtn" class="icon-btn" aria-label="Plex connection">🔌</button>
-      <button id="soundBtn" class="icon-btn" aria-label="Toggle sound">🔊</button>
+    <div class="osd-line" aria-hidden="true">
+      <span id="osdMode">PLAY ▶</span>
+      <span id="osdClock"></span>
+    </div>
+    <div class="topbar-main">
+      <h1>Movie<br>Spinner</h1>
+      <div class="topbar-btns">
+        <button id="plexBtn" class="osd-btn" aria-label="Plex connection">PLEX ○</button>
+        <button id="soundBtn" class="osd-btn" aria-label="Toggle sound">SOUND ON</button>
+      </div>
     </div>
   </header>
 
@@ -34,8 +40,8 @@
       </div>
 
       <div class="segmented" id="modeSwitch">
-        <button data-mode="all">All movies</button>
-        <button data-mode="unwatched">Haven’t seen</button>
+        <button data-mode="all">CH01 All movies</button>
+        <button data-mode="unwatched">CH02 Haven’t seen</button>
       </div>
 
       <div class="wheel-wrap">
@@ -43,9 +49,10 @@
         <canvas id="wheel" aria-label="Movie wheel. Swipe to spin."></canvas>
       </div>
       <p class="hint" id="wheelHint">Swipe the wheel to spin it</p>
-      <button id="spinBtn" class="primary big">Spin</button>
+      <button id="spinBtn" class="primary big">▶ Spin</button>
 
       <div id="spinFilterBox" class="spin-filters">
+        <p class="osd-head" aria-hidden="true">— Spin setup —</p>
         <div id="spinFilters" class="filters"></div>
         <p id="spinCount" class="footnote"></p>
       </div>
@@ -76,9 +83,9 @@
   </main>
 
   <nav class="tabbar">
-    <button data-tab="spin"><span class="tab-ico">🎡</span><span>Spin</span></button>
-    <button data-tab="week"><span class="tab-ico">📅</span><span>Movie Nights</span></button>
-    <button data-tab="library"><span class="tab-ico">🎬</span><span>Movies</span></button>
+    <button data-tab="spin"><span>Spin</span></button>
+    <button data-tab="week"><span>Nights</span></button>
+    <button data-tab="library"><span>Movies</span></button>
   </nav>
 
   <!-- Result popup -->
@@ -169,6 +176,7 @@
   </dialog>
 
   <div id="toast" class="toast" hidden></div>
+  <div class="scanlines" aria-hidden="true"></div>
 
   <script src="app.js"></script>
 </body>

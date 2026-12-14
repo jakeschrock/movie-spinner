@@ -1,30 +1,18 @@
 :root {
-  --bg: #FAF6F0;
-  --card: #FFFFFF;
-  --text: #1E1A24;
-  --muted: #7D7486;
-  --line: #E8E0D6;
-  --accent: #C8102E;
-  --accent-dark: #A00D25;
-  --accent-soft: #FBE3E6;
-  --gold: #E3A600;
-  --radius: 14px;
+  /* VCR on-screen display: always the blue screen, no light/dark split */
+  --bg: #1A2BB4;
+  --card: #2234C2;
+  --text: #FFFFFF;
+  --muted: #C9D0FF;
+  --line: #6A78E0;
+  --accent: #FFE14D;
+  --accent-dark: #E6C52E;
+  --accent-soft: #2F42CF;
+  --gold: #FFB347;
+  --shadow: #0A1260;
+  --radius: 0px;
   --tabbar-h: 64px;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141018;
-    --card: #221C28;
-    --text: #F3EEF6;
-    --muted: #A096AA;
-    --line: #362E3E;
-    --accent: #E5384F;
-    --accent-dark: #C8102E;
-    --accent-soft: #46202A;
-    --gold: #F2B705;
-  }
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -442,4 +430,136 @@ a.btn.plex { background: #E5A00D; border-color: #E5A00D; color: #1F1F1F; }
   color: var(--accent);
   font-weight: 700;
   padding: 2px 4px;
+}
+
+/* ================= VCR on-screen theme ================= */
+@font-face {
+  font-family: 'VT323';
+  src: url('fonts/vt323.woff2') format('woff2');
+  font-display: swap;
+}
+body {
+  font-family: VT323, "Courier New", monospace;
+  font-size: 21px;
+  line-height: 1.15;
+  text-shadow: 2px 2px 0 var(--shadow);
+}
+h1, h2, h3, strong, b, button, .day-name, .result-name, .plex-server { font-weight: 400 !important; }
+input, textarea, select {
+  font-family: inherit;
+  font-size: 20px;
+  background: #13208C;
+  border: 2px solid #FFFFFF;
+  border-radius: 0;
+  color: #FFFFFF;
+}
+input::placeholder { color: var(--muted); }
+
+button {
+  border: 2px solid #FFFFFF;
+  border-radius: 0;
+  background: transparent;
+  text-transform: uppercase;
+  text-shadow: inherit;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  text-shadow: none;
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+button.primary:active { background: var(--accent-dark); }
+button.secondary { background: transparent; border-color: var(--accent); color: var(--accent); }
+button.danger { color: #FFC2C2; border-color: transparent; }
+button.big { font-size: 34px; padding: 8px 40px; border-radius: 0; letter-spacing: 2px; }
+.link-btn { color: var(--accent); text-transform: none; border: none; }
+
+/* Top of screen: VCR status line, then the title and two text buttons */
+.topbar { flex-direction: column; align-items: stretch; gap: 8px; padding-top: calc(env(safe-area-inset-top) + 14px); }
+.osd-line { display: flex; justify-content: space-between; font-size: 26px; line-height: 1; }
+.topbar-main { display: flex; justify-content: space-between; align-items: flex-end; }
+.topbar h1 { font-size: 46px; line-height: .9; letter-spacing: 1px; text-transform: uppercase; }
+.topbar-btns { flex-direction: column; align-items: flex-end; gap: 6px; }
+.osd-btn { font-size: 20px; padding: 4px 10px; min-height: 38px; min-width: 110px; }
+#plexBtn { opacity: 1; color: var(--muted); }
+#plexBtn.on { color: #FFFFFF; }
+
+.segmented { background: transparent; padding: 0; gap: 8px; border-radius: 0; margin: 10px 0 12px; }
+.segmented button { border: 2px solid #FFFFFF; color: #FFFFFF; font-size: 19px; padding: 6px 4px; }
+.segmented button[aria-selected="true"] { background: #FFFFFF; color: var(--bg); text-shadow: none; box-shadow: none; }
+.sort-switch button { font-size: 18px; }
+
+#wheel { box-shadow: 4px 4px 0 var(--shadow); }
+.pointer { background: var(--accent); filter: drop-shadow(2px 2px 0 var(--shadow)); }
+.hint { color: #FFFFFF; font-size: 21px; text-transform: uppercase; }
+
+/* Filters read like a VCR setup menu */
+.osd-head { margin: 4px 0 8px; color: var(--gold); text-transform: uppercase; font-size: 20px; }
+.filter-title { width: 76px; font-size: 18px; font-weight: 400; color: #FFFFFF; text-transform: uppercase; line-height: 1; }
+.chip { border: none; padding: 4px 8px; font-size: 20px; border-radius: 0; color: var(--muted); }
+.chip[aria-pressed="true"] { background: #FFFFFF; color: var(--bg); text-shadow: none; }
+.spin-filters .footnote { text-transform: uppercase; }
+
+.footnote { font-size: 18px; }
+.panel { border: 2px solid #FFFFFF; background: var(--card); }
+.panel h2 { font-size: 26px; text-transform: uppercase; }
+.panel p { font-size: 19px; }
+.list li { border-bottom: 1px dashed var(--line); }
+.list li.list-head { font-size: 19px; font-weight: 400; color: var(--gold); }
+.movie-row { border: none; text-transform: none; }
+.movie-text strong { font-size: 22px; }
+.movie-text small, .day-name small, .choice small, .day-choice small { font-size: 17px; }
+.thumb, .thumb-none { border-radius: 0; border: 1px solid #FFFFFF; background: var(--card); }
+.tag { font-size: 16px; font-weight: 400; border-radius: 0; color: var(--accent); background: transparent; border: 1px solid var(--accent); text-shadow: none; }
+.tag.new { color: var(--bg); background: var(--accent); }
+.tag.seen, .tag.off { color: var(--muted); background: transparent; border-color: var(--muted); }
+.day { text-transform: none; }
+.day-movie { color: var(--accent); font-weight: 400; }
+.day.today { border-color: var(--accent); }
+.choice { text-transform: none; }
+.choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.stack .day-choice, .pick-actions button { text-transform: none; }
+
+/* Tab bar: plain words, the current one in [brackets] */
+.tabbar {
+  background: #13208C;
+  border-top: 2px solid #FFFFFF;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.tabbar button { border: none; font-size: 24px; color: #FFFFFF; flex-direction: row; gap: 0; }
+.tabbar button[aria-selected="true"] { color: var(--accent); font-weight: 400; }
+.tabbar button[aria-selected="true"]::before { content: '['; }
+.tabbar button[aria-selected="true"]::after { content: ']'; }
+
+/* Pop-ups: square blue boxes with a white frame */
+dialog { background: var(--bg); border: 3px solid #FFFFFF; box-shadow: 6px 6px 0 rgba(0, 0, 0, .35); }
+dialog::backdrop { background: rgba(5, 10, 60, .72); }
+dialog h3 { font-size: 28px; text-transform: uppercase; }
+dialog label { font-weight: 400; font-size: 19px; }
+.sheet, .card-dialog { border-radius: 0; }
+.sheet { border-bottom: none; }
+.sticky-row { background: var(--bg); }
+.result-poster { border-radius: 0; border: 3px solid #FFFFFF; box-shadow: 4px 4px 0 var(--shadow); background: var(--card); }
+.result-label { color: var(--gold); text-transform: uppercase; font-size: 22px; }
+.result-name { font-size: 40px; line-height: 1; text-transform: uppercase; }
+.result-meta { color: var(--muted); font-size: 19px; }
+.result-scores { font-size: 22px; }
+.result-summary { font-size: 19px; line-height: 1.15; }
+.similar-head { font-weight: 400; color: var(--gold); text-transform: uppercase; }
+.pick-head { font-size: 19px; font-weight: 400; color: var(--gold); text-transform: uppercase; }
+.advanced summary { font-size: 19px; }
+.switch-row { font-weight: 400; }
+
+.toast { background: var(--accent); color: var(--bg); border-radius: 0; text-shadow: none; font-size: 20px; box-shadow: 4px 4px 0 var(--shadow); }
+.toast-action { color: var(--bg); text-decoration: underline; border: none; }
+
+/* Faint scanlines over the whole screen, like an old TV */
+.scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 3px);
 }
