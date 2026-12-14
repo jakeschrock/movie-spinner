@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 2; // keep in step with CACHE in sw.js
+const APP_VERSION = 3; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -864,10 +864,19 @@ async function probe(uri, id, timeout) {
   if (id && got && got !== id) throw new Error('different server');
   return { uri, id: got };
 }
+// Ask plex.tv for the server's current addresses (they change, e.g. when Relay or Remote Access is turned on).
+async function freshConns(server) {
+  try {
+    const res = await plexTv('resources', { params: { includeHttps: 1, includeRelay: 1 } });
+    const r = res.find((x) => x.clientIdentifier === server.id);
+    if (r) server.conns = (r.connections || []).map((c) => ({ uri: c.uri, local: c.local ? 1 : 0, relay: c.relay ? 1 : 0 }));
+  } catch (e) { /* keep the saved list */ }
+}
 async function findConnection(server) {
   if (server.uri) {
     try { return (await probe(server.uri, server.id, 4000)).uri; } catch (e) { /* try the rest */ }
   }
+  if (plex.userToken) await freshConns(server);
   const conns = usableConns(server);
   if (!conns.length) throw new Error(useRelay ? NOT_REACHABLE : 'No address for this server');
   try {
