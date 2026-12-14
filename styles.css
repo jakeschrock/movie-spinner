@@ -848,17 +848,20 @@ dialog label { font-weight: 400; font-size: 19px; }
 }
 .vhs-notch-gap { float: left; width: 0; }
 .vhs-back-sum.clipped { -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
-.vhs-back-credits { color: var(--body); font: 600 3.3cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .02em; opacity: .85; }
+.vhs-back-credits { color: var(--body); font: 600 3.3cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .02em; opacity: .85; text-align: center; text-wrap: balance; }
 .vhs-back-credits:empty { display: none; }
-.vhs-back-foot { display: flex; align-items: flex-end; gap: 2.5cqw; }
+/* One centered line of specs, then the rating, scores and barcode spread evenly across the foot */
+.vhs-back-specs {
+  font: 700 3cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--body); text-align: center; white-space: nowrap; opacity: .85;
+  padding-top: 2cqw; border-top: .4cqw solid color-mix(in srgb, var(--body) 35%, transparent);
+}
+.vhs-back-foot { display: flex; align-items: center; justify-content: space-between; gap: 2.5cqw; }
 .vhs-back-rating {
   padding: 1cqw 1.6cqw; border: .6cqw solid currentColor;
   font: 900 4.4cqw/1 Helvetica, Arial, sans-serif; white-space: nowrap;
 }
-.vhs-back-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1.2cqw; }
-.vhs-back-scores { font: 900 3.8cqw/1.1 Helvetica, Arial, sans-serif; color: var(--body); white-space: nowrap; }
-.vhs-back-scores:empty { display: none; }
-.vhs-back-specs { font: 700 3cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; color: var(--body); }
+.vhs-back-scores { font: 900 4.2cqw/1 Helvetica, Arial, sans-serif; color: var(--body); white-space: nowrap; }
 .vhs-barcode {
   width: 24cqw; height: 12cqw; padding: 1.2cqw 1.6cqw 2.6cqw;
   background: var(--bars) content-box no-repeat, #f4f1e8;
