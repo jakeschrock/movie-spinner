@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 3; // keep in step with CACHE in sw.js
+const APP_VERSION = 4; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -70,7 +70,7 @@ const STORE_KEY = 'movieSpinner.v1';
 function defaults() {
   return {
     sound: true,
-    wheelMode: 'unwatched', // 'unwatched' | 'all'
+    wheelMode: 'all',       // 'all' | 'unwatched'
     sort: 'az',             // Movies tab order: 'az' | 'new' | 'year' | 'unwatched'
     plan: {},               // { 'YYYY-MM-DD': { k: ratingKey, t: title } }
     offWheel: [],           // ratingKeys you've left off the wheel
@@ -84,6 +84,7 @@ function load(key, fallback) {
   return fallback();
 }
 const state = load(STORE_KEY, defaults);
+state.wheelMode = 'all'; // the app always opens on All movies
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
 // Plex sign-in and which server/libraries to read.
@@ -229,13 +230,11 @@ function renderSpinFilters() {
   const all = pool.length;
   const n = filteredMovies().length;
   const on = Object.values(spinFilter).some(Boolean);
-  const shown = wheelItems().length;
-  const shuffle = n > MAX_SLICES ? ` · <button type="button" class="link-btn" id="spinShuffle">🔀 Shuffle</button>` : '';
-  const sample = n > MAX_SLICES ? `<br>The wheel shows a random ${shown} of them each time.` : '';
+  const sample = n > 1 && !wheelLabels() ? '<br>Every movie is on the wheel. Filter down to see their names.' : '';
   $('#spinCount').innerHTML = !lib.movies.length ? ''
     : !all ? (state.wheelMode === 'unwatched' ? 'You’ve seen everything! Switch to All movies.' : 'Every movie is off the wheel.')
-      : on ? `${n} of ${all} movies match · <button type="button" class="link-btn" id="spinClear">Show all</button>${shuffle}${sample}`
-        : `${all} movies to pick from. Tap a filter to narrow it down.${shuffle}${sample}`;
+      : on ? `${n} of ${all} movies match · <button type="button" class="link-btn" id="spinClear">Show all</button>${sample}`
+        : `${all} movies to pick from. Tap a filter to narrow it down.${sample}`;
 }
 
 $('#spinFilters').addEventListener('click', (e) => {
@@ -251,7 +250,6 @@ $('#spinCount').addEventListener('click', (e) => {
     Object.keys(spinFilter).forEach((k) => { spinFilter[k] = ''; });
     reshuffle();
   }
-  if (e.target.closest('#spinShuffle')) reshuffle();
 });
 
 /* ================= Wheel ================= */
@@ -265,9 +263,9 @@ const COLORS = [
   { bg: '#E07A1F', fg: '#FFFFFF' },
   { bg: '#3E5641', fg: '#FFFFFF' },
 ];
-// A wheel with hundreds of slices is unreadable, so it shows a random handful.
-// Each one is drawn at random from all the matching movies, so every movie has the same chance.
-const MAX_SLICES = 16;
+// Every matching movie gets a slice, in random order. With hundreds the slices are too thin
+// for names, so names only appear once filters narrow it down; the hint shows the movie
+// under the pointer while it spins.
 let wheelSample = null; // the movies on the wheel right now
 
 function wheelItems() {
@@ -277,7 +275,7 @@ function wheelItems() {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    wheelSample = pool.slice(0, MAX_SLICES).map((m) => ({ id: m.k, name: m.t }));
+    wheelSample = pool.map((m) => ({ id: m.k, name: m.t }));
   }
   return wheelSample;
 }
@@ -299,6 +297,7 @@ let lastAngle = 0;
 let samples = [];
 let dragTravel = 0;
 let lastIndex = -1;
+let lastTick = 0;
 
 const FRICTION = 0.9984;     // velocity multiplier per ms
 const STOP_SPEED = 0.00012;  // rad/ms
@@ -355,7 +354,8 @@ function drawWheel() {
   }
 
   const arc = TAU / n;
-  const fontPx = Math.max(11, Math.min(20, 220 / n + 6)) * dpr;
+  const fontPx = labelPx(n);
+  const labels = fontPx >= 10 * dpr;
 
   ctx.save();
   ctx.translate(r, r);
@@ -368,11 +368,12 @@ function drawWheel() {
     ctx.closePath();
     ctx.fillStyle = bg;
     ctx.fill();
-    if (n > 1) {
+    if (n > 1 && labels) {
       ctx.strokeStyle = 'rgba(255,255,255,.85)';
       ctx.lineWidth = 2 * dpr;
       ctx.stroke();
     }
+    if (!labels) continue;
     ctx.save();
     ctx.rotate(i * arc + arc / 2);
     ctx.fillStyle = fg;
@@ -406,6 +407,13 @@ function drawWheel() {
 }
 
 // Which slice is under the pointer (top of the wheel)?
+// Name size for n slices; names need the slice about as tall as the text where it sits.
+function labelPx(n) {
+  const dpr = window.devicePixelRatio || 1;
+  return Math.min(20 * dpr, (220 / n + 6) * dpr, (TAU / n) * ((canvas.width || 340 * dpr) / 2) * 0.6); // before layout, guess a phone-size wheel
+}
+const wheelLabels = () => labelPx(wheelItems().length) >= 10 * (window.devicePixelRatio || 1);
+
 function indexUnderPointer(n) {
   const arc = TAU / n;
   const a = (((-Math.PI / 2 - rotation) % TAU) + TAU) % TAU;
@@ -417,7 +425,12 @@ function checkTick() {
   if (!n) return;
   const idx = indexUnderPointer(n);
   if (idx !== lastIndex) {
-    if (lastIndex !== -1) {
+    if (lastIndex !== -1 && spinning && !wheelLabels()) {
+      $('#wheelHint').textContent = wheelItems()[idx].name;
+    }
+    const now = performance.now();
+    if (lastIndex !== -1 && now - lastTick > 45) { // at most ~20 ticks a second
+      lastTick = now;
       tickSound();
       const p = $('#pointer');
       p.classList.remove('flick');
