@@ -675,7 +675,17 @@ dialog label { font-weight: 400; font-size: 19px; }
   position: absolute; inset: 0; overflow: hidden; border-radius: 2px 1px 3px 1px;
   background: var(--sleeve);
 }
-.vhs-art { position: absolute; inset: 0; background: #222; }
+/* The whole poster shows across the top (a poster is wider than a VHS box, so filling the
+   front would crop its sides and title); a printed band in the sleeve color fills the foot */
+.vhs-art { position: absolute; inset: 0 0 auto 0; aspect-ratio: 2 / 3; overflow: hidden; background: #222; }
+.vhs-front-band {
+  position: absolute; left: 0; right: 0; bottom: 0; top: 150cqw;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 6cqw;
+  color: var(--ink); border-top: .6cqw solid var(--ink);
+}
+.vhs-front-band .vhs-spine-logo { margin: 0; }
+.vhs-front-studio { display: flex; align-items: center; gap: 2cqw; font: 700 9cqw/1 Helvetica, Arial, sans-serif; }
+.vhs-front-studio small { font-size: 3.6cqw; letter-spacing: .08em; }
 /* How faded the print is (--sat, --sepia, --bright) is set per movie */
 .vhs-art img {
   width: 100%; height: 100%; object-fit: cover; display: block;

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 32; // keep in step with CACHE in sw.js
+const APP_VERSION = 33; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -495,6 +495,8 @@ function fillVhsBox(k) {
   $('#vhsStudio').innerHTML = studio; // fixed text from STUDIOS
   $('#vhsLabelMark').textContent = mark;
   $('#vhsLabelStudio').textContent = studio.replace('<br>', ' ');
+  $('#vhsFrontMark').textContent = mark;
+  $('#vhsFrontStudio').textContent = studio.replace('<br>', ' ');
   $('#vhsCatNo').textContent = String(10000 + (h % 89999));
 
   // Wear: kept light, so the box reads clean
