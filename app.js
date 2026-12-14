@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 34; // keep in step with CACHE in sw.js
+const APP_VERSION = 35; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -109,6 +109,7 @@ function showTab(tab) {
   $$('.tabbar button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
   if (tab === 'spin') renderSpin();
   if (tab === 'library') renderMovieList();
+  if (tab === 'vault') renderVault(); else closeVaultPeek();
   window.scrollTo(0, 0);
 }
 $$('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -858,6 +859,7 @@ async function loadWatchlist({ force = false } = {}) {
   } finally {
     watchlist.loading = false;
     if (!spinning) reshuffle();
+    if (!$('#view-vault').hidden) renderVault();
   }
 }
 
@@ -1053,6 +1055,149 @@ $('#movieBody').addEventListener('change', (e) => {
   wheelSample = null;
   renderMovieList();
 });
+/* ================= The Vault ================= */
+// The whole library as tapes on video-store shelves: one shelf per genre, A–Z along each.
+// Each spine is drawn from the movie's own seed, in the same colors and studio as its VHS box.
+const VAULT_MIN_SHELF = 3; // a genre with fewer tapes than this doesn't get its own shelf
+const SPINE_ACCENTS = ['#c8102e', '#e8b923', '#b3121b', '#e8c547', '#f1d38a', '#1c1c1c', '#d9c27a', '#3fa9f5', '#0d3b8c', '#ff6f3c', '#3b2414'];
+// [size px, uppercase] for spine typefaces .vf0–.vf11
+const SPINE_FONTS = [[15, true], [15, true], [15, true], [14, false], [12, true], [14, false], [15, true], [12, false], [13, true], [14, false], [13, true], [13, true]];
+const isDark = (hex) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) < 300;
+const spineRating = (r) => {
+  const x = String(r || '').split('/').pop().trim();
+  return !x || /not rated|unrated/i.test(x) ? 'NR' : x.slice(0, 6);
+};
+
+// Each movie goes on its best-fitting shelf: its main (first) genre, unless that genre is too
+// rare to fill a shelf; then its next genre that has a real shelf. Anything left is "Other".
+function vaultShelves(movies) {
+  const main = new Map();
+  for (const m of movies) if (m.g[0]) main.set(m.g[0], (main.get(m.g[0]) || 0) + 1);
+  const shelves = new Map();
+  for (const m of movies) {
+    const g = m.g.find((x) => (main.get(x) || 0) >= VAULT_MIN_SHELF) || 'Other';
+    if (!shelves.has(g)) shelves.set(g, []);
+    shelves.get(g).push(m);
+  }
+  return [...shelves.entries()]
+    .map(([g, list]) => [g, list.sort(byTitle)])
+    .sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length || a[0].localeCompare(b[0]));
+}
+
+function spineHtml(m) {
+  const h = [...String(m.k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const rnd = seededRandom(h);
+  const [mark, studio] = STUDIOS[Math.floor(rnd() * STUDIOS.length)]; // same first draw as the VHS box
+  const [a, ink] = SLEEVES[h % SLEEVES.length];
+  // The rest comes from a second stream, so the box's own wear doesn't shift
+  const r = seededRandom(h ^ 0x5bd1e995);
+  const pick = (l) => l[Math.floor(r() * l.length)];
+  let b = SPINE_ACCENTS[(h >>> 5) % SPINE_ACCENTS.length];
+  if (b.toLowerCase() === a.toLowerCase()) b = ink;
+  const fi = Math.floor(r() * SPINE_FONTS.length);
+  const [size, upper] = SPINE_FONTS[fi];
+  const layout = pick(isDark(a) ? ['band', 'band', 'rule', 'art', 'art', 'stripes', 'frame'] : ['band', 'band', 'rule', 'stripes', 'frame']);
+  const vars = [`--a:${a}`, `--b:${b}`, `--c:${pick(['#c84a1a', '#2a6fb0', '#7a1f6b', '#c79a2a'])}`, `--ink:${ink}`,
+    `--bi:${isDark(b) ? '#f2efe6' : '#111'}`,
+    `--wx:${r() < .5 ? -1 : 1}`, `--wy:${r() < .5 ? -1 : 1}`, `--wo:${(.3 + r() * .6).toFixed(2)}`,
+    `--sun:${r() < .25 ? (.06 + r() * .1).toFixed(2) : 0}`, `--gy:${Math.round(25 + r() * 40)}%`,
+    `--edge:${(.15 + r() * .45).toFixed(2)}`];
+  const logo = `<span class="vlt-logo"><span class="vlt-mk">${mark}</span><span class="vlt-st">${studio}</span></span>`;
+  const ttl = `<span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`;
+  const foot = `<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
+  const inner = {
+    band: `<span class="vlt-band">${logo}</span>${ttl}${foot}`,
+    rule: `${logo}<span class="vlt-r"></span>${ttl}<span class="vlt-r lo"></span>${foot}`,
+    art: `${logo}${ttl}${foot}`,
+    stripes: `<span class="vlt-s"></span>${logo}${ttl}<span class="vlt-s lo"></span>${foot}`,
+    frame: `${logo}${ttl}${foot}`,
+  }[layout];
+  // Store stickers: new arrivals get NEW RELEASE, your Plex watchlist gets a staff pick
+  let stk = '';
+  if (r() < .45) stk += `<span class="vlt-stk vlt-barcode" style="--rot:${(r() * 3 - 1.5).toFixed(1)}deg"><span></span></span>`;
+  if (r() < .3) stk += `<span class="vlt-stk vlt-dot" style="--dc:${pick(['#ff3fa4', '#39ff6a', '#ffb000', '#ff4b2b'])}"></span>`;
+  if (isNew(m)) stk += '<span class="vlt-stk vlt-new">NEW<br>RELEASE</span>';
+  else if (onWatchlist(m)) stk += '<span class="vlt-stk vlt-staff">Staff<br>pick!</span>';
+  const crease = r() < .3 ? `<span class="vlt-crease" style="--cy:${Math.round(30 + r() * 120)}px;--cr:${(r() * 6 - 3).toFixed(1)}deg"></span>` : '';
+  const cls = `vlt-tape${m.w ? ' seen' : ''}${h % 11 === 3 ? ' lean' : ''}`;
+  return `<div class="${cls}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${183 + Math.round(r() * 2)}px">`
+    + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${crease}${stk}</div></div>`;
+}
+
+// Shrink each title to fit its spine; a long one goes to two lines, like real sleeves.
+// Measures everything at once (a few layout passes in all, not one per tape).
+function fitSpineTitles(root) {
+  const els = $$('.vlt-ttl', root);
+  const ratio = (el) => Math.min(el.clientHeight / Math.max(1, el.scrollHeight), el.clientWidth / Math.max(1, el.scrollWidth));
+  const fixes = els.map((el) => [el, ratio(el)]).filter(([, q]) => q < .99);
+  const two = [];
+  for (const [el, q] of fixes) {
+    const fs = Math.floor(+el.dataset.fs * q * 2) / 2;
+    if (fs >= 10) el.style.fontSize = `${fs}px`;
+    else { el.classList.add('two'); el.style.fontSize = `${Math.min(+el.dataset.fs, 11)}px`; two.push(el); }
+  }
+  const twoFix = two.map((el) => [el, ratio(el)]);
+  for (const [el, q] of twoFix) if (q < .99) el.style.fontSize = `${Math.max(6, Math.floor(parseFloat(el.style.fontSize) * q * 2) / 2)}px`;
+}
+
+let vaultDrawn = '';
+let vaultWatchlistTry = 0;
+function renderVault() {
+  const box = $('#vaultShelves');
+  const n = lib.movies.length;
+  $('#vaultCount').textContent = n ? `${n} tape${n === 1 ? '' : 's'}` : '';
+  if (!n) {
+    vaultDrawn = '';
+    box.innerHTML = `<p class="empty">${isConnected() ? 'Loading your movies…' : 'Connect Plex to stock the shelves.'}</p>`;
+    return;
+  }
+  // For the staff-pick stickers; at most one try every 5 minutes, so a failed load can't loop
+  if (Date.now() - vaultWatchlistTry > 5 * 60 * 1000) { vaultWatchlistTry = Date.now(); loadWatchlist(); }
+  const sig = `${lib.at}|${n}|${watchlist.at}`;
+  if (sig === vaultDrawn) return; // already on the shelves
+  vaultDrawn = sig;
+  closeVaultPeek();
+  box.innerHTML = vaultShelves(lib.movies).map(([g, list]) => `<section class="vlt-shelf">
+    <div class="vlt-sign"><span class="vlt-sign-lbl">${esc(g)}</span><small>${list.length} tape${list.length === 1 ? '' : 's'} ›</small></div>
+    <div class="vlt-bay"><div class="vlt-row">${list.map(spineHtml).join('')}</div>
+    <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">3 DAY</span></div></div></section>`).join('');
+  fitSpineTitles(box);
+}
+
+// Tap a tape: it slides up off the shelf and its card shows below
+let vaultPulled = null;
+function closeVaultPeek() {
+  if (vaultPulled) vaultPulled.classList.toggle('pulled', false);
+  vaultPulled = null;
+  $('#vaultPeek').hidden = true;
+}
+function pullTape(el) {
+  if (vaultPulled === el) { closeVaultPeek(); return; }
+  const m = movieByKey(el.dataset.k);
+  if (!m) return;
+  if (vaultPulled) vaultPulled.classList.toggle('pulled', false);
+  vaultPulled = el;
+  el.classList.add('pulled');
+  $('#vaultPeekArt').innerHTML = thumbHtml(m, 160);
+  $('#vaultPeekTitle').textContent = m.t;
+  $('#vaultPeekMeta').textContent = metaLine(m);
+  $('#vaultPeekPlex').href = plexWebUrl(m);
+  $('#vaultPeek').hidden = false;
+}
+$('#vaultShelves').addEventListener('click', (e) => {
+  const t = e.target.closest('.vlt-tape');
+  if (t) pullTape(t);
+});
+$('#vaultShelves').addEventListener('keydown', (e) => {
+  const t = e.target.closest('.vlt-tape');
+  if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pullTape(t); }
+});
+$('#vaultPeekClose').addEventListener('click', closeVaultPeek);
+$('#vaultPeekInfo').addEventListener('click', () => {
+  const k = vaultPulled && vaultPulled.dataset.k;
+  if (k) openMovie(k);
+});
+
 /* ================= Plex ================= */
 // Everything here talks straight from this phone to plex.tv and your own server.
 // No relay, no AI, nothing to pay for.
@@ -1232,6 +1377,7 @@ function refreshViews() {
   renderPlexOn();
   const tab = ($$('.tabbar button').find((b) => b.getAttribute('aria-selected') === 'true') || {}).dataset;
   if (tab && tab.tab === 'library') renderMovieList();
+  if (tab && tab.tab === 'vault') renderVault();
   if (!spinning) renderSpin();
 }
 
