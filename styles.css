@@ -931,6 +931,15 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vlt-ttl { writing-mode: vertical-rl; transform: rotate(180deg); flex: 1; min-height: 0; overflow: hidden; white-space: nowrap; text-align: center;
   margin: 6px 0; line-height: 1.05; }
 .vlt-ttl.two { white-space: normal; line-height: .95; }
+/* The title's spot, which the real title logo takes over once it loads (turned to read up the spine) */
+.vlt-tw { flex: 1; min-height: 0; width: 100%; position: relative; display: flex; flex-direction: column; align-items: center; container-type: size; }
+.vlt-lg { position: absolute; left: 50%; top: 50%; width: calc(100cqh - 16px); height: calc(100cqw - 5px); object-fit: contain;
+  transform: translate(-50%, -50%) rotate(-90deg); opacity: 0; pointer-events: none;
+  filter: drop-shadow(0 0 .6px rgba(0,0,0,.7)); }
+.has-logo .vlt-lg { opacity: 1; }
+.has-logo .vlt-ttl { color: transparent; text-shadow: none !important; }
+/* Light sleeves: logos are made for dark backgrounds, so print them in black ink */
+.vlt-tape.light .vlt-lg { filter: brightness(0) opacity(.86); }
 .vlt-foot { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-bottom: 6px; }
 .vlt-rating { font: 700 5px/1 Helvetica, Arial, sans-serif; border: .6px solid currentColor; padding: 1px 1.5px; white-space: nowrap; }
 .vlt-vhs { font: italic 900 6px/1 Helvetica, Arial, sans-serif; letter-spacing: -.02em; padding: .5px 1.5px; border-top: .7px solid currentColor; border-bottom: .7px solid currentColor; }

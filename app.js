@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 35; // keep in step with CACHE in sw.js
+const APP_VERSION = 36; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -956,6 +956,13 @@ function plexPhoto(path, width, height) {
   const q = new URLSearchParams({ width, height, minSize: 1, upscale: 1, url: path, 'X-Plex-Token': plex.server.token });
   return via(`${uri}/photo/:/transcode?${q}`);
 }
+function logoUrl(m) {
+  const uri = plex.server && plex.server.uri;
+  const path = m.lg === null || m.lg === undefined ? `/library/metadata/${m.k}/clearLogo` : m.lg;
+  if (!path || !uri) return '';
+  const q = new URLSearchParams({ width: 480, height: 160, format: 'png', url: path, 'X-Plex-Token': plex.server.token });
+  return via(`${uri}/photo/:/transcode?${q}`);
+}
 const thumbHtml = (m, w = 92) => {
   const src = m && posterUrl(m, w);
   return src ? `<img class="thumb" src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'thumb-none',textContent:'🎬'}))">`
@@ -1103,7 +1110,10 @@ function spineHtml(m) {
     `--sun:${r() < .25 ? (.06 + r() * .1).toFixed(2) : 0}`, `--gy:${Math.round(25 + r() * 40)}%`,
     `--edge:${(.15 + r() * .45).toFixed(2)}`];
   const logo = `<span class="vlt-logo"><span class="vlt-mk">${mark}</span><span class="vlt-st">${studio}</span></span>`;
-  const ttl = `<span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`;
+  const lg = logoUrl(m);
+  const ttl = `<span class="vlt-tw"><span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`
+    + (lg ? `<img class="vlt-lg" src="${esc(lg)}" alt="" loading="lazy" decoding="async" onload="vaultLogo(this)" onerror="this.remove()">` : '')
+    + '</span>';
   const foot = `<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
   const inner = {
     band: `<span class="vlt-band">${logo}</span>${ttl}${foot}`,
@@ -1119,9 +1129,15 @@ function spineHtml(m) {
   if (isNew(m)) stk += '<span class="vlt-stk vlt-new">NEW<br>RELEASE</span>';
   else if (onWatchlist(m)) stk += '<span class="vlt-stk vlt-staff">Staff<br>pick!</span>';
   const crease = r() < .3 ? `<span class="vlt-crease" style="--cy:${Math.round(30 + r() * 120)}px;--cr:${(r() * 6 - 3).toFixed(1)}deg"></span>` : '';
-  const cls = `vlt-tape${m.w ? ' seen' : ''}${h % 11 === 3 ? ' lean' : ''}`;
+  const cls = `vlt-tape${m.w ? ' seen' : ''}${h % 11 === 3 ? ' lean' : ''}${isDark(a) ? '' : ' light'}`;
   return `<div class="${cls}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${183 + Math.round(r() * 2)}px">`
     + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${crease}${stk}</div></div>`;
+}
+
+// A logo arrived: it replaces the typed title (a tiny or blank image doesn't count)
+function vaultLogo(img) {
+  if (img.naturalWidth < 40 || img.naturalHeight < 10) { img.remove(); return; }
+  img.closest('.vlt-sp').classList.add('has-logo');
 }
 
 // Shrink each title to fit its spine; a long one goes to two lines, like real sleeves.
@@ -1311,6 +1327,13 @@ function rtScores(x) {
   }
   return { rt, ra };
 }
+// The movie's real title logo, a see-through image newer Plex servers keep for each movie.
+// '' when the server lists its images and there's no logo; null when it doesn't list them (then just try).
+function logoPath(x) {
+  if (!Array.isArray(x.Image)) return null;
+  const im = x.Image.find((i) => i.type === 'clearLogo');
+  return (im && im.url) || '';
+}
 function toMovie(x, section) {
   return {
     k: String(x.ratingKey),
@@ -1331,6 +1354,7 @@ function toMovie(x, section) {
     tl: x.tagline || '',
     th: x.thumb || '',
     bg: x.art || '', // the backdrop, for the stills on the back of the box
+    lg: logoPath(x),
     sec: section,
   };
 }
