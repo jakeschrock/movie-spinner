@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 20; // keep in step with CACHE in sw.js
+const APP_VERSION = 21; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -70,7 +70,7 @@ const STORE_KEY = 'movieSpinner.v1';
 function defaults() {
   return {
     sound: true,
-    wheelMode: 'all',       // 'all' | 'unwatched'
+    wheelMode: 'all',       // 'all' | 'unwatched' | 'watchlist'
     sort: 'az',             // Movies tab order: 'az' | 'new' | 'year' | 'unwatched'
     plan: {},               // { 'YYYY-MM-DD': { k: ratingKey, t: title } }
     offWheel: [],           // ratingKeys you've left off the wheel
@@ -259,7 +259,9 @@ const decadeOf = (m) => (m.y ? `${Math.floor(m.y / 10) * 10}` : '');
 
 // Every movie the current mode allows (before the chips).
 const modeMovies = () => lib.movies.filter((m) => !state.offWheel.includes(m.k)
-  && (state.wheelMode === 'all' || !m.w));
+  && (state.wheelMode === 'all'
+    || (state.wheelMode === 'unwatched' && !m.w)
+    || (state.wheelMode === 'watchlist' && onWatchlist(m))));
 
 function passes(m, f = spinFilter) {
   return (!f.genre || m.g.includes(f.genre))
@@ -296,7 +298,11 @@ function renderSpinFilters() {
   const n = filteredMovies().length;
   const on = Object.values(spinFilter).some(Boolean);
   $('#spinCount').innerHTML = !lib.movies.length ? ''
-    : !all ? (state.wheelMode === 'unwatched' ? 'You’ve seen everything! Switch to All movies.' : 'Every movie is off the wheel.')
+    : !all ? (state.wheelMode === 'unwatched' ? 'You’ve seen everything! Switch to All movies.'
+      : state.wheelMode === 'watchlist' ? (watchlist.loading ? 'Loading your Plex watchlist…'
+        : watchlist.error ? `Couldn’t load your watchlist: ${esc(watchlist.error)}`
+          : 'None of your Plex watchlist is in your library yet.')
+        : 'Every movie is off the wheel.')
       : on ? `${n} of ${all} movies match · <button type="button" class="link-btn" id="spinClear">Show all</button>`
         : `${all} movies to pick from`;
 }
@@ -348,6 +354,7 @@ const pad4 = (n) => String(n % 10000).padStart(4, '0');
 function emptyWheelText() {
   if (!isConnected()) return 'Connect Plex';
   if (!lib.movies.length) return 'Loading…';
+  if (state.wheelMode === 'watchlist' && watchlist.loading) return 'Loading…';
   return 'No match';
 }
 
@@ -356,9 +363,10 @@ function drawWheel() {
   if (spinning) return;
   const n = wheelItems().length;
   $('#vcrMode').textContent = tray.classList.contains('up') ? 'EJECT ⏏' : 'STOP ■';
-  $('#vcrCount').textContent = state.wheelMode === 'all' ? 'CH01' : 'CH02';
+  const ch = ['all', 'unwatched', 'watchlist'].indexOf(state.wheelMode);
+  $('#vcrCount').textContent = `CH0${ch + 1}`;
   $('#vcrBig').textContent = n ? `${n} ${n === 1 ? 'MOVIE' : 'MOVIES'}` : emptyWheelText();
-  chans.forEach((c, i) => c.classList.toggle('on', i === (state.wheelMode === 'all' ? 0 : 1)));
+  chans.forEach((c, i) => c.classList.toggle('on', i === ch));
 }
 
 // Big title on the label; long ones shrink, then wrap to two lines.
@@ -563,6 +571,7 @@ $('#modeSwitch').addEventListener('click', (e) => {
   if (!b || spinning) return;
   state.wheelMode = b.dataset.mode;
   save();
+  if (state.wheelMode === 'watchlist') loadWatchlist();
   $$('#modeSwitch button').forEach((x) => x.setAttribute('aria-selected', x.dataset.mode === state.wheelMode));
   reshuffle();
 });
@@ -690,6 +699,51 @@ async function discoverId(m) {
   return hit ? String(hit.ratingKey) : '';
 }
 
+// Your watchlist, matched to movies in your library: by Plex id, else by title and year.
+const watchlist = { ids: new Set(), titles: new Set(), at: 0, loading: false, error: '' };
+const normTitle = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const plexIdOf = (gu) => (/^plex:\/\/movie\/([0-9a-f]+)/i.exec(gu || '') || [])[1] || '';
+function onWatchlist(m) {
+  const id = plexIdOf(m.gu);
+  if (id && watchlist.ids.has(id)) return true;
+  return watchlist.titles.has(`${normTitle(m.t)}|${m.y || 0}`);
+}
+async function loadWatchlist({ force = false } = {}) {
+  if (watchlist.loading || (!force && Date.now() - watchlist.at < 5 * 60 * 1000)) return;
+  if (!watchlistToken()) { watchlist.error = 'sign in to Plex first'; reshuffle(); return; }
+  watchlist.loading = true;
+  watchlist.error = '';
+  reshuffle();
+  try {
+    const ids = new Set();
+    const titles = new Set();
+    const size = 100;
+    for (let start = 0; start < 5000; start += size) {
+      const j = await discoverFetch('/library/sections/watchlist/all', {
+        'X-Plex-Container-Start': start, 'X-Plex-Container-Size': size, includeGuids: 1,
+      });
+      const mc = j.MediaContainer || {};
+      const items = mc.Metadata || [];
+      for (const x of items) {
+        if (x.type && x.type !== 'movie') continue;
+        const id = plexIdOf(x.guid) || String(x.ratingKey || '');
+        if (id) ids.add(id);
+        titles.add(`${normTitle(x.title)}|${x.year || 0}`);
+      }
+      const total = Number(mc.totalSize) || 0;
+      if (items.length < size || (total && start + size >= total)) break;
+    }
+    watchlist.ids = ids;
+    watchlist.titles = titles;
+    watchlist.at = Date.now();
+  } catch (e) {
+    watchlist.error = e.auth ? 'Plex sign-in expired' : 'can’t reach Plex';
+  } finally {
+    watchlist.loading = false;
+    if (!spinning) reshuffle();
+  }
+}
+
 async function addToWatchlist(m, btn) {
   if (!watchlistToken()) { toast('Sign in to Plex first'); return; }
   btn.disabled = true;
@@ -697,6 +751,7 @@ async function addToWatchlist(m, btn) {
     const id = await discoverId(m);
     if (!id) { toast('Plex couldn’t find this movie to add'); return; }
     await discoverFetch('/actions/addToWatchlist', { ratingKey: id }, 'PUT');
+    watchlist.ids.add(id);
     btn.textContent = '✓ On your watchlist';
     toast('Added to your Plex watchlist');
   } catch (e) {
