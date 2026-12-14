@@ -44,6 +44,22 @@
         <button data-mode="unwatched">CH02 Haven’t seen</button>
       </div>
 
+      <!-- The picked movie's VHS box. Tap it for the details. -->
+      <div class="vhs-slot" id="vhsSlot" inert>
+        <div class="vhs-slot-inner">
+          <button type="button" class="vhs-box" id="vhsBox">
+            <span class="vhs-spine" aria-hidden="true"></span>
+            <span class="vhs-cover">
+              <img id="vhsPoster" alt="" hidden>
+              <span class="vhs-noart" id="vhsNoArt"></span>
+            </span>
+            <span class="vhs-badge" aria-hidden="true">VHS</span>
+            <span class="vhs-strip"><span id="vhsTitle"></span></span>
+          </button>
+          <span class="vhs-tap" aria-hidden="true">Tap the box for info</span>
+        </div>
+      </div>
+
       <div class="vcr-stage">
         <div class="vcr" id="vcr" role="button" tabindex="0" aria-label="VCR. Tap to pick a movie.">
           <div class="vcr-top"></div>

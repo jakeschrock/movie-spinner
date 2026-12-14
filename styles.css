@@ -636,3 +636,50 @@ dialog label { font-weight: 400; font-size: 19px; }
   z-index: 50;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 3px);
 }
+
+/* ---------- VHS box: the pick, above the VCR ---------- */
+/* The slot grows open (pushing the VCR down) and the box drops in. */
+.vhs-slot { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s ease; }
+.vhs-slot.show { grid-template-rows: 1fr; }
+.vhs-slot-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 0 10px; }
+.vhs-box {
+  position: relative; display: block; flex: none;
+  width: min(34vw, 170px); aspect-ratio: .57; margin: 2px 0 4px; padding: 0;
+  border: none; border-radius: 2px; background: #0d0d0d; overflow: hidden;
+  box-shadow: 6px 6px 0 var(--shadow), inset 0 0 0 1px #333;
+  text-transform: none; text-shadow: none; color: #fff;
+  opacity: 0; transform: translateY(-24px) rotate(-3deg);
+  transition: opacity .2s, transform .2s;
+}
+.vhs-slot.show .vhs-box {
+  opacity: 1; transform: none;
+  transition: opacity .3s .25s, transform .5s .25s cubic-bezier(.2,1.5,.4,1);
+}
+.vhs-slot.show .vhs-box:active { transform: scale(.97); transition-delay: 0s; }
+.vhs-box * { text-shadow: none; }
+.vhs-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 7%; background: linear-gradient(90deg, #000, #3a3a3a 55%, #141414); }
+.vhs-cover { position: absolute; left: 7%; right: 0; top: 0; bottom: 15%; background: var(--card); }
+.vhs-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vhs-noart {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 10%;
+  background: linear-gradient(160deg, #2a3be0, #0b1470); color: var(--accent);
+  font-family: VT323, "Courier New", monospace; font-size: 30px; line-height: 1; text-align: center; text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.vhs-noart:empty { display: none; }
+.vhs-badge {
+  position: absolute; top: 3.5%; right: 5%; padding: 1px 6px;
+  background: #fff; color: #111; font: italic 900 12px/1.2 Helvetica, Arial, sans-serif; letter-spacing: .06em;
+  box-shadow: 1px 1px 0 rgba(0,0,0,.5);
+}
+.vhs-strip {
+  position: absolute; left: 7%; right: 0; bottom: 0; height: 15%;
+  display: flex; align-items: center; justify-content: center; padding: 0 7%;
+  background: linear-gradient(#1b1b1b, #050505); border-top: 2px solid var(--accent);
+  font-family: VT323, "Courier New", monospace; font-size: 20px; line-height: .95; text-align: center; text-transform: uppercase;
+}
+.vhs-strip span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Shrink-wrap plastic sheen */
+.vhs-box::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.22), transparent 35%, transparent 70%, rgba(255,255,255,.08)); }
+.vhs-tap { color: var(--muted); font-size: 18px; text-transform: uppercase; margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { .vhs-slot, .vhs-box, .vhs-slot.show .vhs-box { transition: none; } }

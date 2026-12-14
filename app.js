@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 14; // keep in step with CACHE in sw.js
+const APP_VERSION = 15; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -390,6 +390,7 @@ async function playVcr() {
   $('#vcrPlayKey').classList.add('down');
   $('#wheelHint').textContent = 'Searching…';
 
+  const hadBox = hideVhsBox();
   if (tray.classList.contains('up')) { // put the last tape away first
     tray.classList.remove('up');
     $('#vcrMode').textContent = 'LOAD';
@@ -398,6 +399,8 @@ async function playVcr() {
   }
 
   const winner = items[Math.floor(Math.random() * items.length)];
+  if (hadBox) await sleep(250); // let the old box fade before swapping its art
+  fillVhsBox(winner.id); // loads the poster while the VCR searches
   setOsdMode('SEARCH ▶▶');
   $('#vcrMode').textContent = 'SEARCH ▶▶';
   $('#vcrRec').classList.add('on');
@@ -432,12 +435,45 @@ async function playVcr() {
   vcr.classList.add('thunk');
   if (navigator.vibrate) navigator.vibrate(40);
   setOsdMode('PLAY ▶');
-  $('#wheelHint').textContent = 'Press PLAY to pick a movie';
-  await sleep(1200); // let the tape sit there a moment
+  $('#wheelHint').textContent = 'Press PLAY to spin again';
+  await sleep(450); // tape pops, then its box drops in above the VCR
+  showVhsBox();
   spinning = false;
   drawWheel();
-  showResult(winner.id);
 }
+
+/* The picked movie's VHS box sits above the VCR; tap it for the details. */
+const vhsSlot = $('#vhsSlot');
+function fillVhsBox(k) {
+  const m = movieByKey(k);
+  if (!m) return;
+  $('#vhsBox').dataset.k = k;
+  $('#vhsBox').setAttribute('aria-label', `${m.t}. Tap for details.`);
+  $('#vhsTitle').textContent = m.t;
+  const img = $('#vhsPoster');
+  const noArt = $('#vhsNoArt');
+  const src = posterUrl(m, 400);
+  img.onerror = () => { img.hidden = true; noArt.textContent = m.t; };
+  img.onload = () => { img.hidden = false; noArt.textContent = ''; };
+  img.hidden = true;
+  noArt.textContent = src ? '' : m.t;
+  img.removeAttribute('src');
+  if (src) img.src = src;
+}
+function showVhsBox() {
+  vhsSlot.inert = false;
+  vhsSlot.classList.add('show');
+}
+function hideVhsBox() {
+  const was = vhsSlot.classList.contains('show');
+  vhsSlot.classList.remove('show');
+  vhsSlot.inert = true;
+  return was;
+}
+$('#vhsBox').addEventListener('click', () => {
+  const k = $('#vhsBox').dataset.k;
+  if (k && !spinning) showResult(k);
+});
 
 $('#spinBtn').addEventListener('click', playVcr);
 vcr.addEventListener('click', playVcr);
@@ -656,7 +692,9 @@ function hideSimilar() {
 // Tap a similar movie to make it the pick, no respin needed.
 $('#resultSimilar').addEventListener('click', (e) => {
   const row = e.target.closest('[data-k]');
-  if (row) showResult(row.dataset.k);
+  if (!row) return;
+  showResult(row.dataset.k);
+  if (vhsSlot.classList.contains('show')) fillVhsBox(row.dataset.k); // the box follows the new pick
 });
 
 /* ================= Posters ================= */
