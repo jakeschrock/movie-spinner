@@ -661,10 +661,11 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vhs-3d {
   position: absolute; inset: 0; transform-style: preserve-3d;
   transform-origin: 50% 50% -13cqw; transform: rotateY(var(--ry, 28deg));
-  transition: transform .8s cubic-bezier(.2,.8,.25,1);
 }
-.vhs-box.dragging .vhs-3d { transition: none; }
 .vhs-front, .vhs-back, .vhs-spine, .vhs-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* app.js shows only the faces pointed at you (backface-visibility alone leaks through on iOS) */
+.vhs-box:not(.show-front) .vhs-front, .vhs-box:not(.show-back) .vhs-back,
+.vhs-box:not(.show-spine) .vhs-spine, .vhs-box:not(.show-side) .vhs-side { visibility: hidden; }
 
 /* Front: faded, matte print on card. Either full-bleed art or art framed by the sleeve color. */
 .vhs-front {
@@ -872,6 +873,14 @@ dialog label { font-weight: 400; font-size: 19px; }
 }
 .vhs-stills span:first-child { background-position: 20% 30%; transform: rotate(-1.5deg); }
 .vhs-stills span:last-child { background-position: 80% 70%; transform: rotate(1deg); }
+/* From the backdrop (a wide frame from the film): its left and right make two different shots */
+.vhs-box[data-still="backdrop"] .vhs-stills span { background-size: auto 190%; }
+.vhs-box[data-still="backdrop"] .vhs-stills span:first-child { background-position: 2% 40%; }
+.vhs-box[data-still="backdrop"] .vhs-stills span:last-child { background-position: 98% 55%; }
+/* From the poster: the upper middle, where the art is, and not the dark edges */
+.vhs-box[data-still="poster"] .vhs-stills span { background-size: 190%; }
+.vhs-box[data-still="poster"] .vhs-stills span:first-child { background-position: 35% 22%; }
+.vhs-box[data-still="poster"] .vhs-stills span:last-child { background-position: 62% 48%; }
 .vhs-back-sum {
   flex: 1 1 0; min-height: 0; overflow: hidden; color: var(--body);
   font: 500 var(--sum-size, 5cqw)/1.28 Helvetica, Arial, sans-serif; letter-spacing: .005em;
@@ -891,7 +900,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 }
 
 .vhs-tap { color: var(--muted); font-size: 18px; text-transform: uppercase; margin-bottom: 2px; }
-@media (prefers-reduced-motion: reduce) { .vhs-slot, .vhs-box, .vhs-slot.show .vhs-box, .vhs-3d { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vhs-slot, .vhs-box, .vhs-slot.show .vhs-box { transition: none; } }
 
 /* ---------- Spin screen layout ---------- */
 /* Just the name across the top */

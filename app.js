@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 22; // keep in step with CACHE in sw.js
+const APP_VERSION = 23; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -534,12 +534,31 @@ function fillVhsBox(k) {
   const src = posterUrl(m, 400);
   const stills = $('#vhsStills');
   img.onerror = () => { img.hidden = true; noArt.textContent = m.t; stills.dataset.art = ''; fillVhsBack(m); };
+  const cssUrl = (u) => `url("${u.replace(/["\\]/g, '')}")`;
+  let hasBackdrop = false;
   img.onload = () => {
     img.hidden = false; noArt.textContent = '';
-    box.style.setProperty('--still', `url("${img.src.replace(/["\\]/g, '')}")`);
+    if (hasBackdrop) return;
+    // No backdrop: crop two "stills" from the poster
+    box.style.setProperty('--still', cssUrl(img.src));
+    box.dataset.still = 'poster';
     stills.dataset.art = 'yes'; fillVhsBack(m);
   };
   stills.dataset.art = '';
+  box.dataset.still = '';
+  // Real frames from the film when Plex has a backdrop: the left and right of it
+  const bgSrc = backdropUrl(m);
+  if (bgSrc) {
+    const bg = new Image();
+    bg.onload = () => {
+      if (box.dataset.k !== String(m.k)) return; // a newer pick took the box
+      hasBackdrop = true;
+      box.style.setProperty('--still', cssUrl(bg.src));
+      box.dataset.still = 'backdrop';
+      stills.dataset.art = 'yes'; fillVhsBack(m);
+    };
+    bg.src = bgSrc;
+  }
   img.hidden = true;
   noArt.textContent = src ? '' : m.t;
   img.removeAttribute('src');
@@ -568,7 +587,7 @@ function fillVhsBox(k) {
   }
   box.style.setProperty('--bars', `linear-gradient(90deg, ${stops.join(', ')})`);
   fillVhsBack(m);
-  turnVhsTo(VHS_REST + Math.round((vhsTurn - VHS_REST) / 360) * 360); // a new pick shows its front
+  turnVhsTo(VHS_REST + Math.round((vhsTurn - VHS_REST) / 360) * 360, { animate: false }); // a new pick shows its front
 }
 // Fit the summary on the back: drop the stills if it's long, then shrink the type until it all fits.
 function fillVhsBack(m) {
@@ -592,19 +611,50 @@ function fillVhsBack(m) {
 /* Drag the box sideways to spin it. Let go and it settles on its front or its back. */
 const VHS_REST = 28; // the resting angle that shows the front and the spine
 let vhsTurn = VHS_REST;
+let vhsShown = VHS_REST; // the angle on screen right now, mid-turn included
 let vhsDrag = null;
 let vhsDragged = false; // the drag that just ended shouldn't also count as a tap
-function turnVhsTo(deg) {
+// Each face is shown only while it points at you. iOS Safari doesn't reliably honor
+// backface-visibility on faces with layered children (the scuffs, sticker, poster), so the
+// face turned away would show through mirrored. JS runs the turn so it always knows the angle.
+let vhsAnim = 0;
+function showVhsAngle(deg) {
+  const box = $('#vhsBox');
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a), s = Math.sin(a);
+  vhsShown = deg;
+  box.style.setProperty('--ry', `${deg.toFixed(2)}deg`);
+  box.classList.toggle('show-front', c > 0);
+  box.classList.toggle('show-back', c < 0);
+  box.classList.toggle('show-spine', s > 0); // the left spine faces you when turned right
+  box.classList.toggle('show-side', s < 0);
+}
+function turnVhsTo(deg, { animate = true } = {}) {
+  cancelAnimationFrame(vhsAnim);
+  const from = vhsTurn;
   vhsTurn = deg;
-  $('#vhsBox').style.setProperty('--ry', `${deg}deg`);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!animate || reduce || from === deg) { showVhsAngle(deg); return; }
+  const start = performance.now();
+  const dur = Math.min(800, 350 + Math.abs(deg - from) * 2);
+  const ease = (t) => 1 - (1 - t) ** 3;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / dur);
+    showVhsAngle(from + (deg - from) * ease(t));
+    if (t < 1) vhsAnim = requestAnimationFrame(step);
+  };
+  vhsAnim = requestAnimationFrame(step);
 }
 const settleVhs = (deg) => VHS_REST + Math.round((deg - VHS_REST) / 180) * 180;
+showVhsAngle(VHS_REST);
 {
   const box = $('#vhsBox');
   box.addEventListener('pointerdown', (e) => {
     vhsDragged = false;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    vhsDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: vhsTurn, moved: false, lx: e.clientX, t: e.timeStamp, v: 0 };
+    cancelAnimationFrame(vhsAnim);
+    vhsTurn = vhsShown;
+    vhsDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: vhsShown, moved: false, lx: e.clientX, t: e.timeStamp, v: 0 };
   });
   box.addEventListener('pointermove', (e) => {
     const d = vhsDrag;
@@ -621,7 +671,7 @@ const settleVhs = (deg) => VHS_REST + Math.round((deg - VHS_REST) / 180) * 180;
     if (dt > 0) d.v = d.v * .3 + ((e.clientX - d.lx) / dt) * .7; // px per ms, smoothed
     d.lx = e.clientX;
     d.t = e.timeStamp;
-    turnVhsTo(d.from + dx * .9);
+    turnVhsTo(d.from + dx * .9, { animate: false });
   });
   const endDrag = (e) => {
     const d = vhsDrag;
@@ -930,11 +980,16 @@ $('#resultSimilar').addEventListener('click', (e) => {
 /* ================= Posters ================= */
 // Plex resizes the poster for us; the image comes straight from your server.
 function posterUrl(m, width = 92) {
+  return plexPhoto(m.th, width, Math.round(width * 1.5));
+}
+// A movie's backdrop (a frame from the film), 16:9
+function backdropUrl(m, width = 640) {
+  return plexPhoto(m.bg, width, Math.round(width * 9 / 16));
+}
+function plexPhoto(path, width, height) {
   const uri = plex.server && plex.server.uri;
-  if (!m.th || !uri) return '';
-  const q = new URLSearchParams({
-    width, height: Math.round(width * 1.5), minSize: 1, upscale: 1, url: m.th, 'X-Plex-Token': plex.server.token,
-  });
+  if (!path || !uri) return '';
+  const q = new URLSearchParams({ width, height, minSize: 1, upscale: 1, url: path, 'X-Plex-Token': plex.server.token });
   return via(`${uri}/photo/:/transcode?${q}`);
 }
 const thumbHtml = (m, w = 92) => {
@@ -1247,6 +1302,7 @@ function toMovie(x, section) {
     s: x.summary || '',
     tl: x.tagline || '',
     th: x.thumb || '',
+    bg: x.art || '', // the backdrop, for the stills on the back of the box
     sec: section,
   };
 }
