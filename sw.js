@@ -3,7 +3,7 @@
 // Offline, or the network is very slow: use the saved copy.
 // Requests to Plex (plex.tv and your server) are never touched here.
 // Bump CACHE (and APP_VERSION in app.js) when you change files.
-const CACHE = 'movie-spinner-v5';
+const CACHE = 'movie-spinner-v6';
 const ASSETS = [
   './',
   './index.html',
