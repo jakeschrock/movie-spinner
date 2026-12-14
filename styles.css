@@ -662,10 +662,26 @@ dialog label { font-weight: 400; font-size: 19px; }
   background: var(--sleeve);
 }
 .vhs-art { position: absolute; inset: 0; background: #222; }
-.vhs-box.framed .vhs-art { inset: 7% 7% 17%; box-shadow: 0 0 0 .7cqw var(--ink); }
-.vhs-art img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.78) contrast(1.06) sepia(.16) brightness(.96); }
+.vhs-box[data-layout="framed"] .vhs-art { inset: 7% 7% 17%; box-shadow: 0 0 0 .7cqw var(--ink); }
+.vhs-box[data-layout="band-top"] .vhs-art { inset: 17% 0 0; }
+.vhs-box[data-layout="band-bottom"] .vhs-art { inset: 0 0 19%; }
+/* How faded the print is (--sat, --sepia, --bright) is set per movie */
+.vhs-art img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  filter: saturate(var(--sat, .78)) contrast(1.06) sepia(var(--sepia, .16)) brightness(var(--bright, .96));
+}
+/* A title band in the sleeve color, above or below the art */
+.vhs-band { display: none; }
+.vhs-box[data-layout^="band"] .vhs-band {
+  display: flex; align-items: center; overflow: hidden;
+  position: absolute; left: 6%; right: 6%; z-index: 1;
+  font: 800 var(--band-size, 8.5cqw)/1 "HelveticaNeue-CondensedBold", "Arial Narrow", Impact, sans-serif;
+  text-transform: uppercase; letter-spacing: .01em; color: var(--ink);
+}
+.vhs-box[data-layout="band-top"] .vhs-band { top: 2.5%; height: 12.5%; justify-content: center; text-align: center; }
+.vhs-box[data-layout="band-bottom"] .vhs-band { bottom: 3%; height: 13%; right: 32%; }
 .vhs-billing { display: none; }
-.vhs-box.framed .vhs-billing {
+.vhs-box[data-layout="framed"] .vhs-billing {
   display: block; position: absolute; left: 12%; right: 30%; bottom: 4.5%; height: 8%; opacity: .55;
   background: repeating-linear-gradient(var(--ink) 0 1px, transparent 1px 3px);
   -webkit-mask: linear-gradient(90deg, #000 70%, transparent); mask: linear-gradient(90deg, #000 70%, transparent);
@@ -675,14 +691,37 @@ dialog label { font-weight: 400; font-size: 19px; }
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background:
     linear-gradient(rgba(255,220,150,.08), rgba(120,90,40,.12)),
+    linear-gradient(100deg, rgba(255,255,255,.1), transparent 30%), /* matte: only a soft light */
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
   mix-blend-mode: overlay; opacity: .7;
   box-shadow: inset 0 0 10px rgba(0,0,0,.45);
 }
 .vhs-front::after {
   content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
-  background: url("img/wear-front.svg") 0 0 / 100% 100% no-repeat,
-    linear-gradient(100deg, rgba(255,255,255,.1), transparent 30%); /* matte: only a soft light */
+  background: url("img/wear-front.svg") 0 0 / 100% 100% no-repeat;
+  transform: scale(var(--wear-x, 1), var(--wear-y, 1)); /* each box is scuffed in its own spots */
+}
+.vhs-box[data-wear="light"] .vhs-front::after { opacity: .45; }
+.vhs-box[data-wear="heavy"] .vhs-front::after { background-image: url("img/wear-heavy.svg"); }
+
+/* Sun fading from a shop window (--sun), old clear tape, and a fold across the front */
+.vhs-scuffs {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(calc(var(--wear-x, 1) * 70deg), rgba(250,240,215,var(--sun, 0)), transparent 65%);
+}
+.vhs-scuffs::before, .vhs-scuffs::after { content: ""; position: absolute; display: none; }
+.vhs-box[data-tape] .vhs-scuffs::before {
+  display: block;
+  background: linear-gradient(rgba(255,235,170,.28), rgba(230,200,120,.34));
+  box-shadow: inset 0 0 0 .3cqw rgba(255,255,255,.18);
+}
+.vhs-box[data-tape="top"] .vhs-scuffs::before { left: 30%; width: 34%; top: -1%; height: 7%; transform: rotate(-3deg); }
+.vhs-box[data-tape="side"] .vhs-scuffs::before { right: -2%; width: 9%; top: 38%; height: 26%; transform: rotate(2deg); }
+.vhs-box[data-tape=""] .vhs-scuffs::before { display: none; }
+.vhs-box[data-crease="yes"] .vhs-scuffs::after {
+  display: block; left: -5%; right: -5%; top: calc(48% + var(--wear-y, 1) * 14%); height: 1.2cqw;
+  background: linear-gradient(rgba(255,255,255,.35), rgba(0,0,0,.3));
+  transform: rotate(calc(var(--wear-x, 1) * 4deg)); opacity: .7;
 }
 .vhs-noart {
   position: absolute; inset: 0; display: grid; place-items: center; padding: 12%;
@@ -697,16 +736,37 @@ dialog label { font-weight: 400; font-size: 19px; }
   font: italic 900 7cqw/1.15 Helvetica, Arial, sans-serif; letter-spacing: .04em;
   box-shadow: 0 0 0 .8cqw #111;
 }
-/* A rental sticker that's been half peeled off */
+.vhs-box[data-logo="bl"] .vhs-logo { right: auto; left: 5%; }
+.vhs-box[data-logo="tr"] .vhs-logo { bottom: auto; top: 3.5%; }
+.vhs-box[data-logo="none"] .vhs-logo { display: none; }
+
+/* Rental store stickers. Most boxes have none; where one sits and its tilt are set per movie. */
 .vhs-sticker {
-  position: absolute; left: 4%; top: 5%; z-index: 3; padding: 1.5cqw 4cqw 1.5cqw 3cqw;
-  background: #e8662a; color: #fff3e6; border-radius: 1px;
+  position: absolute; left: var(--stk-x, 4%); top: var(--stk-y, 5%); z-index: 3; display: none;
+  padding: 1.5cqw 3.5cqw; border-radius: 1px;
   font: 800 6cqw/1 Helvetica, Arial, sans-serif; text-transform: uppercase; text-align: center;
-  transform: rotate(-8deg); box-shadow: .5px .5px 1px rgba(0,0,0,.5);
-  clip-path: polygon(0 0, 100% 0, 92% 22%, 100% 38%, 86% 55%, 95% 74%, 88% 100%, 0 100%);
+  transform: rotate(var(--stk-rot, -8deg)); box-shadow: .5px .5px 1px rgba(0,0,0,.5);
   filter: saturate(.8);
 }
-.vhs-sticker::after { content: ""; position: absolute; left: 100%; top: 10%; width: 30%; height: 80%; background: rgba(255,255,240,.45); } /* glue left behind */
+.vhs-box[data-sticker="rewind"] .vhs-sticker { /* half peeled off */
+  display: block; background: #e8662a; color: #fff3e6; padding-right: 4cqw;
+  clip-path: polygon(0 0, 100% 0, 92% 22%, 100% 38%, 86% 55%, 95% 74%, 88% 100%, 0 100%);
+}
+.vhs-box[data-sticker="new"] .vhs-sticker { display: block; background: #f1d23a; color: #c4161c; font-size: 6.5cqw; }
+.vhs-box[data-sticker="price"] .vhs-sticker {
+  display: block; padding: 3cqw 2.5cqw; border-radius: 50%; background: #f6f2e4; color: #1b3f8f;
+  font-size: 6cqw; box-shadow: 0 0 0 .6cqw #1b3f8f inset, .5px .5px 1px rgba(0,0,0,.5);
+}
+.vhs-box[data-sticker="nights"] .vhs-sticker { display: block; background: #2f8f4e; color: #f2f6e8; font-size: 5cqw; }
+.vhs-box[data-sticker="staff"] .vhs-sticker {
+  display: block; background: #1f5fbf; color: #fff; font-size: 5.5cqw;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 84% 100%, 0 100%); /* a corner torn away */
+}
+.vhs-box[data-sticker="residue"] .vhs-sticker { /* torn off: just paper fluff and glue */
+  display: block; width: 22cqw; height: 11cqw; padding: 0; box-shadow: none;
+  background: rgba(250,248,235,.5);
+  clip-path: polygon(4% 10%, 40% 0, 72% 8%, 100% 2%, 94% 48%, 100% 90%, 62% 100%, 30% 92%, 0 100%, 6% 55%);
+}
 
 /* Spine: the sleeve color with a studio badge, a big condensed title, the VHS logo and a catalog number */
 .vhs-spine {
@@ -723,6 +783,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vhs-spine::after { /* edge wear, and darker because it's turned away from the light */
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: url("img/wear-spine.svg") 0 0 / 100% 100% no-repeat, rgba(0,0,0,.3);
+  transform: scaleY(var(--wear-y, 1));
 }
 .vhs-studio {
   display: flex; flex-direction: column; align-items: center; gap: .5cqw; margin-bottom: 4cqw;

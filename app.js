@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 18; // keep in step with CACHE in sw.js
+const APP_VERSION = 19; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -446,20 +446,78 @@ const SLEEVES = [
   ['#ece7d8', '#b3121b'], ['#ece7d8', '#1c1c1c'], ['#1d2c63', '#f2efe6'],
   ['#7a1114', '#f4e3a8'], ['#b9babc', '#151515'], ['#16402c', '#f2efe6'],
 ];
+// Generic studio marks for the spine: [mark, name]
+const STUDIOS = [
+  ['★', 'HOME<br>VIDEO'], ['◆', 'VIDEO<br>CLASSICS'], ['▲', 'FEATURE<br>FILMS'],
+  ['●', 'HOME<br>THEATRE'], ['✦', 'MOVIE<br>VAULT'], ['■', 'PICTURES<br>ON TAPE'],
+];
+// Rental store stickers: [cumulative share of sticker boxes, kind, text]
+const STICKERS = [
+  [.2, 'rewind', 'Be kind<br>rewind'],
+  [.4, 'new', 'New<br>release'],
+  [.58, 'price', '$1.99'],
+  [.72, 'nights', '2 night<br>rental'],
+  [.84, 'staff', 'Staff<br>pick'],
+  [1, 'residue', ''],
+];
+// Small seeded random numbers, so a movie's box looks the same every time
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 function fillVhsBox(k) {
   const m = movieByKey(k);
   if (!m) return;
   $('#vhsBox').dataset.k = k;
   $('#vhsBox').setAttribute('aria-label', `${m.t}. Tap for details.`);
   $('#vhsTitle').textContent = m.t;
-  // Each movie gets its own printed sleeve: a spine color and a layout, the same every time.
+  // Each movie gets its own sleeve and its own history of wear, the same every time.
   const h = [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const rnd = seededRandom(h);
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  const between = (lo, hi) => lo + rnd() * (hi - lo);
   const [sleeve, ink] = SLEEVES[h % SLEEVES.length];
   const box = $('#vhsBox');
   box.style.setProperty('--sleeve', sleeve);
   box.style.setProperty('--ink', ink);
-  box.classList.toggle('framed', (h >> 4) % 3 === 0);
+  const d = box.dataset;
+  d.layout = pick(['bleed', 'bleed', 'framed', 'band-top', 'band-bottom']);
+  d.logo = pick(['br', 'br', 'bl', 'tr', 'none']);
+  // Keep the logo off the title band and the framed billing block
+  if ((d.logo === 'bl' && d.layout !== 'bleed' && d.layout !== 'band-top') || (d.logo === 'tr' && d.layout === 'band-top')) d.logo = 'br';
+  $('#vhsBand').textContent = m.t;
+  box.style.setProperty('--band-size', m.t.length > 24 ? '6cqw' : m.t.length > 14 ? '7.5cqw' : '8.5cqw');
+  const [mark, studio] = pick(STUDIOS);
+  $('#vhsMark').textContent = mark;
+  $('#vhsStudio').innerHTML = studio; // fixed text from STUDIOS
   $('#vhsCatNo').textContent = String(10000 + (h % 89999));
+
+  // Wear: from barely handled to a store's most-rented copy
+  d.wear = pick(['light', 'medium', 'medium', 'heavy']);
+  box.style.setProperty('--wear-x', rnd() < .5 ? 1 : -1); // so the scuffs aren't in the same spots
+  box.style.setProperty('--wear-y', rnd() < .5 ? 1 : -1);
+  const fade = rnd() ** 1.5; // most are mildly faded, a few sat in a sunny window
+  box.style.setProperty('--sat', (.88 - fade * .35).toFixed(2));
+  box.style.setProperty('--sepia', (.08 + fade * .3).toFixed(2));
+  box.style.setProperty('--bright', (.98 - fade * .1).toFixed(2));
+  box.style.setProperty('--sun', (fade * .55).toFixed(2));
+  d.tape = rnd() < .15 ? pick(['top', 'side']) : '';
+  d.crease = rnd() < .2 ? 'yes' : '';
+
+  // Most boxes have no sticker; some have a store's, and a few just the glue where one was
+  const r = rnd();
+  const sticker = r < .5 ? null : STICKERS.find((s) => (r - .5) / .5 < s[0]) || STICKERS[STICKERS.length - 1];
+  const st = $('#vhsSticker');
+  d.sticker = sticker ? sticker[1] : '';
+  st.innerHTML = sticker ? sticker[2] : ''; // fixed text from STICKERS
+  box.style.setProperty('--stk-x', `${between(4, 50).toFixed(1)}%`);
+  box.style.setProperty('--stk-y', `${(d.layout === 'band-top' ? between(19, 30) : between(4, 16)).toFixed(1)}%`);
+  box.style.setProperty('--stk-rot', `${between(-14, 10).toFixed(1)}deg`);
   const img = $('#vhsPoster');
   const noArt = $('#vhsNoArt');
   const src = posterUrl(m, 400);
