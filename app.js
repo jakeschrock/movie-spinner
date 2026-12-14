@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 21; // keep in step with CACHE in sw.js
+const APP_VERSION = 22; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -482,8 +482,9 @@ function fillVhsBox(k) {
   const m = movieByKey(k);
   if (!m) return;
   $('#vhsBox').dataset.k = k;
-  $('#vhsBox').setAttribute('aria-label', `${m.t}. Tap for details.`);
+  $('#vhsBox').setAttribute('aria-label', `${m.t}. Tap for details. Drag, or use the arrow keys, to turn the box over.`);
   $('#vhsTitle').textContent = m.t;
+  $('#vhsSideTitle').textContent = m.t;
   // Each movie gets its own sleeve and its own history of wear, the same every time.
   const h = [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const rnd = seededRandom(h);
@@ -531,12 +532,115 @@ function fillVhsBox(k) {
   const img = $('#vhsPoster');
   const noArt = $('#vhsNoArt');
   const src = posterUrl(m, 400);
-  img.onerror = () => { img.hidden = true; noArt.textContent = m.t; };
-  img.onload = () => { img.hidden = false; noArt.textContent = ''; };
+  const stills = $('#vhsStills');
+  img.onerror = () => { img.hidden = true; noArt.textContent = m.t; stills.dataset.art = ''; fillVhsBack(m); };
+  img.onload = () => {
+    img.hidden = false; noArt.textContent = '';
+    box.style.setProperty('--still', `url("${img.src.replace(/["\\]/g, '')}")`);
+    stills.dataset.art = 'yes'; fillVhsBack(m);
+  };
+  stills.dataset.art = '';
   img.hidden = true;
   noArt.textContent = src ? '' : m.t;
   img.removeAttribute('src');
   if (src) img.src = src;
+
+  // The back: same sleeve colors, the body text in plain black or off-white so it reads easily
+  const lum = parseInt(sleeve.slice(1, 3), 16) + parseInt(sleeve.slice(3, 5), 16) + parseInt(sleeve.slice(5, 7), 16);
+  box.style.setProperty('--body', lum > 380 ? '#1c1a17' : '#ebe7dc');
+  $('#vhsBackTag').textContent = m.tl || '';
+  $('#vhsBackTitle').textContent = m.t;
+  $('#vhsBackRating').textContent = m.r || 'NR';
+  $('#vhsBackSpecs').textContent = [m.y, m.d && `${m.d} min`, 'Color', 'Hi\u2011Fi Stereo'].filter(Boolean).join(' · ');
+  $('#vhsBackCredits').textContent = [
+    m.dr && m.dr.length ? `Directed by ${m.dr.slice(0, 2).join(' & ')}` : '',
+    m.c && m.c.length ? `Starring ${m.c.slice(0, 3).join(', ')}` : '',
+  ].filter(Boolean).join(' · ');
+  // A barcode made from the movie's own numbers
+  const bars = seededRandom(h ^ 0x5bd1e995);
+  let x = 0;
+  const stops = [];
+  while (x < 100) {
+    const w = 1 + Math.floor(bars() * 3) * 1.2;
+    const gap = 1 + Math.floor(bars() * 2) * 1.4;
+    stops.push(`#111 ${x.toFixed(1)}% ${Math.min(100, x + w).toFixed(1)}%`, `transparent ${Math.min(100, x + w).toFixed(1)}% ${Math.min(100, x + w + gap).toFixed(1)}%`);
+    x += w + gap;
+  }
+  box.style.setProperty('--bars', `linear-gradient(90deg, ${stops.join(', ')})`);
+  fillVhsBack(m);
+  turnVhsTo(VHS_REST + Math.round((vhsTurn - VHS_REST) / 360) * 360); // a new pick shows its front
+}
+// Fit the summary on the back: drop the stills if it's long, then shrink the type until it all fits.
+function fillVhsBack(m) {
+  const sum = $('#vhsBackSum');
+  const stills = $('#vhsStills');
+  sum.textContent = m.s || 'No description on this tape.';
+  const fits = () => sum.scrollHeight <= sum.clientHeight + 1;
+  const tryFit = (lo) => {
+    for (let size = 6; size >= lo; size -= .25) {
+      $('#vhsBox').style.setProperty('--sum-size', `${size}cqw`);
+      if (fits()) return true;
+    }
+    return false;
+  };
+  stills.hidden = stills.dataset.art !== 'yes';
+  if (!tryFit(5) && !stills.hidden) stills.hidden = true;
+  const ok = tryFit(4.2);
+  sum.classList.toggle('clipped', !ok);
+}
+
+/* Drag the box sideways to spin it. Let go and it settles on its front or its back. */
+const VHS_REST = 28; // the resting angle that shows the front and the spine
+let vhsTurn = VHS_REST;
+let vhsDrag = null;
+let vhsDragged = false; // the drag that just ended shouldn't also count as a tap
+function turnVhsTo(deg) {
+  vhsTurn = deg;
+  $('#vhsBox').style.setProperty('--ry', `${deg}deg`);
+}
+const settleVhs = (deg) => VHS_REST + Math.round((deg - VHS_REST) / 180) * 180;
+{
+  const box = $('#vhsBox');
+  box.addEventListener('pointerdown', (e) => {
+    vhsDragged = false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    vhsDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: vhsTurn, moved: false, lx: e.clientX, t: e.timeStamp, v: 0 };
+  });
+  box.addEventListener('pointermove', (e) => {
+    const d = vhsDrag;
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved) {
+      if (Math.abs(e.clientY - d.y) > 10 && Math.abs(e.clientY - d.y) > Math.abs(dx)) { vhsDrag = null; return; } // scrolling
+      if (Math.abs(dx) < 8) return;
+      d.moved = true;
+      box.setPointerCapture(e.pointerId);
+      box.classList.add('dragging');
+    }
+    const dt = e.timeStamp - d.t;
+    if (dt > 0) d.v = d.v * .3 + ((e.clientX - d.lx) / dt) * .7; // px per ms, smoothed
+    d.lx = e.clientX;
+    d.t = e.timeStamp;
+    turnVhsTo(d.from + dx * .9);
+  });
+  const endDrag = (e) => {
+    const d = vhsDrag;
+    if (!d || e.pointerId !== d.id) return;
+    vhsDrag = null;
+    if (!d.moved) return;
+    vhsDragged = true;
+    box.classList.remove('dragging');
+    const v = e.timeStamp - d.t > 90 ? 0 : d.v; // held still before letting go: no fling
+    turnVhsTo(settleVhs(vhsTurn + Math.max(-2.5, Math.min(2.5, v)) * 220));
+    if (navigator.vibrate) navigator.vibrate(10);
+  };
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', endDrag);
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    turnVhsTo(settleVhs(vhsTurn) + (e.key === 'ArrowRight' ? 180 : -180));
+  });
 }
 function showVhsBox() {
   vhsSlot.inert = false;
@@ -549,6 +653,7 @@ function hideVhsBox() {
   return was;
 }
 $('#vhsBox').addEventListener('click', () => {
+  if (vhsDragged) { vhsDragged = false; return; }
   const k = $('#vhsBox').dataset.k;
   if (k && !spinning) showResult(k);
 });
@@ -1140,6 +1245,7 @@ function toMovie(x, section) {
     ar: Number(x.audienceRating || x.rating) || 0,
     ...rtScores(x),
     s: x.summary || '',
+    tl: x.tagline || '',
     th: x.thumb || '',
     sec: section,
   };
