@@ -823,14 +823,36 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vhs-spine-logo { margin-top: 3cqw; padding: .4cqw 1.2cqw; border: .5cqw solid currentColor; font: italic 900 5cqw/1 Helvetica, Arial, sans-serif; }
 .vhs-catno { margin-top: 1.5cqw; font: 600 3.2cqw/1 Helvetica, Arial, sans-serif; letter-spacing: .02em; }
 
-/* The other spine, on the right edge: just the title */
+/* The right edge is the sleeve's open end: thin cardboard lips with the black cassette between
+   them, its paper spine label showing the title. A thumb notch is cut into the front and back there. */
 .vhs-side {
   position: absolute; top: 0; bottom: 0; left: 100%; width: 26cqw;
   transform-origin: left center; transform: rotateY(90deg);
-  background: var(--sleeve); color: var(--ink); border-radius: 1px;
-  display: flex; justify-content: center; padding: 8cqw 0; overflow: hidden;
+  background: linear-gradient(90deg, #0b0b0b, #1d1d1d 45%, #121212); color: #1c1a17;
+  display: flex; justify-content: center; align-items: center; overflow: hidden;
+}
+.vhs-side::before { /* the front and back panels' cut edges, gapped where the thumb notch is */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(var(--sleeve), var(--sleeve)) left / 1.5cqw 100% no-repeat,
+              linear-gradient(var(--sleeve), var(--sleeve)) right / 1.5cqw 100% no-repeat;
+  -webkit-mask: linear-gradient(#000 calc(50% - 11cqw), transparent 0 calc(50% + 11cqw), #000 0);
+  mask: linear-gradient(#000 calc(50% - 11cqw), transparent 0 calc(50% + 11cqw), #000 0);
 }
 .vhs-side::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.3); pointer-events: none; }
+.vhs-label { /* sits in the cassette's shallow label recess */
+  position: relative; width: 15cqw; height: 80%;
+  display: flex; justify-content: center; padding: 4cqw 0; box-sizing: border-box;
+  background: #ece5d3; border-block: 2.5cqw solid var(--sleeve); border-radius: .6cqw;
+  box-shadow: 0 0 0 .8cqw #070707, inset 0 0 1.5cqw rgba(110,85,40,.35);
+}
+.vhs-label .vhs-spine-title { font-size: 8cqw; color: #1c1a17; }
+.vhs-notch { /* the cassette shows through the cutout */
+  position: absolute; z-index: 6; top: calc(50% - 11cqw); right: -10cqw; width: 20cqw; height: 22cqw;
+  border-radius: 50%; background: radial-gradient(circle at 30% 50%, #1e1e1e, #0c0c0c 70%);
+  box-shadow: inset 1cqw 0 1.5cqw rgba(0,0,0,.8), 0 0 0 .35cqw rgba(255,255,255,.08);
+  pointer-events: none;
+}
+.vhs-back > .vhs-notch { position: absolute; right: auto; left: -10cqw; }
 
 /* Back: tagline, title, two "stills", the summary, credits, and the rating, specs and barcode strip */
 .vhs-back {
