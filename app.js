@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 33; // keep in step with CACHE in sw.js
+const APP_VERSION = 34; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -10,26 +10,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
 ));
 const TAU = Math.PI * 2;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const dayKey = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-function nextDays(n = 7) {
-  const out = [];
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  for (let i = 0; i < n; i++) {
-    out.push(new Date(d));
-    d.setDate(d.getDate() + 1);
-  }
-  return out;
-}
-const dayLabel = (d, i) => (i === 0 ? 'Tonight' : i === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' }));
-function dayTitle(key) {
-  const i = nextDays(7).findIndex((d) => dayKey(d) === key);
-  const d = new Date(`${key}T12:00:00`);
-  return i >= 0 ? dayLabel(d, i) : d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-}
 
 function ago(t) {
   if (!t) return 'never';
@@ -65,14 +45,13 @@ document.addEventListener('click', (e) => {
 $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 
 /* ================= State ================= */
-// Your own settings and plans (on this phone only).
+// Your own settings (on this phone only).
 const STORE_KEY = 'movieSpinner.v1';
 function defaults() {
   return {
     sound: true,
     wheelMode: 'all',       // 'all' | 'unwatched' | 'watchlist'
     sort: 'az',             // Movies tab order: 'az' | 'new' | 'year' | 'unwatched'
-    plan: {},               // { 'YYYY-MM-DD': { k: ratingKey, t: title } }
     offWheel: [],           // ratingKeys you've left off the wheel
   };
 }
@@ -115,13 +94,6 @@ function saveLib() {
 const movieByKey = (k) => lib.movies.find((m) => m.k === k);
 const isConnected = () => !!(plex.server && plex.sections.length);
 
-// Drop plans for nights that have passed.
-(function prunePlan() {
-  const today = dayKey(new Date());
-  for (const k of Object.keys(state.plan)) if (k < today) delete state.plan[k];
-  save();
-})();
-
 /* ================= Movie facts ================= */
 const NEW_DAYS = 14; // "New" tag on movies added in the last two weeks
 const isNew = (m) => m.a && Date.now() / 1000 - m.a < NEW_DAYS * 86400;
@@ -136,7 +108,6 @@ function showTab(tab) {
   $$('.view').forEach((v) => { v.hidden = v.id !== `view-${tab}`; });
   $$('.tabbar button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
   if (tab === 'spin') renderSpin();
-  if (tab === 'week') renderWeek();
   if (tab === 'library') renderMovieList();
   window.scrollTo(0, 0);
 }
@@ -794,41 +765,13 @@ function resultButtons(m) {
     <button data-res="close">Done</button>`;
 }
 
-// Swap the result buttons for the coming nights, showing what each already has.
-function showResultDays() {
-  $('.result-label').textContent = 'Plan it for…';
-  $('#resultActions').innerHTML = nextDays(7).map((d, i) => {
-    const k = dayKey(d);
-    const now = state.plan[k];
-    return `<button class="day-choice" data-day="${k}">
-      <span>${dayLabel(d, i)} <small>${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>
-      <small class="day-now">${now ? `Replaces ${esc(now.t)}` : 'Open'}</small>
-    </button>`;
-  }).join('') + '<button data-res="back">‹ Back</button>';
-}
-
-function planMovie(key, m) {
-  state.plan[key] = { k: m.k, t: m.t };
-  save();
-  renderWeek();
-}
-
 $('#resultActions').addEventListener('click', (e) => {
   const dlg = $('#resultDialog');
   const m = movieByKey(dlg.dataset.k);
-  const day = e.target.closest('[data-day]');
-  if (day && m) {
-    dlg.close();
-    planMovie(day.dataset.day, m);
-    toast(`Planned for ${dayTitle(day.dataset.day)}`);
-    return;
-  }
   const b = e.target.closest('[data-res]');
   if (!b) return;
-  if (b.dataset.res === 'days') { showResultDays(); return; }
   if (b.dataset.res === 'similar') { if (m) showSimilar(m); return; }
   if (b.dataset.res === 'watchlist') { if (m) addToWatchlist(m, b); return; }
-  if (b.dataset.res === 'back') { $('.result-label').textContent = 'Tonight it’s…'; resultButtons(m); return; }
   dlg.close();
   if (b.dataset.res === 'again') { reshuffle(); $('#spinBtn').click(); }
 });
@@ -1017,75 +960,6 @@ const thumbHtml = (m, w = 92) => {
     : '<span class="thumb-none">🎬</span>';
 };
 
-/* ================= Movie nights ================= */
-function renderWeek() {
-  const today = dayKey(new Date());
-  $('#weekList').innerHTML = nextDays(7).map((d, i) => {
-    const k = dayKey(d);
-    const p = state.plan[k];
-    const m = p && movieByKey(p.k);
-    return `<li><button class="day ${k === today ? 'today' : ''}" data-day="${k}">
-      <span class="day-name">${dayLabel(d, i)}<small>${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>
-      ${p ? `<span class="day-movie"><span>${esc(p.t)}</span>${thumbHtml(m)}</span>`
-    : '<span class="day-movie muted"><span>Pick a movie</span></span>'}
-    </button></li>`;
-  }).join('');
-}
-$('#weekList').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-day]');
-  if (b) openPicker(b.dataset.day);
-});
-
-const PICK_LIMIT = 60;
-function openPicker(key) {
-  const dlg = $('#pickDialog');
-  dlg.dataset.key = key;
-  $('#pickTitle').textContent = dayTitle(key);
-  $('#pickFilter').value = '';
-  renderPicker();
-  if (!dlg.open) dlg.showModal();
-  if (document.activeElement && document.activeElement.id === 'pickFilter') document.activeElement.blur();
-}
-function renderPicker() {
-  const key = $('#pickDialog').dataset.key;
-  const p = state.plan[key];
-  const m = p && movieByKey(p.k);
-  $('#pickCurrent').innerHTML = !p ? '' : `<div class="pick-current">${thumbHtml(m, 120)}
-    <div class="movie-text"><strong>${esc(p.t)}</strong><small>${m ? esc(metaLine(m)) : 'No longer in your Plex library'}</small>
-    ${m ? `<a href="${plexWebUrl(m)}" target="_blank" rel="noopener" class="link-btn">▶ Open in Plex</a>` : ''}</div></div>`;
-  $('#pickClear').hidden = !p;
-  const words = fold($('#pickFilter').value).split(/\s+/).filter(Boolean);
-  const list = lib.movies.filter((x) => words.every((w) => fold(x.t).includes(w)))
-    .sort((a, b) => (a.w - b.w) || byTitle(a, b)); // unwatched first
-  $('#pickList').innerHTML = !lib.movies.length ? '<li class="empty">Connect Plex to see your movies.</li>'
-    : !list.length ? '<li class="empty">No movie matches that.</li>'
-      : list.slice(0, PICK_LIMIT).map((x) => `<li>${movieRowHtml(x)}</li>`).join('')
-        + (list.length > PICK_LIMIT ? `<li class="empty">…and ${list.length - PICK_LIMIT} more. Type to narrow it down.</li>` : '');
-}
-$('#pickFilter').addEventListener('input', renderPicker);
-$('#pickList').addEventListener('click', (e) => {
-  const row = e.target.closest('[data-k]');
-  const m = row && movieByKey(row.dataset.k);
-  if (!m) return;
-  const key = $('#pickDialog').dataset.key;
-  planMovie(key, m);
-  $('#pickDialog').close();
-  toast(`${m.t} · ${dayTitle(key)}`);
-});
-$('#pickRandom').addEventListener('click', () => {
-  // Surprise: same rules as the wheel (mode, off-wheel), ignoring the chips.
-  const pool = modeMovies();
-  if (!pool.length) { toast('No movies to pick from'); return; }
-  planMovie($('#pickDialog').dataset.key, pool[Math.floor(Math.random() * pool.length)]);
-  renderPicker();
-});
-$('#pickClear').addEventListener('click', () => {
-  delete state.plan[$('#pickDialog').dataset.key];
-  save();
-  renderWeek();
-  $('#pickDialog').close();
-});
-
 /* ================= Movies tab ================= */
 const fold = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const sortTitle = (m) => fold(m.st || m.t).replace(/^(the|a|an) /, '');
@@ -1167,7 +1041,6 @@ function openMovie(k) {
     <label class="switch-row">On the wheel <input type="checkbox" id="movieOnWheel" ${on ? 'checked' : ''}></label>
     <div class="stack">
       <a class="btn plex" href="${plexWebUrl(m)}" target="_blank" rel="noopener">▶ Open in Plex</a>
-      <button type="button" id="moviePlan">📅 Plan a movie night</button>
     </div>`;
   if (!dlg.open) dlg.showModal();
 }
@@ -1180,15 +1053,6 @@ $('#movieBody').addEventListener('change', (e) => {
   wheelSample = null;
   renderMovieList();
 });
-$('#movieBody').addEventListener('click', (e) => {
-  if (e.target.id !== 'moviePlan') return;
-  const k = $('#movieDialog').dataset.k;
-  $('#movieDialog').close();
-  // Reuse the spin result popup's night picker.
-  showResult(k);
-  showResultDays();
-});
-
 /* ================= Plex ================= */
 // Everything here talks straight from this phone to plex.tv and your own server.
 // No relay, no AI, nothing to pay for.
@@ -1368,9 +1232,7 @@ function refreshViews() {
   renderPlexOn();
   const tab = ($$('.tabbar button').find((b) => b.getAttribute('aria-selected') === 'true') || {}).dataset;
   if (tab && tab.tab === 'library') renderMovieList();
-  if (tab && tab.tab === 'week') renderWeek();
   if (!spinning) renderSpin();
-  if ($('#pickDialog').open) renderPicker();
 }
 
 // Stay current: on open, when you come back to the app, and every few minutes while it's open.
@@ -1598,7 +1460,7 @@ $('#plexChange').addEventListener('click', () => {
   else { renderPlexStep('signin'); preparePin(); }
 });
 $('#plexSignOut').addEventListener('click', () => {
-  if (!confirm('Sign out of Plex on this phone? Your movie nights stay, but the wheel empties until you sign in again.')) return;
+  if (!confirm('Sign out of Plex on this phone? The VCR empties until you sign in again.')) return;
   plex.userToken = '';
   plex.server = null;
   plex.sections = [];
@@ -1626,7 +1488,6 @@ setInterval(renderOsdClock, 15000);
 renderSoundBtn();
 renderPlexBtn();
 showTab('spin');
-renderWeek();
 if (isConnected()) refreshLibrary();
 
 $('#appVersion').textContent = `Rental Roulette · version ${APP_VERSION}`;

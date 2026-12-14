@@ -133,12 +133,6 @@
       </div>
     </section>
 
-    <!-- MOVIE NIGHTS TAB -->
-    <section id="view-week" class="view" hidden>
-      <ul id="weekList" class="week"></ul>
-      <p class="footnote center">Tap a night to pick a movie, or let it surprise you.</p>
-    </section>
-
     <!-- MOVIES TAB -->
     <section id="view-library" class="view" hidden>
       <div class="lib-status">
@@ -159,7 +153,6 @@
 
   <nav class="tabbar">
     <button data-tab="spin"><span>Spin</span></button>
-    <button data-tab="week"><span>Nights</span></button>
     <button data-tab="library"><span>Movies</span></button>
   </nav>
 
@@ -182,22 +175,6 @@
     <div class="row sticky-row">
       <span class="spacer"></span>
       <button type="button" class="primary" data-close>Done</button>
-    </div>
-  </dialog>
-
-  <!-- Pick a movie for a night -->
-  <dialog id="pickDialog" class="sheet">
-    <h3 id="pickTitle"></h3>
-    <div id="pickCurrent"></div>
-    <div class="pick-actions">
-      <button type="button" id="pickRandom" class="secondary">🎲 Surprise me</button>
-      <button type="button" id="pickClear">Clear night</button>
-    </div>
-    <input id="pickFilter" class="list-filter" type="search" placeholder="🔍 Find a movie" autocomplete="off" aria-label="Find a movie">
-    <ul id="pickList" class="list movies pick-movies"></ul>
-    <div class="row sticky-row">
-      <span class="spacer"></span>
-      <button type="button" data-close>Done</button>
     </div>
   </dialog>
 

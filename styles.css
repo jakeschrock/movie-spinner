@@ -295,29 +295,7 @@ main { padding: 0 16px; max-width: 560px; margin: 0 auto; }
 .sort-switch button { font-size: 14px; padding: 7px 4px; }
 
 /* ---------- Movie nights ---------- */
-.week { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.day {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  text-align: left;
-}
-.day-name { font-weight: 700; display: flex; flex-direction: column; flex: none; }
-.day-name small { font-weight: 400; color: var(--muted); font-size: 13px; }
-.day-movie { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: flex-end; text-align: right; font-weight: 600; color: var(--accent); }
-.day-movie span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.day-movie.muted { color: var(--muted); font-weight: 400; }
-.day-movie .thumb, .day-movie .thumb-none { width: 34px; height: 51px; font-size: 16px; }
-.day.today { border-color: var(--accent); }
 
-.pick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-.pick-current { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.pick-current .movie-text strong { white-space: normal; }
-.pick-movies { margin-top: 8px; }
 
 /* ---------- Tab bar ---------- */
 .tabbar {
@@ -410,9 +388,6 @@ dialog label input { margin-top: 4px; font-weight: 400; }
 
 .stack { display: flex; flex-direction: column; gap: 8px; }
 .stack a.btn, .stack button { width: 100%; padding: 12px; }
-.stack .day-choice { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; }
-.day-choice small { color: var(--muted); font-weight: 400; }
-.day-choice .day-now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 a.btn {
   display: block;
   text-decoration: none;
@@ -518,7 +493,7 @@ body {
   line-height: 1.15;
   text-shadow: 2px 2px 0 var(--shadow);
 }
-h1, h2, h3, strong, b, button, .day-name, .result-name, .plex-server { font-weight: 400 !important; }
+h1, h2, h3, strong, b, button, .result-name, .plex-server { font-weight: 400 !important; }
 input, textarea, select {
   font-family: inherit;
   font-size: 20px;
@@ -582,17 +557,13 @@ button.big { font-size: 34px; padding: 8px 40px; border-radius: 0; letter-spacin
 .list li.list-head { font-size: 19px; font-weight: 400; color: var(--gold); }
 .movie-row { border: none; text-transform: none; }
 .movie-text strong { font-size: 22px; }
-.movie-text small, .day-name small, .choice small, .day-choice small { font-size: 17px; }
+.movie-text small, .choice small { font-size: 17px; }
 .thumb, .thumb-none { border-radius: 0; border: 1px solid #FFFFFF; background: var(--card); }
 .tag { font-size: 16px; font-weight: 400; border-radius: 0; color: var(--accent); background: transparent; border: 1px solid var(--accent); text-shadow: none; }
 .tag.new { color: var(--bg); background: var(--accent); }
 .tag.seen, .tag.off { color: var(--muted); background: transparent; border-color: var(--muted); }
-.day { text-transform: none; }
-.day-movie { color: var(--accent); font-weight: 400; }
-.day.today { border-color: var(--accent); }
 .choice { text-transform: none; }
 .choice.on { border-color: var(--accent); background: var(--accent-soft); }
-.stack .day-choice, .pick-actions button { text-transform: none; }
 
 /* Tab bar: plain words, the current one in [brackets] */
 .tabbar {
