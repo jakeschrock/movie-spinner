@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 19; // keep in step with CACHE in sw.js
+const APP_VERSION = 20; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -518,6 +518,8 @@ function fillVhsBox(k) {
   box.style.setProperty('--stk-x', `${between(4, 50).toFixed(1)}%`);
   box.style.setProperty('--stk-y', `${(d.layout === 'band-top' ? between(19, 30) : between(4, 16)).toFixed(1)}%`);
   box.style.setProperty('--stk-rot', `${between(-14, 10).toFixed(1)}deg`);
+  // The VHS logo printed differently from one distributor to the next
+  d.logoStyle = pick(['boxed', 'boxed', 'outline', 'solid', 'plain', 'hifi', 'stripe']);
   const img = $('#vhsPoster');
   const noArt = $('#vhsNoArt');
   const src = posterUrl(m, 400);
