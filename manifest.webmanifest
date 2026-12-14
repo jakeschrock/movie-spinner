@@ -1,7 +1,7 @@
 {
-  "name": "Movie Spinner",
-  "short_name": "Movie Spinner",
-  "description": "Spin the wheel to pick a movie from your Plex library.",
+  "name": "Rental Roulette",
+  "short_name": "Rental Roulette",
+  "description": "Press play on a retro VCR to pick a movie from your Plex library.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

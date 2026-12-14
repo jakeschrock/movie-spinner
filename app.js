@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 30; // keep in step with CACHE in sw.js
+const APP_VERSION = 31; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1190,7 +1190,7 @@ $('#movieBody').addEventListener('click', (e) => {
 /* ================= Plex ================= */
 // Everything here talks straight from this phone to plex.tv and your own server.
 // No relay, no AI, nothing to pay for.
-const PRODUCT = 'Movie Spinner';
+const PRODUCT = 'Rental Roulette';
 const PLEX_TV = 'https://plex.tv/api/v2';
 
 async function fetchJson(url, { method = 'GET', timeout = 15000 } = {}) {
@@ -1211,7 +1211,7 @@ function plexTv(path, { method = 'GET', token = plex.userToken, params = {} } = 
   const q = new URLSearchParams({
     'X-Plex-Product': PRODUCT,
     'X-Plex-Client-Identifier': plex.clientId,
-    'X-Plex-Device-Name': 'Movie Spinner',
+    'X-Plex-Device-Name': 'Rental Roulette',
     ...params,
   });
   if (token) q.set('X-Plex-Token', token);
@@ -1412,7 +1412,7 @@ $('#plexSignInBtn').addEventListener('click', () => {
   if (!pendingPin) return;
   // Opened right in the tap, so the phone doesn't block it as a pop-up.
   window.open(authUrl(pendingPin), '_blank');
-  $('#plexSignInStatus').textContent = 'Approve Movie Spinner on the Plex page, then come back here.';
+  $('#plexSignInStatus').textContent = 'Approve Rental Roulette on the Plex page, then come back here.';
   clearInterval(pinPoll);
   pinPoll = setInterval(checkPin, 2000);
 });
@@ -1627,7 +1627,7 @@ showTab('spin');
 renderWeek();
 if (isConnected()) refreshLibrary();
 
-$('#appVersion').textContent = `Movie Spinner · version ${APP_VERSION}`;
+$('#appVersion').textContent = `Rental Roulette · version ${APP_VERSION}`;
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   // When an update takes over, reload once so the new version shows right away.

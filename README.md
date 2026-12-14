@@ -1,7 +1,7 @@
-# Movie Spinner
+# Rental Roulette
 
 An iPhone-friendly PWA: press PLAY on a retro VCR to pick a movie from your Plex library, and plan movie nights.
-Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay for. A sibling of Dinner Spinner.
+Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay for. A sibling of Dinner Spinner (formerly called Movie Spinner).
 
 ## Features
 - **Spin tab**: press PLAY (or tap the VCR). It searches through your movies on its green display, slows
@@ -15,7 +15,7 @@ Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay
   or switch off **On the wheel** to leave it out of spins.
 
 ## Plex connection (🔌 button)
-**Sign in with Plex** opens Plex's own sign-in page; approve Movie Spinner and come back. Then choose your
+**Sign in with Plex** opens Plex's own sign-in page; approve Rental Roulette and come back. Then choose your
 server and which movie libraries to spin. The app only reads your library (it never changes anything).
 
 ## Relay (`relay/`)

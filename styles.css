@@ -175,7 +175,7 @@ main { padding: 0 16px; max-width: 560px; margin: 0 auto; }
 .vcr-key.lit { background: linear-gradient(#6b6e74, #44464b); color: #fff; }
 .vcr-key.down { background: linear-gradient(#3a3c40, #2a2c30); box-shadow: inset 0 1px 2px #000; }
 .vcr-brand { position: absolute; left: 3%; bottom: 9%; font-size: 2.5cqw; font-weight: 800; color: #333; letter-spacing: -.02em; }
-.vcr-brand small { font-weight: 400; font-size: 1.5cqw; color: #444; margin-left: 1.2cqw; letter-spacing: 0; }
+.vcr-brand small { display: block; font-weight: 400; font-size: 1.5cqw; color: #444; letter-spacing: 0; margin-top: .2cqw; }
 
 .vcr-vfd {
   position: absolute; left: 39%; right: 3%; top: 10%; height: 46%;
