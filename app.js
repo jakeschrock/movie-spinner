@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 26; // keep in step with CACHE in sw.js
+const APP_VERSION = 27; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -459,14 +459,6 @@ const STUDIOS = [
   ['★', 'HOME<br>VIDEO'], ['◆', 'VIDEO<br>CLASSICS'], ['▲', 'FEATURE<br>FILMS'],
   ['●', 'HOME<br>THEATRE'], ['✦', 'MOVIE<br>VAULT'], ['■', 'PICTURES<br>ON TAPE'],
 ];
-// Rental store stickers: [cumulative share of sticker boxes, kind, text]
-const STICKERS = [
-  [.2, 'rewind', 'Be kind<br>rewind'],
-  [.4, 'new', 'New<br>release'],
-  [.58, 'price', '$1.99'],
-  [.72, 'nights', '2 night<br>rental'],
-  [1, 'staff', 'Staff<br>pick'],
-];
 // Small seeded random numbers, so a movie's box looks the same every time
 function seededRandom(seed) {
   let a = seed >>> 0;
@@ -488,18 +480,11 @@ function fillVhsBox(k) {
   const h = [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const rnd = seededRandom(h);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
-  const between = (lo, hi) => lo + rnd() * (hi - lo);
   const [sleeve, ink] = SLEEVES[h % SLEEVES.length];
   const box = $('#vhsBox');
   box.style.setProperty('--sleeve', sleeve);
   box.style.setProperty('--ink', ink);
   const d = box.dataset;
-  d.layout = pick(['bleed', 'bleed', 'framed', 'band-top', 'band-bottom']);
-  d.logo = pick(['br', 'br', 'bl', 'tr', 'none']);
-  // Keep the logo off the title band and the framed billing block
-  if ((d.logo === 'bl' && d.layout !== 'bleed' && d.layout !== 'band-top') || (d.logo === 'tr' && d.layout === 'band-top')) d.logo = 'br';
-  $('#vhsBand').textContent = m.t;
-  box.style.setProperty('--band-size', m.t.length > 24 ? '6cqw' : m.t.length > 14 ? '7.5cqw' : '8.5cqw');
   const [mark, studio] = pick(STUDIOS);
   $('#vhsMark').textContent = mark;
   $('#vhsStudio').innerHTML = studio; // fixed text from STUDIOS
@@ -517,17 +502,6 @@ function fillVhsBox(k) {
   d.tape = ''; // no old tape or creases: the box stays minimal
   d.crease = '';
 
-  // Most boxes have no sticker; a few have a store's
-  const r = rnd();
-  const sticker = r < .75 ? null : STICKERS.find((s) => (r - .75) / .25 < s[0]) || STICKERS[STICKERS.length - 1];
-  const st = $('#vhsSticker');
-  d.sticker = sticker ? sticker[1] : '';
-  st.innerHTML = sticker ? sticker[2] : ''; // fixed text from STICKERS
-  box.style.setProperty('--stk-x', `${between(4, 50).toFixed(1)}%`);
-  box.style.setProperty('--stk-y', `${(d.layout === 'band-top' ? between(19, 30) : between(4, 16)).toFixed(1)}%`);
-  box.style.setProperty('--stk-rot', `${between(-14, 10).toFixed(1)}deg`);
-  // The VHS logo printed differently from one distributor to the next
-  d.logoStyle = pick(['boxed', 'boxed', 'outline', 'solid', 'plain', 'hifi', 'stripe']);
   const img = $('#vhsPoster');
   const noArt = $('#vhsNoArt');
   const src = posterUrl(m, 400);
@@ -614,7 +588,7 @@ let vhsShown = VHS_REST; // the angle on screen right now, mid-turn included
 let vhsDrag = null;
 let vhsDragged = false; // the drag that just ended shouldn't also count as a tap
 // Each face is shown only while it points at you. iOS Safari doesn't reliably honor
-// backface-visibility on faces with layered children (the scuffs, sticker, poster), so the
+// backface-visibility on faces with layered children (the scuffs, poster), so the
 // face turned away would show through mirrored. JS runs the turn so it always knows the angle.
 let vhsAnim = 0;
 function showVhsAngle(deg) {
