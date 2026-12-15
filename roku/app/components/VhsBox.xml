@@ -14,7 +14,7 @@
   <script type="text/brightscript" uri="pkg:/components/VhsBox.brs"/>
   <children>
     <Group id="frontSide" scaleRotateCenter="[245,350]">
-      <Rectangle translation="[12,12]" width="490" height="700" color="0x0A1260FF"/>
+      <Poster uri="pkg:/images/box_shadow_front.png" translation="[-48,-48]" width="586" height="796"/>
       <Group id="spine">
         <Rectangle id="spineBg" width="70" height="700"/>
         <Label id="spineMark" translation="[0,16]" width="70" horizAlign="center"/>
@@ -22,8 +22,8 @@
         <Label id="spineTitle" translation="[64,132]" width="430" height="58" rotation="-1.5707963" horizAlign="center" vertAlign="center"/>
         <Poster id="spineVhs" uri="pkg:/images/vhs_logo.png" translation="[9,594]" width="52" height="22"/>
         <Label id="catNo" translation="[0,640]" width="70" horizAlign="center"/>
-        <Rectangle width="70" height="700" color="0x000000FF" opacity="0.18"/>
-        <Rectangle translation="[68,0]" width="2" height="700" color="0x000000FF" opacity="0.35"/>
+        <!-- it faces a little away: darker, with the fold to the front catching the light -->
+        <Poster uri="pkg:/images/box_spine_light.png" width="70" height="700"/>
       </Group>
       <Group id="front" translation="[70,0]">
         <Rectangle width="420" height="630" color="0x222222FF"/>
@@ -33,12 +33,13 @@
         <Label id="bandMark" translation="[18,630]" height="70" vertAlign="center"/>
         <Label id="bandStudio" translation="[66,630]" width="230" height="70" vertAlign="center"/>
         <Poster id="bandVhs" uri="pkg:/images/vhs_logo.png" translation="[316,647]" width="86" height="36"/>
+        <Poster uri="pkg:/images/box_front_light.png" width="420" height="700"/>
         <Poster id="wear" uri="pkg:/images/wear_front.png" width="420" height="700" opacity="0.12"/>
       </Group>
     </Group>
 
     <Group id="backSide" visible="false" scaleRotateCenter="[300,450]">
-      <Rectangle translation="[14,14]" width="600" height="900" color="0x0A1260FF"/>
+      <Poster uri="pkg:/images/box_shadow_back.png" translation="[-48,-48]" width="696" height="996"/>
       <Rectangle id="backBg" width="600" height="900"/>
       <Label id="backTag" translation="[36,28]" width="528" maxLines="1"/>
       <Label id="backTitle" translation="[36,60]" width="528" wrap="true" maxLines="2"/>
@@ -49,6 +50,7 @@
       <Group id="ratingBox" translation="[36,846]"/>
       <RichLine id="backScores" translation="[118,846]" width="300" height="44" fontKind="bold" size="21" shadow="0"/>
       <Group id="barcode" translation="[430,840]"/>
+      <Poster uri="pkg:/images/box_back_light.png" width="600" height="900"/>
       <Poster uri="pkg:/images/wear_back.png" width="600" height="900" opacity="0.10"/>
     </Group>
 

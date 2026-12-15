@@ -6,14 +6,15 @@ Everything is made here from code, locally and for free:
     The VCR symbols (play, stop, eject...) are drawn into a copy of VT323 as pixels on its own grid,
     the studio marks into a copy of Anton, and Lato is cut down to Western European letters.
     The changed copies are renamed, as the license asks.
-  - pictures: the VCR, its tray and tape, the VHS logo and cardboard wear, the tomato for Rotten Tomatoes
-    scores, the home-screen tile and splash.
+  - pictures: the VCR, its tray and tape, the VHS logo, the light, grain and wear on the box's cardboard,
+    the tomato for Rotten Tomatoes scores, the home-screen tile and splash.
   - sounds: the same VCR noises the web app makes with Web Audio, written out as WAV files.
 
     python3 -m venv roku/.venv
     roku/.venv/bin/pip install fonttools pillow numpy
     roku/.venv/bin/python roku/tools/build_assets.py
 """
+import functools
 import math
 import random
 import urllib.request
@@ -246,39 +247,167 @@ def hexrgb(h, a=255):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
-def vgrad(w, h, stops):
-    """A vertical gradient: stops = [(0..1, (r, g, b, a)), ...]"""
-    ys = np.linspace(0, 1, h)[:, None]
-    pos = [p for p, _ in stops]
-    out = np.zeros((h, 1, 4))
-    for ch in range(4):
-        out[:, :, ch] = np.interp(ys, pos, [c[ch] for _, c in stops])
-    return Image.fromarray(np.repeat(out, w, axis=1).astype(np.uint8))
-
-
-def paste_shape(img, x, y, fill_img, mask):
-    img.alpha_composite(Image.composite(fill_img, Image.new('RGBA', fill_img.size), mask), (x, y))
-
-
-def rounded_mask(w, h, r):
-    m = Image.new('L', (w, h), 0)
-    ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], r, fill=255)
-    return m
-
-
-def glow_text(img, xy, text, fnt, color, glow=4, anchor='la'):
-    layer = Image.new('RGBA', img.size)
-    ImageDraw.Draw(layer).text(xy, text, font=fnt, fill=color, anchor=anchor)
-    img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(glow * S)))
-    img.alpha_composite(layer)
-
-
 def shrink(img):
     return img.resize((img.width // S, img.height // S), Image.LANCZOS)
 
 
 def sx(v):
     return round(v * S)
+
+
+# ---------------------------------------------------------------- realistic drawing
+# The VCR, tape and box are drawn in float arrays at S times their size: brushed metal, plastic and paper
+# get their texture from seeded noise (so every build draws them the same), and edges get their light
+# from a light above and a little to the left.
+
+LIGHT = (-.45, -.9)
+
+
+def resize_arr(a, w, h):
+    if a.ndim == 3:
+        return np.dstack([resize_arr(a[..., i], w, h) for i in range(a.shape[2])])
+    return np.asarray(Image.fromarray(np.asarray(a, np.float32)).resize((w, h), Image.BILINEAR))
+
+
+def gblur(a, sigma, edge=False):
+    """A Gaussian blur of a float array, (h, w) or (h, w, c); sigma in array pixels."""
+    a = np.asarray(a, np.float32)
+    if sigma <= 0:
+        return a
+    h, w = a.shape[:2]
+    if sigma > 6:  # big blurs are done smaller
+        f = int(sigma // 3)
+        return resize_arr(gblur(resize_arr(a, max(2, w // f), max(2, h // f)), sigma / f, edge), w, h)
+    r = int(math.ceil(sigma * 3))
+    k = np.exp(-.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    k /= k.sum()
+    mode = 'edge' if edge else 'constant'
+    more = [(0, 0)] * (a.ndim - 2)
+    p = np.pad(a, [(r, r), (0, 0)] + more, mode=mode)
+    a = sum(k[i] * p[i:i + h] for i in range(2 * r + 1))
+    p = np.pad(a, [(0, 0), (r, r)] + more, mode=mode)
+    return sum(k[i] * p[:, i:i + w] for i in range(2 * r + 1))
+
+
+def shift(a, dx, dy):
+    """Moves an array by whole pixels, filling with 0."""
+    out = np.zeros_like(a)
+    h, w = a.shape[:2]
+    out[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] = a[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)]
+    return out
+
+
+def fnoise(w, h, cw, ch, rng):
+    """Smooth noise, about -1..1, with features cw x ch array pixels big."""
+    small = rng.standard_normal((max(2, round(h / ch)), max(2, round(w / cw)))).astype(np.float32)
+    return np.asarray(Image.fromarray(small).resize((w, h), Image.BICUBIC))
+
+
+def bevel(mask, sigma):
+    """How much each edge of a raised shape faces the light: about +1 lit, -1 in shade, 0 on the flat."""
+    g = gblur(mask, sigma)
+    gy, gx = np.gradient(g)
+    return -(gx * LIGHT[0] + gy * LIGHT[1]) * sigma * 2.5
+
+
+class Canvas:
+    """A picture being drawn at S times its size. Coordinates passed in are at 1x."""
+
+    def __init__(self, w, h):
+        self.w, self.h = sx(w), sx(h)
+        self.rgb = np.zeros((self.h, self.w, 3), np.float32)
+        self.a = np.zeros((self.h, self.w), np.float32)
+        self.Y, self.X = np.mgrid[0:self.h, 0:self.w].astype(np.float32) / S  # 1x coordinates of each pixel
+
+    def mask(self, draw):
+        m = Image.new('L', (self.w, self.h), 0)
+        draw(ImageDraw.Draw(m))
+        return np.asarray(m, np.float32) / 255
+
+    def rect(self, x0, y0, x1, y1, r=0):
+        box = [sx(x0), sx(y0), sx(x1) - 1, sx(y1) - 1]
+        return self.mask(lambda d: d.rounded_rectangle(box, sx(r), fill=255) if r else d.rectangle(box, fill=255))
+
+    def poly(self, pts):
+        return self.mask(lambda d: d.polygon([(sx(x), sx(y)) for x, y in pts], fill=255))
+
+    def ellipse(self, x0, y0, x1, y1):
+        return self.mask(lambda d: d.ellipse([sx(x0), sx(y0), sx(x1), sx(y1)], fill=255))
+
+    def text_mask(self, xy, text, fnt, anchor='la', track=0):
+        """Text as a mask; track adds space between letters (1x pixels)."""
+        def draw(d):
+            if not track:
+                d.text((sx(xy[0]), sx(xy[1])), text, font=fnt, fill=255, anchor=anchor)
+                return
+            widths = [d.textlength(ch, font=fnt) for ch in text]
+            total = sum(widths) + sx(track) * (len(text) - 1)
+            x = sx(xy[0]) - (total / 2 if anchor[0] == 'm' else total if anchor[0] == 'r' else 0)
+            for ch, cw in zip(text, widths):
+                d.text((x, sx(xy[1])), ch, font=fnt, fill=255, anchor='l' + anchor[1])
+                x += cw + sx(track)
+        return self.mask(draw)
+
+    def paint(self, color, alpha):
+        """Lays color (an rgb tuple, hex string or (h, w, 3) array) over the picture where alpha (0..1) says."""
+        if isinstance(color, str):
+            color = hexrgb(color)[:3]
+        alpha = np.clip(np.broadcast_to(np.asarray(alpha, np.float32), self.a.shape), 0, 1)
+        color = np.broadcast_to(np.asarray(color, np.float32), self.rgb.shape)
+        out = alpha + self.a * (1 - alpha)
+        keep = (self.a * (1 - alpha))[..., None]
+        self.rgb = (color * alpha[..., None] + self.rgb * keep) / np.where(out > 0, out, 1)[..., None]
+        self.a = out
+
+    def light(self, amount, where=1.0):
+        """Lightens (amount > 0) or darkens (< 0) by that share, only where the picture is."""
+        amount = np.asarray(amount, np.float32) * where
+        self.rgb = np.where((amount > 0)[..., None], self.rgb + (255 - self.rgb) * np.clip(amount, 0, 1)[..., None],
+                            self.rgb * (1 - np.clip(-amount, 0, 1))[..., None])
+
+    def grad(self, stops, y0=None, y1=None):
+        """A vertical gradient of hex colors as an (h, w, 3) array, from 1x row y0 to y1 (default: all)."""
+        y0 = 0 if y0 is None else y0
+        y1 = self.h / S if y1 is None else y1
+        t = np.clip((self.Y[:, :1] - y0) / (y1 - y0), 0, 1)[:, 0]
+        cols = [np.interp(t, [p for p, _ in stops], [hexrgb(c)[i] for _, c in stops]) for i in range(3)]
+        return np.repeat(np.stack(cols, -1)[:, None, :], self.w, axis=1).astype(np.float32)
+
+    def image(self):
+        arr = np.dstack([np.clip(self.rgb, 0, 255), np.clip(self.a, 0, 1) * 255]).astype(np.uint8)
+        return shrink(Image.fromarray(arr))
+
+
+def brushed(c, stops, seed, streak=5.0, grain=3.0, y0=None, y1=None):
+    """Brushed aluminum: a gradient with fine horizontal streaks."""
+    rng = np.random.default_rng(seed)
+    n = fnoise(c.w, c.h, c.w / 3, 1, rng) * .6 + fnoise(c.w, c.h, sx(18), 1, rng) * .4
+    g = rng.standard_normal((c.h, c.w)).astype(np.float32)
+    return c.grad(stops, y0, y1) + (n * streak + g * grain)[..., None]
+
+
+def plastic(c, stops, seed, grain=4.0, y0=None, y1=None):
+    """Matte molded plastic: a gradient with a fine, even grain."""
+    rng = np.random.default_rng(seed)
+    g = fnoise(c.w, c.h, 1.5, 1.5, rng) * .7 + rng.standard_normal((c.h, c.w)).astype(np.float32) * .5
+    return c.grad(stops, y0, y1) + (g * grain)[..., None]
+
+
+def recess(c, m, depth=1.0, sigma=1.5, where=None):
+    """Makes the shape m look sunk into the surface: shade inside its top edge, a lit lip at the bottom."""
+    where = c.a if where is None else where
+    c.light(-bevel(m, sx(sigma)) * .55 * depth, where)
+    inside = gblur(shift(1 - m, 0, sx(1.5 * depth)), sx(sigma)) * m
+    c.light(-inside * .7 * depth, where)
+
+
+def raise_(c, m, strength=.5, sigma=1.0):
+    """Light on the top and left edges of a raised shape, shade on the bottom and right."""
+    c.light(bevel(m, sx(sigma)) * strength, m)
+
+
+def soft_shadow(c, m, dx, dy, blur, strength, color=(0, 0, 0)):
+    c.paint(color, gblur(shift(m, sx(dx), sx(dy)), sx(blur)) * strength)
 
 
 def key_symbol(d, name, cx, cy, size, color):
@@ -307,149 +436,330 @@ def key_symbol(d, name, cx, cy, size, color):
         d.line([cx, cy - r * 1.25, cx, cy - r * .1], fill=color, width=max(2, round(s * .09)))
 
 
-# The VCR is 1100 x 275 on the TV (same proportions as the web app's), drawn in three layers:
-# the top plate behind, the tray that pops up, and the front panel in front.
+# The VCR is 1100 x 275 on the TV (same proportions as the web app's), drawn in layers: its shadow, the top
+# plate behind, the tray that rises out of the slot, the front panel, and glass over the live display.
 VW, VH = 1100, 275
 KEY_X = [(33, 98.3), (108.2, 173.5), (183.4, 287.9), (297.8, 363.1)]
 KEY_ROWS = [(54, 85), (98, 129)]
 KEY_SYMBOLS = [['power', 'rew', 'play', 'ff'], ['eject', 'stop', 'pause', 'rec']]
+KEY_TAGS = [['POWER', 'REW', 'PLAY', 'FF / CUE'], ['EJECT', 'STOP', 'PAUSE / STILL', 'REC']]
+WINDOW = (429, 27.5, 1067, 154)  # the display; its text is drawn live on the TV
+CHAN_Y = 170                     # the channel buttons, 44 x 28, every 54 from x 429
+TRAY_PAD = 20                    # room beside the tray picture for its shadow
 
 
-def draw_key(img, x0, x1, y0, y1, symbol, lit=False, down=False):
-    w, h = sx(x1 - x0), sx(y1 - y0)
+def band(v, at, half):
+    """1 at `at`, falling to 0 `half` away: for thin lines of light and shade."""
+    return np.clip(1 - np.abs(v - at) / half, 0, 1)
+
+
+def groove(c, box, r, where):
+    """A line pressed into the metal: shade along it, light just below."""
+    def outline(dy):
+        b = [sx(box[0]), sx(box[1] + dy), sx(box[2]) - 1, sx(box[3] + dy) - 1]
+        return c.mask(lambda d: d.rounded_rectangle(b, sx(r), outline=255, width=S))
+    c.light(.45 * outline(.8), where)
+    c.light(-.5 * outline(0), where)
+
+
+def draw_vcr_key(c, x0, x1, y0, y1, symbol, state, seed):
+    """A piano key standing out of its slot ('up' or 'lit'), or pushed in ('down')."""
+    down = state == 'down'
     if down:
-        face = vgrad(w, h, [(0, hexrgb('#3a3c40')), (1, hexrgb('#2a2c30'))])
-    elif lit:
-        face = vgrad(w, h, [(0, hexrgb('#6b6e74')), (1, hexrgb('#44464b'))])
-    else:
-        face = vgrad(w, h, [(0, hexrgb('#5a5c60')), (1, hexrgb('#3a3c40'))])
-    d = ImageDraw.Draw(img)
+        y0, y1 = y0 + 2, y1 + 1.5
+    km = c.rect(x0, y0, x1, y1, 2)
+    top = 0 if down else 3.5  # seen a little from above, a key that stands out shows its top
     if not down:
-        d.rounded_rectangle([sx(x0), sx(y0) + S, sx(x1), sx(y1) + S], sx(2), fill=(255, 255, 255, 136))
-    paste_shape(img, sx(x0), sx(y0), face, rounded_mask(w, h, sx(2)))
-    if down:
-        d.line([sx(x0) + S, sx(y0) + S, sx(x1) - S, sx(y0) + S], fill=(0, 0, 0, 200), width=S * 2)
-    else:
-        d.line([sx(x0) + S * 2, sx(y0) + S, sx(x1) - S * 2, sx(y0) + S], fill=hexrgb('#777777'), width=S)
-    color = (255, 255, 255, 255) if lit else hexrgb('#dddddd')
-    key_symbol(d, symbol, sx((x0 + x1) / 2), sx((y0 + y1) / 2), 15, color)
+        soft_shadow(c, km, 0, 2.5, 1.6, .8)
+    face = {'up': [(0, '#5a5d62'), (.25, '#4a4d52'), (1, '#2c2e32')],
+            'lit': [(0, '#74777d'), (.25, '#606369'), (1, '#3e4045')],
+            'down': [(0, '#2a2c2f'), (1, '#1f2124')]}[state]
+    c.paint(plastic(c, face, seed, 3, y0 + top, y1), km)
+    if top:
+        tm = c.rect(x0, y0, x1, y0 + top + 1, 2) * km
+        hi = '#a6a9ae' if state == 'lit' else '#8c8f94'
+        c.paint(plastic(c, [(0, hi), (1, '#6d7075')], seed + 1, 2, y0, y0 + top), tm)
+        c.light(-.45 * band(c.Y, y0 + top, .7), km)
+    raise_(c, km, .4, .8)
+    if down:  # the slot's edge shades the top of a pushed-in key
+        c.light(-.75 * gblur(shift(1 - km, 0, sx(2.5)), sx(1.5)) * km, km)
+    sym = c.mask(lambda d: key_symbol(d, symbol, sx((x0 + x1) / 2), sx((y0 + top + y1) / 2), 13, 255))
+    color = '#e8473c' if symbol == 'rec' else '#ffffff' if state == 'lit' else '#dedfe0'
+    c.paint(color, sym * (.75 if down else .92))
 
 
-def vcr_front():
-    img = Image.new('RGBA', (sx(VW + 6), sx(VH + 25 + 6)))
-    d = ImageDraw.Draw(img)
-    # the dark base, with the OSD's hard blue shadow
-    d.rectangle([sx(22 + 5), sx(VH + 5), sx(1078 + 5), sx(VH + 25 + 5)], fill=SHADOW + (255,))
-    img.alpha_composite(vgrad(sx(1056), sx(25), [(0, hexrgb('#2a2a2a')), (1, hexrgb('#111111'))]), (sx(22), sx(VH)))
-    small = font('bold', 12.6)
-    cy = sx(VH + 12.5)
-    d.text((sx(550) - sx(44), cy), 'SP·LP·SLP SPEED', font=small, fill=hexrgb('#9fd6a0'), anchor='rm')
-    d.text((sx(550) + sx(44), cy), '— TRACKING —', font=small, fill=hexrgb('#9fd6a0'), anchor='lm')
-    # brushed silver front
-    face = vgrad(sx(VW), sx(VH), [(0, hexrgb('#e9eaec')), (.55, hexrgb('#c6c8cb')), (1, hexrgb('#b3b5b8'))])
-    mask = Image.new('L', face.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, face.width - 1, face.height + sx(6)], sx(3), fill=255)
-    paste_shape(img, 0, 0, face, mask)
-    d.line([sx(3), S, sx(VW - 3), S], fill=(255, 255, 255, 255), width=S * 2)
-    d.line([0, sx(VH) - S, sx(VW), sx(VH) - S], fill=hexrgb('#8d8f92'), width=S * 2)
-    # keys and their tags
-    d.text((sx(33), sx(41)), 'POWER', font=font('bold', 11.5), fill=hexrgb('#555555'), anchor='lm')
-    d.rectangle([sx(183.4), sx(35), sx(287.9), sx(47.5)], fill=hexrgb('#3fae49'))
-    d.text((sx(235.6), sx(41.5)), 'PLAY', font=font('bold', 11), fill=(255, 255, 255, 255), anchor='mm')
+@functools.lru_cache(maxsize=None)
+def vcr_front(play_down=False, chan_blank=None):
+    """The front panel, with its plinth. play_down presses PLAY in; chan_blank leaves one channel unnumbered."""
+    c = Canvas(VW + 6, VH + 31)
+    Y, X = c.Y, c.X
+
+    # the plinth under the front, on rubber feet
+    for fx in (46, 984):
+        foot = c.rect(fx, VH + 18, fx + 70, VH + 29, 3)
+        c.paint(plastic(c, [(0, '#1c1c1d'), (1, '#080808')], 3, 2, VH + 18, VH + 29), foot)
+    base = c.rect(20, VH - 4, 1080, VH + 24, 3)
+    c.paint(plastic(c, [(0, '#323336'), (1, '#18191b')], 5, 4, VH, VH + 24), base)
+    raise_(c, base, .35, 1)
+    vents = c.mask(lambda d: [d.rounded_rectangle([sx(x), sx(VH + 9), sx(x + 3), sx(VH + 19)], S, fill=255)
+                              for x in np.arange(392, 708, 7)])
+    c.paint('#050505', vents)
+    recess(c, vents, 1, .8, base)
+
+    face = c.rect(0, 0, VW, VH, 3)
+    soft_shadow(c, face, 0, 3, 3, .75)  # the front overhangs the plinth
+    metal = brushed(c, [(0, '#eef0f2'), (.45, '#d4d6d9'), (1, '#b3b5b8')], 11, y0=0, y1=VH)
+    sheen = 9 * np.exp(-((Y - 58) / 42) ** 2) - 12 * ((X - VW / 2) / (VW / 2)) ** 2
+    c.paint(metal + sheen[..., None], face)
+    raise_(c, face, .5, 1.2)
+    c.light(.65 * band(Y, .8, 1), face)    # the top edge catches the light
+    c.light(-.2 * band(Y, 3.2, .8), face)  # and turns down into the front
+
+    ink, ink2 = '#3d3f43', '#5c5f63'
+    tag = font('bold', 9.5)
+    c.paint(ink2, c.text_mask((VW - 33, 14), 'MODEL RR-1985', tag, 'rm', 1.4) * .9)
+
+    # the keys, in their slots
     for r, (y0, y1) in enumerate(KEY_ROWS):
-        for c, (x0, x1) in enumerate(KEY_X):
-            draw_key(img, x0, x1, y0, y1, KEY_SYMBOLS[r][c], lit=(r == 0 and c == 0))
-    # brand
-    d.text((sx(33), sx(204)), 'RENTAL ROULETTE', font=font('black', 27.5), fill=hexrgb('#333333'), anchor='lt')
-    d.text((sx(33), sx(236)), 'Video Cassette Recorder', font=font('regular', 16.5), fill=hexrgb('#444444'), anchor='lt')
-    # the display window: dark glass with a soft center
-    x0, y0, x1, y1 = 429, 27.5, 1067, 154
-    w, h = sx(x1 - x0), sx(y1 - y0)
-    yy, xx = np.mgrid[0:h, 0:w]
-    dist = np.sqrt(((xx - w * .4) / (w * .75)) ** 2 + ((yy - h * .4) / (h * .75)) ** 2).clip(0, 1)[..., None]
-    a, b = np.array(hexrgb('#1d2422')), np.array(hexrgb('#070908'))
-    glass = Image.fromarray((a + (b - a) * dist).astype(np.uint8))
-    d.rounded_rectangle([sx(x0) - S * 2, sx(y0) - S * 2, sx(x1) + S * 2, sx(y1) + S * 2], sx(5), fill=hexrgb('#8d8f92'))
-    paste_shape(img, sx(x0), sx(y0), glass, rounded_mask(w, h, sx(4)))
-    glow_text(img, (sx(455.5), sx(98)), 'SP', font('vt', 24), VFD + (255,), glow=3, anchor='mm')
-    # channel buttons 2-13, dark until lit
-    vt = font('vt', 23)
-    for i in range(12):
-        bx = 429 + 54 * i
-        d.rounded_rectangle([sx(bx), sx(170.5), sx(bx + 44.4), sx(198.5)], S, fill=hexrgb('#23272a'))
-        d.text((sx(bx + 22.2), sx(184.5)), str(i + 2), font=vt, fill=hexrgb('#4a524e'), anchor='mm')
-    # cassette doors
-    d.line([sx(429), sx(214.5), sx(1067), sx(214.5)], fill=hexrgb('#9a9c9f'), width=S)
-    d.line([sx(748), sx(214.5), sx(748), sx(253)], fill=hexrgb('#9a9c9f'), width=S)
-    return shrink(img)
+        slot = c.rect(KEY_X[0][0] - 3, y0 - 3, KEY_X[3][1] + 3, y1 + 4, 3)
+        c.paint(plastic(c, [(0, '#0c0c0d'), (1, '#1a1b1d')], 7 + r, 2), slot)
+        recess(c, slot, 1, 1.2, face)
+        for k, (x0, x1) in enumerate(KEY_X):
+            state = 'lit' if (r, k) == (0, 0) else 'down' if (play_down and (r, k) == (0, 2)) else 'up'
+            draw_vcr_key(c, x0, x1, y0, y1, KEY_SYMBOLS[r][k], state, 100 + r * 10 + k)
+    for k, (x0, x1) in enumerate(KEY_X):
+        cx = (x0 + x1) / 2
+        if k == 2:  # PLAY, on a green tag
+            pm = c.rect(x0, 35, x1, 47.5, 1)
+            c.paint(plastic(c, [(0, '#46b650'), (1, '#37a041')], 9, 2), pm)
+            c.paint('#ffffff', c.text_mask((cx, 41.5), 'PLAY', font('bold', 10.5), 'mm', 1.2) * .95)
+        elif k == 0:
+            c.paint(ink, c.text_mask((x0, 41.5), KEY_TAGS[0][k], tag, 'lm', 1.2) * .9)
+        else:
+            c.paint(ink, c.text_mask((cx, 41.5), KEY_TAGS[0][k], tag, 'mm', 1.2) * .9)
+        color = '#b33228' if k == 3 else ink
+        c.paint(color, c.text_mask((cx, 143), KEY_TAGS[1][k], tag, 'mm', 1.2) * .9)
+
+    # what it can do, and whose it is
+    vm = c.rect(33, 161, 77, 178, 2.5) - c.rect(35, 163, 75, 176, 1.5)
+    c.paint(ink, vm * .9)
+    c.paint(ink, c.text_mask((55, 169.5), 'VHS', font('blackitalic', 11.5), 'mm') * .9)
+    c.paint(ink2, c.text_mask((88, 169.5), '4-HEAD  ·  HI-FI STEREO  ·  ON-SCREEN PROGRAM', tag, 'lm', 1.2) * .9)
+    c.paint('#232426', c.text_mask((33, 194), 'RENTAL ROULETTE', font('black', 27), 'la', 1.5) * .96)
+    c.paint(ink, c.text_mask((34, 229), 'Video Cassette Recorder', font('regular', 15.5), 'la', .6) * .92)
+    ir = c.rect(352, 196, 404, 226, 3)  # the remote's sensor window
+    c.paint(c.grad([(0, '#3a1013'), (1, '#160506')], 196, 226), ir)
+    c.light(.22 * np.clip(1 - (Y - 196) / 12, 0, 1), ir)
+    recess(c, ir, 1, 1, face)
+
+    # the display: a black bezel sunk into the metal, and the dark glass
+    x0, y0, x1, y1 = WINDOW
+    bez = c.rect(x0 - 6, y0 - 6, x1 + 6, y1 + 6, 6)
+    c.paint(plastic(c, [(0, '#1b1c1e'), (1, '#2b2d30')], 21, 2), bez)
+    recess(c, bez, 1.2, 1.6, face)
+    win = c.rect(x0, y0, x1, y1, 4)
+    w, h = (x1 - x0), (y1 - y0)
+    dist = np.sqrt(((X - x0 - w * .4) / (w * .75)) ** 2 + ((Y - y0 - h * .4) / (h * .75)) ** 2).clip(0, 1)[..., None]
+    a, b = np.array([30, 40, 38], np.float32), np.array([6, 9, 9], np.float32)
+    c.paint(a + (b - a) * dist + fnoise(c.w, c.h, 1, 1, np.random.default_rng(23))[..., None] * 1.5, win)
+    recess(c, win, .9, 1, bez)
+    ghost = font('vt', 15)  # the display's unlit legends
+    c.paint(VFD, c.text_mask((490, 146), 'TIMER    VCR    TV    AUTO    HI-FI    STEREO    REPEAT', ghost, 'lm', 1) * .13)
+    c.paint(VFD, c.text_mask((455.5, 46), 'REC', ghost, 'mm') * .16)
+    c.paint(VFD, c.text_mask((455.5, 122), 'SLP', font('vt', 24), 'mm') * .11)
+    sp = c.text_mask((455.5, 98), 'SP', font('vt', 24), 'mm')
+    c.paint(VFD, gblur(sp, sx(3)) * .7)
+    c.paint(VFD, sp)
+
+    # channel buttons 2-13, in a strip under the display
+    strip = c.rect(x0 - 5, CHAN_Y - 4.5, x1 + 5, CHAN_Y + 33, 3)
+    c.paint(plastic(c, [(0, '#0f1011'), (1, '#1b1c1e')], 25, 2), strip)
+    recess(c, strip, 1, 1.2, face)
+    buttons = c.mask(lambda d: [d.rounded_rectangle([sx(x0 + 54 * i), sx(CHAN_Y), sx(x0 + 54 * i + 44.4) - 1, sx(CHAN_Y + 28) - 1],
+                                                    sx(2), fill=255) for i in range(12)])
+    soft_shadow(c, buttons, 0, 1.5, 1.2, .7)
+    c.paint(plastic(c, [(0, '#3a3e42'), (.2, '#2e3236'), (1, '#1c1e21')], 27, 2.5, CHAN_Y, CHAN_Y + 28), buttons)
+    raise_(c, buttons, .45, .8)
+    nums = c.mask(lambda d: [d.text((sx(x0 + 54 * i + 22.2), sx(CHAN_Y + 14)), str(i + 2), font=font('vt', 23), fill=255,
+                                    anchor='mm') for i in range(12) if i != chan_blank])
+    c.paint('#5f6864', nums * .9)
+
+    # two flaps that hide the clock and tracking controls
+    for fx0, fx1, words in ((x0, 748, 'CLOCK  ·  TIMER  ·  PROGRAM'), (748, x1, 'TRACKING  ·  COUNTER RESET')):
+        groove(c, (fx0, 212, fx1, 258), 2, face)
+        cx = (fx0 + fx1) / 2
+        notch = c.ellipse(cx - 20, 206, cx + 20, 220) * (Y >= 212)
+        recess(c, notch, .8, 1.2, face)
+        c.paint(ink2, c.text_mask((cx, 240), words, tag, 'mm', 1.2) * .85)
+    return c.image()
 
 
 def vcr_key_down():
-    x0, x1 = KEY_X[2]
-    y0, y1 = KEY_ROWS[0]
-    img = Image.new('RGBA', (sx(x1 - x0 + 2), sx(y1 - y0 + 2)))
-    draw_key(img, 0, x1 - x0, 0, y1 - y0, 'play', down=True)
-    return shrink(img)
+    """PLAY pushed in: the same spot of the front, shown over it."""
+    x0, y0 = int(KEY_X[2][0]), KEY_ROWS[0][0]
+    return vcr_front(play_down=True).crop((x0, y0, x0 + 106, y0 + 33))
+
+
+def vcr_chan_lit():
+    """A channel button with no number, for the lit channel's number to sit on."""
+    return vcr_front(chan_blank=0).crop((int(WINDOW[0]), CHAN_Y, int(WINDOW[0]) + 44, CHAN_Y + 28))
+
+
+def vcr_glass():
+    """The display's glass, over its live text: a soft reflection, and shade under the bezel's top edge."""
+    x0, y0, x1, y1 = WINDOW
+    c = Canvas(x1 - x0, 128)
+    win = c.rect(0, .5, x1 - x0, y1 - 27, 4)
+    t = c.X * .3 + c.Y
+    refl = np.clip(1 - np.abs(t - 55) / 34, 0, 1) ** 2 * .06 + np.clip(1 - c.Y / 26, 0, 1) ** 2 * .07
+    c.paint((255, 255, 255), refl * win)
+    c.paint((0, 0, 0), gblur(shift(1 - win, 0, sx(2)), sx(2.5)) * win * .85)
+    return c.image()
+
+
+def vcr_led():
+    """The orange REC light, 15 x 15 with its glow around it (31 x 31)."""
+    c = Canvas(31, 31)
+    m = c.rect(8, 8, 23, 23, 2.5)
+    c.paint((255, 122, 26), gblur(m, sx(3.5)) * .75)
+    c.paint(c.grad([(0, '#ffb57a'), (1, '#ff6c12')], 8, 23), m)
+    c.light(.55 * gblur(c.ellipse(11, 10, 19, 15), sx(1.2)), m)
+    return c.image()
 
 
 def vcr_top():
+    """The top of the VCR, seen a little from above, with the cassette lid closed in its slot."""
     w, h = 1034, 45
-    img = Image.new('RGBA', (sx(w), sx(h)))
-    plate = vgrad(sx(w), sx(h), [(0, hexrgb('#8a8c8f')), (.7, hexrgb('#c9cacc')), (1, hexrgb('#e2e3e4'))])
-    mask = Image.new('L', plate.size, 0)
-    ImageDraw.Draw(mask).polygon([(sx(31), 0), (sx(w - 31), 0), (sx(w), sx(h)), (0, sx(h))], fill=255)
-    paste_shape(img, 0, 0, plate, mask)
-    # the slot the tray rises through
-    rx0, ry0, rw, rh = 132, 8, 770, 26
-    img.alpha_composite(vgrad(sx(rw), sx(rh), [(0, hexrgb('#7c7e81')), (1, hexrgb('#b9babd'))]), (sx(rx0), sx(ry0)))
-    d = ImageDraw.Draw(img)
-    d.line([sx(rx0), sx(ry0), sx(rx0 + rw), sx(ry0)], fill=(0, 0, 0, 90), width=S)
-    d.line([sx(rx0), sx(ry0), sx(rx0), sx(ry0 + rh)], fill=(0, 0, 0, 90), width=S)
-    d.line([sx(rx0), sx(ry0 + rh), sx(rx0 + rw), sx(ry0 + rh)], fill=(255, 255, 255, 102), width=S)
-    return shrink(img)
+    c = Canvas(w, h)
+    m = c.poly([(31, 0), (w - 31, 0), (w, h), (0, h)])
+    c.paint(brushed(c, [(0, '#8b8d90'), (.7, '#c4c6c9'), (1, '#dadbde')], 31, streak=4), m)
+    c.light(-.3 * np.clip(1 - c.Y / 7, 0, 1), m)  # the far edge
+    c.light(.55 * band(c.Y, h - .8, 1.2), m)       # the near edge catches the light
+
+    def vent_rows(d):
+        for y in range(11, 40, 6):
+            inset = 31 * (1 - y / h)  # the plate narrows away from us
+            th = 1.5 + y / h
+            for x0, x1 in ((inset + 22, inset + 96), (w - inset - 96, w - inset - 22)):
+                d.rounded_rectangle([sx(x0), sx(y), sx(x1), sx(y + th)], S, fill=255)
+    vents = c.mask(vent_rows)
+    c.paint('#1c1d1f', vents)
+    recess(c, vents, .8, .7, m)
+
+    lid = c.rect(126, 8, 908, 34, 2)
+    c.paint('#111213', np.clip(c.rect(123, 5.5, 911, 35.5, 3) - lid, 0, 1) * (c.Y < 33))
+    c.paint(brushed(c, [(0, '#a5a7aa'), (.8, '#c9cbce'), (1, '#d8d9dc')], 33, streak=4, y0=8, y1=34), lid)
+    c.light(-.4 * np.clip(1 - (c.Y - 8) / 4, 0, 1), lid)  # the lid sits a little lower than the top
+    c.light(.4 * band(c.Y, 33, 1), lid)
+    return c.image()
+
+
+def draw_tape(c, x0, y0, tw, th, label):
+    """A VHS cassette seen end on: black plastic, the recessed label well, the broken-off record tab."""
+    x1, y1 = x0 + tw, y0 + th
+    tm = c.rect(x0, y0, x1, y1, 3)
+    soft_shadow(c, tm, 0, 3, 3, .75)
+    c.paint(plastic(c, [(0, '#2c2c2e'), (.12, '#1e1e20'), (1, '#0e0e0f')], 51, 4.5, y0, y1), tm)
+    raise_(c, tm, .4, 1.2)
+    c.light(.3 * band(c.Y, y0 + 1, 1) * (c.X > x0 + 3) * (c.X < x1 - 3), tm)
+
+    well = c.rect(x0 + 40, y0 + 9, x1 - 26, y1 - 9, 2)
+    c.light(-.3, well)
+    recess(c, well, .8, 1, tm)
+    seam = c.rect(x0 + 3, y0 + th / 2 - .6, x0 + 40, y0 + th / 2 + .6)
+    c.light(-.55 * seam, tm)
+    c.light(.15 * shift(seam, 0, S), tm)
+    tab = c.rect(x0 + 12, y1 - 28, x0 + 30, y1 - 13, 1)  # rental tapes have it broken off, so nobody tapes over them
+    c.paint('#030303', tab * .9)
+    recess(c, tab, 1.2, .9, tm)
+    ribs = c.mask(lambda d: [d.rectangle([sx(x), sx(y0 + 15), sx(x + 1.3), sx(y1 - 15)], fill=255)
+                             for x in np.arange(x1 - 21, x1 - 6, 3.4)])
+    recess(c, ribs, .8, .6, tm)
+
+    # the paper label
+    lx0, ly0, lx1, ly1 = label
+    lm = c.rect(lx0, ly0, lx1, ly1, 1.5)
+    soft_shadow(c, lm, 0, .5, .8, .8)
+    rng = np.random.default_rng(57)
+    fibers = (fnoise(c.w, c.h, sx(5), 1, rng) * 2.5 + fnoise(c.w, c.h, 1, 1, rng) * 3
+              + fnoise(c.w, c.h, sx(70), sx(25), rng) * 3)
+    paper = c.grad([(0, '#f8f5ee'), (1, '#ebe7dc')], ly0, ly1) + fibers[..., None]
+    aged = gblur(1 - lm, sx(3)) * lm
+    c.paint(paper - aged[..., None] * np.array([8, 13, 26], np.float32), lm)
+    c.light(.5 * band(c.Y, ly0 + .5, .7), lm)
+    c.light(-.2 * band(c.Y, ly1 - .5, .7), lm)
+
+    ink = LABEL_INK
+    print_ = (.86 + .14 * fnoise(c.w, c.h, 1, 1, rng)) * lm  # ink sits on the paper's grain
+    rules = c.rect(lx0 + 8, ly0 + 5, lx1 - 8, ly0 + 6.4) + c.rect(lx0 + 8, ly1 - 6.4, lx1 - 8, ly1 - 5)
+    c.paint(ink, rules * print_ * .9)
+    word = Image.new('L', (sx(64), sx(32)), 0)
+    wd = ImageDraw.Draw(word)
+    wd.text((sx(32), sx(8)), 'STEREO', font=font('bold', 12.6), fill=255, anchor='mm')
+    wd.text((sx(32), sx(23)), 'HI-FI', font=font('bold', 12.6), fill=255, anchor='mm')
+    side = Image.new('L', (c.w, c.h), 0)
+    side.paste(word.rotate(90, expand=True), (sx(lx1 - 91), sx((ly0 + ly1) / 2 - 32)))
+    c.paint(ink, np.asarray(side, np.float32) / 255 * print_)
+    logo = c.ellipse(lx1 - 57, ly0 + 13.5, lx1 - 11, ly0 + 59.5)
+    star = c.poly([(lx1 - 34 + x * .9, ly0 + 36.5 - y * .9) for x, y in star_points(0, 0, 15, 6, 5)])
+    c.paint(ink, np.clip(logo - star, 0, 1) * print_)
 
 
 def vcr_tray():
+    """The cassette holder that rises out of the top, with the tape in it (its title is drawn live)."""
     w, h = 816, 190
-    img = Image.new('RGBA', (sx(w), sx(h)))
-    d = ImageDraw.Draw(img)
-    # the gold cage that holds the tape
-    cx0, cy0, cw, ch = 23, 19, 770, 171
-    cage = vgrad(sx(cw), sx(ch), [(0, (214, 176, 70, 224)), (1, (150, 112, 20, 217))])
-    img.alpha_composite(cage, (sx(cx0), sx(cy0)))
-    inner = Image.new('RGBA', (sx(cw), sx(ch)))
-    ImageDraw.Draw(inner).rectangle([0, 0, sx(cw) - 1, sx(ch) - 1], outline=(120, 80, 0, 160), width=sx(10))
-    img.alpha_composite(inner.filter(ImageFilter.GaussianBlur(sx(6))), (sx(cx0), sx(cy0)))
-    for sx0 in (cx0 + 30.8, cx0 + cw - 30.8 - 23.1):
-        d.rectangle([sx(sx0), sx(cy0), sx(sx0 + 23.1), sx(cy0 + ch)], fill=(255, 240, 190, 89))
-    d.rectangle([sx(cx0), sx(cy0), sx(cx0 + cw), sx(cy0 + ch)], outline=(255, 230, 150, 153), width=S)
-    # the tape
-    tx0, ty0, tw, th = 46, 46, 724, 97
-    sh = Image.new('RGBA', img.size)
-    ImageDraw.Draw(sh).rounded_rectangle([sx(tx0), sx(ty0 + 3), sx(tx0 + tw), sx(ty0 + th + 3)], sx(2), fill=(0, 0, 0, 153))
-    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(sx(4))))
-    paste_shape(img, sx(tx0), sx(ty0), vgrad(sx(tw), sx(th), [(0, hexrgb('#2b2b2b')), (1, hexrgb('#0e0e0e'))]),
-                rounded_mask(sx(tw), sx(th), sx(2)))
-    d.line([sx(tx0 + 2), sx(ty0) + S, sx(tx0 + tw - 2), sx(ty0) + S], fill=hexrgb('#444444'), width=S)
-    # its paper label (the title is drawn live on the TV)
-    lx0, ly0, lw, lh = 89, 58, 652, 73
-    paste_shape(img, sx(lx0), sx(ly0), vgrad(sx(lw), sx(lh), [(0, hexrgb('#fbfbf6')), (1, hexrgb('#ecebe2'))]),
-                rounded_mask(sx(lw), sx(lh), sx(2)))
-    # "STEREO HI-FI" up the side, and the round logo
-    word = Image.new('RGBA', (sx(64), sx(32)))
-    wd = ImageDraw.Draw(word)
-    wd.text((sx(32), sx(8)), 'STEREO', font=font('bold', 12.6), fill=LABEL_INK + (255,), anchor='mm')
-    wd.text((sx(32), sx(23)), 'HI-FI', font=font('bold', 12.6), fill=LABEL_INK + (255,), anchor='mm')
-    word = word.rotate(90, expand=True)
-    img.alpha_composite(word, (sx(650), sx(ly0 + lh / 2 - 32)))
-    d.ellipse([sx(684), sx(71.5), sx(730), sx(117.5)], fill=LABEL_INK + (255,))
-    d.polygon([(sx(707 + x * .9), sx(94.5 - y * .9)) for x, y in star_points(0, 0, 15, 6, 5)], fill=(255, 255, 255, 255))
-    # the lid on top
-    lid_sh = Image.new('RGBA', img.size)
-    ImageDraw.Draw(lid_sh).rectangle([0, sx(2), sx(w), sx(15.6)], fill=(0, 0, 0, 128))
-    img.alpha_composite(lid_sh.filter(ImageFilter.GaussianBlur(sx(2))))
-    img.alpha_composite(vgrad(sx(w), sx(13.6), [(0, hexrgb('#f3f3f3')), (1, hexrgb('#9a9a9a'))]), (0, 0))
-    return shrink(img)
+    c = Canvas(w + 2 * TRAY_PAD, h)
+    p = TRAY_PAD
+    cx0, cy0, cx1, cy1 = p + 23, 19, p + 793, 190
+
+    holder = c.rect(cx0, cy0, cx1, cy1)
+    soft_shadow(c, holder, 8, 6, 7, .45)
+    c.paint(brushed(c, [(0, '#2a2c2f'), (1, '#3a3c40')], 41, streak=3, grain=2), holder)
+    cut = c.mask(lambda d: [d.rounded_rectangle([sx(x), sx(26), sx(x + 90), sx(40)], sx(3), fill=255)
+                            for x in (p + 120, p + 360, p + 600)])
+    c.paint('#08090a', cut)
+    recess(c, cut, 1, 1, holder)
+    draw_tape(c, p + 46, 46, 724, 97, (p + 89, 58, p + 741, 131))
+
+    silver = [(0, '#dfe1e4'), (1, '#a4a6a9')]
+    for x0, x1 in ((cx0, p + 44), (p + 772, cx1)):  # the holder's sides
+        sm = c.rect(x0, cy0, x1, cy1)
+        c.paint(brushed(c, silver, 43, y0=cy0, y1=cy1), sm)
+        raise_(c, sm, .55, 1)
+        for ry in (78, 124):
+            rv = c.ellipse((x0 + x1) / 2 - 4, ry - 4, (x0 + x1) / 2 + 4, ry + 4)
+            soft_shadow(c, rv, .5, 1, .8, .6)
+            c.paint('#c9cbce', rv)
+            raise_(c, rv, .8, .9)
+    lip = c.rect(cx0, 150, cx1, cy1)  # the holder's front, under the tape
+    soft_shadow(c, lip, 0, -1.5, 1.5, .6)
+    c.paint(brushed(c, [(0, '#d6d8db'), (1, '#9c9ea1')], 47, y0=150, y1=cy1), lip)
+    raise_(c, lip, .5, 1)
+    for x in (p + 230, p + 526):
+        sl = c.rect(x, 160, x + 60, 166, 3)
+        c.paint('#121315', sl)
+        recess(c, sl, 1, .8, lip)
+    for x0 in (p + 54, p + 739):  # spring clips that hold the tape down
+        cm = c.rect(x0, cy0 + 2, x0 + 23, 60, 2)
+        soft_shadow(c, cm, 1.5, 2.5, 1.8, .7)
+        c.paint(brushed(c, silver, 49, y0=cy0, y1=60), cm)
+        raise_(c, cm, .55, .9)
+
+    lid = c.rect(p + 19, 0, p + 797, 14, 2)
+    soft_shadow(c, lid, 0, 3, 2.5, .65)
+    c.paint(brushed(c, [(0, '#fbfbfb'), (.35, '#d9dadc'), (.7, '#afb1b4'), (1, '#888a8d')], 53, 3, 2, 0, 14), lid)
+    raise_(c, lid, .35, .8)
+    return c.image()
+
+
+def vcr_shadow():
+    """A soft shadow for the whole VCR, behind it: drawn at [-40, -79], 1200 x 445."""
+    c = Canvas(1200, 445)
+    ox, oy = 40, 79
+    body = (c.poly([(ox + 64, oy - 39), (ox + 1036, oy - 39), (ox + 1067, oy + 6), (ox + 33, oy + 6)])
+            + c.rect(ox, oy, ox + VW, oy + VH, 3) + c.rect(ox + 20, oy + VH, ox + 1080, oy + VH + 29, 3))
+    c.paint(SHADOW, gblur(shift(np.clip(body, 0, 1), sx(10), sx(14)), sx(13)) * .8)
+    return c.image()
 
 
 def vhs_logo():
@@ -481,31 +791,85 @@ def wear(w, h, seed):
     return img.filter(ImageFilter.GaussianBlur(.6))
 
 
+def light_layer(amount):
+    """A see-through picture that lightens (amount > 0) or darkens (< 0) what's under it."""
+    h, w = amount.shape
+    rgb = np.where(amount[..., None] > 0, 255, 0) * np.ones((h, w, 3))
+    return Image.fromarray(np.dstack([rgb, np.clip(np.abs(amount), 0, 1) * 255]).astype(np.uint8))
+
+
+def card(w, h, seed, base=0.0):
+    """Light and grain on printed card: lighter at the top left, a soft unevenness, fine paper grain."""
+    rng = np.random.default_rng(seed)
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
+    amt = base + .06 - .17 * (X / w * .4 + Y / h * .6)
+    amt += fnoise(w, h, 1, 1, rng) * .022 + fnoise(w, h, 5, 1, rng) * .012 + fnoise(w, h, 110, 70, rng) * .018
+    amt += .2 * np.clip(1 - Y / 1.5, 0, 1) - .3 * np.clip(1 - (h - 1 - Y) / 2.5, 0, 1)  # top and bottom edges
+    return amt, X
+
+
+def box_front_light():
+    """Over the sleeve's front: the fold with the spine catches the light; the far edge turns away."""
+    w, h = 420, 700
+    amt, X = card(w, h, 61)
+    amt += .3 * np.clip(1 - X / 1.6, 0, 1) - .1 * band(X, 3.5, 2)
+    amt -= .35 * np.clip(1 - (w - 1 - X) / 2.5, 0, 1)
+    return light_layer(amt)
+
+
+def box_spine_light():
+    """Over the spine: it faces a little away, so it's darker, with the fold to the front lit."""
+    w, h = 70, 700
+    amt, X = card(w, h, 63, base=-.17)
+    amt += .28 * np.clip(1 - (w - 1 - X) / 1.6, 0, 1) - .16 * band(X, w - 5, 3)
+    amt -= .3 * np.clip(1 - X / 2, 0, 1)
+    return light_layer(amt)
+
+
+def box_back_light():
+    w, h = 600, 900
+    amt, X = card(w, h, 65)
+    amt += .25 * np.clip(1 - X / 1.6, 0, 1) - .35 * np.clip(1 - (w - 1 - X) / 2.5, 0, 1)
+    return light_layer(amt)
+
+
+BOX_SHADOW_PAD = 48
+
+
+def box_shadow(w, h, dx, dy, blur, strength=.8):
+    """A soft shadow for a w x h box, drawn at [-48, -48] and 96 bigger."""
+    p = BOX_SHADOW_PAD
+    m = np.zeros((h + 2 * p, w + 2 * p), np.float32)
+    m[p + dy:p + dy + h, p + dx:p + dx + w] = 1
+    a = gblur(m, blur) * strength
+    rgb = np.ones(m.shape + (3,)) * np.array(SHADOW)
+    return Image.fromarray(np.dstack([rgb, a * 255]).astype(np.uint8))
+
+
 def vcr_composite(title):
     """The whole VCR with the tape up, for the home-screen tile and the splash."""
-    img = Image.new('RGBA', (VW + 10, VH + 220))
-    oy = 190  # room above for the tray
-    img.alpha_composite(vcr_top(), (33, oy - 39))
-    tray = vcr_tray()
-    tray_layer = Image.new('RGBA', img.size)
-    tray_layer.alpha_composite(tray, (142, oy - 173))
-    td = ImageDraw.Draw(tray_layer)
-    td.text((142 + 122, oy - 173 + 58 + 36.5), title, font=ImageFont.truetype(str(src('Lato-Black.ttf')), 40),
-            fill=LABEL_INK + (255,), anchor='lm')
-    tray_layer = tray_layer.crop((0, 0, img.width, oy + 17)).copy()
-    img.alpha_composite(tray_layer, (0, 0))
-    front = vcr_front()
-    img.alpha_composite(front, (0, oy))
-    d = ImageDraw.Draw(img)
-    vt = ImageFont.truetype(str(src('VT323-Regular.ttf')), 28)
-    d.text((490, oy + 44), 'EJECT', font=vt, fill=VFD + (255,))
-    glow = Image.new('RGBA', img.size)
-    ImageDraw.Draw(glow).text((490, oy + 72), 'TONIGHT', font=ImageFont.truetype(str(src('VT323-Regular.ttf')), 62), fill=VFD + (255,))
-    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(3)))
-    img.alpha_composite(glow)
-    lit = 429 + 54 * 1
-    d.rounded_rectangle([lit, oy + 170.5, lit + 44.4, oy + 198.5], 1, fill=hexrgb('#23272a'))
-    d.text((lit + 22.2, oy + 184.5), '3', font=ImageFont.truetype(str(src('VT323-Regular.ttf')), 23), fill=VFD + (255,), anchor='mm')
+    ox, oy = 40, 200  # where the front's corner goes: room for the tray above and the shadow around
+    img = Image.new('RGBA', (VW + 100, oy + VH + 70))
+    img.alpha_composite(vcr_shadow(), (ox - 40, oy - 79))
+    img.alpha_composite(vcr_top(), (ox + 33, oy - 39))
+    tray = Image.new('RGBA', img.size)
+    tx, ty = ox + 142, oy - 173
+    tray.alpha_composite(vcr_tray(), (tx - TRAY_PAD, ty))
+    ImageDraw.Draw(tray).text((tx + 122, ty + 58 + 36.5), title, font=ImageFont.truetype(str(src('Lato-Black.ttf')), 40),
+                              fill=LABEL_INK + (255,), anchor='lm')
+    img.alpha_composite(tray.crop((0, 0, img.width, oy - 5)), (0, 0))  # it rises out of the slot
+    img.alpha_composite(vcr_front(), (ox, oy))
+    vt = str(src('VT323-Regular.ttf'))
+    lit = Image.new('RGBA', img.size)
+    ld = ImageDraw.Draw(lit)
+    ld.text((ox + 490, oy + 44), 'EJECT', font=ImageFont.truetype(vt, 28), fill=VFD + (255,))
+    ld.text((ox + 490, oy + 72), 'TONIGHT', font=ImageFont.truetype(vt, 62), fill=VFD + (255,))
+    chan = ox + int(WINDOW[0]) + 54
+    img.alpha_composite(vcr_chan_lit(), (chan, oy + CHAN_Y))
+    ld.text((chan + 22, oy + CHAN_Y + 14), '3', font=ImageFont.truetype(vt, 23), fill=VFD + (255,), anchor='mm')
+    img.alpha_composite(lit.filter(ImageFilter.GaussianBlur(3)))
+    img.alpha_composite(lit)
+    img.alpha_composite(vcr_glass(), (ox + int(WINDOW[0]), oy + 27))
     return img
 
 
@@ -574,10 +938,14 @@ def build_pictures():
     t_img, t_shape = tomato()
     t_img.save(out / 'icon_tomato.png', optimize=True)
     t_shape.save(out / 'icon_tomato_shape.png', optimize=True)
-    vcr_front().save(out / 'vcr_front.png', optimize=True)
-    vcr_top().save(out / 'vcr_top.png', optimize=True)
-    vcr_tray().save(out / 'vcr_tray.png', optimize=True)
-    vcr_key_down().save(out / 'vcr_key_down.png', optimize=True)
+    for name, pic in [('vcr_front', vcr_front()), ('vcr_top', vcr_top()), ('vcr_tray', vcr_tray()),
+                      ('vcr_key_down', vcr_key_down()), ('vcr_chan_lit', vcr_chan_lit()), ('vcr_glass', vcr_glass()),
+                      ('vcr_led', vcr_led()), ('vcr_shadow', vcr_shadow()),
+                      ('box_front_light', box_front_light()), ('box_spine_light', box_spine_light()),
+                      ('box_back_light', box_back_light()),
+                      ('box_shadow_front', box_shadow(490, 700, 10, 14, 14)),
+                      ('box_shadow_back', box_shadow(600, 900, 12, 16, 16))]:
+        pic.save(out / f'{name}.png', optimize=True)
     vhs_logo().save(out / 'vhs_logo.png', optimize=True)
     wear(420, 700, 7).save(out / 'wear_front.png', optimize=True)
     wear(600, 900, 11).save(out / 'wear_back.png', optimize=True)

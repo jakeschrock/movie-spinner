@@ -79,8 +79,9 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 
 ### Pictures, sounds and fonts
 They're made by `tools/build_assets.py`, with no image or sound files to download:
-- **Pictures**: the VCR (top plate, tray and tape, front panel), the VHS logo, cardboard wear, the home-screen
-  tile and the splash.
+- **Pictures**: the VCR (its shadow, top plate, tray and tape, front panel, and the glass over its display),
+  the VHS logo, the light, grain and wear on the box's cardboard, the home-screen tile and the splash.
+  Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
   They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`.

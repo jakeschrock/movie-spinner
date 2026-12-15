@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The top-loading VCR, 1100 x 275 (plus its base), like the web app's.
-     Three picture layers drawn by roku/tools/build_assets.py: the top plate behind, the tray that pops up
-     with the tape, and the front panel in front. The green display's text is drawn live. -->
+     Picture layers drawn by roku/tools/build_assets.py: its soft shadow, the top plate behind, the tray that
+     rises out of the slot with the tape, the front panel, and the display's glass over its live text. -->
 <component name="Vcr" extends="Group">
   <interface>
     <field id="mode" type="string" value="STOP ■" onChange="onDisplay"/>
@@ -20,23 +20,25 @@
   <script type="text/brightscript" uri="pkg:/components/Vcr.brs"/>
   <children>
     <Group id="body">
+      <Poster uri="pkg:/images/vcr_shadow.png" translation="[-40,-79]" width="1200" height="445"/>
       <Poster id="topPlate" uri="pkg:/images/vcr_top.png" translation="[33,-39]" width="1034" height="45"/>
-      <!-- the tray hides below this line, behind the front panel -->
-      <Group id="trayClip" clippingRect="[0,-700,1100,717]">
+      <!-- the tray hides below the slot's near edge -->
+      <Group id="trayClip" clippingRect="[0,-700,1100,695]">
         <Group id="tray" translation="[142,17]">
-          <Poster uri="pkg:/images/vcr_tray.png" width="816" height="190"/>
+          <Poster uri="pkg:/images/vcr_tray.png" translation="[-20,0]" width="856" height="190"/>
           <Label id="tapeTitle" translation="[122,58]" width="520" height="73" vertAlign="center" color="0x4848C8FF"/>
         </Group>
       </Group>
       <Poster id="frontPanel" uri="pkg:/images/vcr_front.png" width="1106" height="306"/>
       <Poster id="playDown" uri="pkg:/images/vcr_key_down.png" translation="[183,54]" width="106" height="33" visible="false"/>
-      <Rectangle id="recLight" translation="[448,62]" width="15" height="15" color="0xFF7A1AFF" opacity="0.25"/>
+      <Poster id="recLight" uri="pkg:/images/vcr_led.png" translation="[440,54]" width="31" height="31" opacity="0.25"/>
       <Label id="vfdMode" translation="[490,42]" color="0x5CFFD0FF"/>
       <Label id="vfdCount" translation="[640,42]" color="0x5CFFD059"/>
       <Label id="vfdBig" translation="[490,72]" width="390" height="64" color="0x5CFFD0FF"/>
       <Label id="vfdClock" translation="[880,72]" width="170" height="64" horizAlign="right" color="0x5CFFD0FF"/>
+      <Poster uri="pkg:/images/vcr_glass.png" translation="[429,27]" width="638" height="128"/>
       <Group id="chanLit" translation="[429,170]">
-        <Rectangle width="44" height="28" color="0x23272AFF"/>
+        <Poster uri="pkg:/images/vcr_chan_lit.png" width="44" height="28"/>
         <Label id="chanLitText" width="44" height="28" horizAlign="center" vertAlign="center" color="0x5CFFD0FF"/>
       </Group>
     </Group>
