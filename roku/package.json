@@ -1,0 +1,11 @@
+{
+  "name": "rental-roulette-roku",
+  "private": true,
+  "description": "Rental Roulette for Roku: lint and package the app",
+  "scripts": {
+    "lint": "bsc --project bsconfig.json"
+  },
+  "devDependencies": {
+    "brighterscript": "^0.73.9"
+  }
+}

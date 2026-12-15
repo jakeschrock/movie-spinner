@@ -1,0 +1,405 @@
+' Talks to plex.tv (sign-in, your servers) and to your Plex server (movies, playback reports).
+' Plex's JSON keys are case-sensitive here, so they're always read with ["exactName"].
+
+sub init()
+    m.top.functionName = "runTask"
+end sub
+
+sub runTask()
+    p = m.top.params
+    kind = m.top.kind
+    if kind = "pinNew"
+        r = pinNew(p)
+    else if kind = "pinCheck"
+        r = pinCheck(p)
+    else if kind = "servers"
+        r = listServers(p)
+    else if kind = "connect"
+        r = connect(p)
+    else if kind = "sections"
+        r = sections(p)
+    else if kind = "movies"
+        r = movies(p)
+    else if kind = "details"
+        r = details(p)
+    else if kind = "ping"
+        r = ping(p)
+    else
+        r = { ok: false, error: "Unknown request" }
+    end if
+    r.kind = kind
+    m.top.result = r
+end sub
+
+' ---------------------------------------------------------------- HTTP
+
+function plexHeaders(p as Object, token as Dynamic) as Object
+    name = CreateObject("roDeviceInfo").GetFriendlyName()
+    if name = invalid or name = "" then name = "Roku"
+    h = {}
+    h["Accept"] = "application/json"
+    h["X-Plex-Product"] = "Rental Roulette"
+    h["X-Plex-Version"] = "1.0"
+    h["X-Plex-Client-Identifier"] = p.clientId
+    h["X-Plex-Platform"] = "Roku"
+    h["X-Plex-Device"] = "Roku"
+    h["X-Plex-Device-Name"] = name
+    if token <> invalid
+        if token <> "" then h["X-Plex-Token"] = token
+    end if
+    return h
+end function
+
+function newTransfer(url as String, headers as Object, port as Object) as Object
+    ut = CreateObject("roUrlTransfer")
+    ut.SetMessagePort(port)
+    ut.SetUrl(url)
+    ut.RetainBodyOnError(true)
+    ut.EnableEncodings(true)
+    if LCase(Left(url, 6)) = "https:"
+        ut.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        ut.InitClientCertificates()
+    end if
+    for each k in headers
+        ut.AddHeader(k, headers[k])
+    end for
+    return ut
+end function
+
+function request(method as String, url as String, headers as Object, timeoutMs as Integer) as Object
+    port = CreateObject("roMessagePort")
+    ut = newTransfer(url, headers, port)
+    if method = "POST"
+        started = ut.AsyncPostFromString("")
+    else
+        started = ut.AsyncGetToString()
+    end if
+    if not started then return { code: -1, body: "", reason: "could not start" }
+    while true
+        msg = wait(timeoutMs, port)
+        if msg = invalid
+            ut.AsyncCancel()
+            return { code: -1, body: "", reason: "timed out" }
+        end if
+        if type(msg) = "roUrlEvent"
+            if msg.GetInt() = 1 then return { code: msg.GetResponseCode(), body: msg.GetString(), reason: msg.GetFailureReason() }
+        end if
+    end while
+    return { code: -1, body: "", reason: "" }
+end function
+
+function failed(res as Object, what as String) as Object
+    r = { ok: false, error: what, auth: false }
+    if res.code = 401
+        r.auth = true
+        r.error = "Your Plex sign-in has expired"
+    else if res.code > 0
+        r.error = what + " (Plex answered " + res.code.ToStr() + ")"
+    end if
+    return r
+end function
+
+' ---------------------------------------------------------------- reading Plex's JSON safely
+
+function isTrue(v as Dynamic) as Boolean
+    t = type(v)
+    if t = "Boolean" or t = "roBoolean" then return v
+    if t = "Integer" or t = "roInteger" then return v <> 0
+    return false
+end function
+
+function str0(v as Dynamic) as String
+    t = type(v)
+    if t = "String" or t = "roString" then return v
+    if t = "Integer" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" then return v.ToStr()
+    if t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" then return Str(v).Trim()
+    return ""
+end function
+
+function num0(v as Dynamic) as Dynamic
+    t = type(v)
+    if t = "Integer" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" then return v
+    if t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble" then return v
+    if t = "String" or t = "roString" then return Val(v)
+    return 0
+end function
+
+function arr0(v as Dynamic) as Object
+    if type(v) = "roArray" then return v
+    return []
+end function
+
+function container(body as String) as Dynamic
+    j = ParseJson(body)
+    if j = invalid then return invalid
+    if type(j) <> "roAssociativeArray" then return invalid
+    return j["MediaContainer"]
+end function
+
+' ---------------------------------------------------------------- sign in (plex.tv/link)
+
+function pinNew(p as Object) as Object
+    res = request("POST", "https://plex.tv/api/v2/pins", plexHeaders(p, ""), 15000)
+    if res.code <> 200 and res.code <> 201 then return failed(res, "Couldn’t reach plex.tv")
+    j = ParseJson(res.body)
+    if j = invalid then return { ok: false, error: "plex.tv sent something odd" }
+    ' the PIN's id can be too big for a plain number here, so take it as written
+    id = ""
+    re = CreateObject("roRegex", """id""\s*:\s*(\d+)", "")
+    mt = re.Match(res.body)
+    if mt.Count() > 1 then id = mt[1]
+    return { ok: true, id: id, code: str0(j["code"]) }
+end function
+
+function pinCheck(p as Object) as Object
+    res = request("GET", "https://plex.tv/api/v2/pins/" + p.id, plexHeaders(p, ""), 15000)
+    if res.code = 404 then return { ok: false, expired: true, error: "The code expired" }
+    if res.code <> 200 then return failed(res, "Couldn’t reach plex.tv")
+    j = ParseJson(res.body)
+    if j = invalid then return { ok: false, error: "plex.tv sent something odd" }
+    return { ok: true, token: str0(j["authToken"]) }
+end function
+
+' ---------------------------------------------------------------- your servers
+
+function listServers(p as Object) as Object
+    res = request("GET", "https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", plexHeaders(p, p.token), 20000)
+    if res.code <> 200 then return failed(res, "Couldn’t reach plex.tv")
+    j = ParseJson(res.body)
+    if type(j) <> "roArray" then return { ok: false, error: "plex.tv sent something odd" }
+    out = []
+    for each r in j
+        if Instr(1, str0(r["provides"]), "server") > 0
+            conns = []
+            for each c in arr0(r["connections"])
+                conns.push({
+                    uri: str0(c["uri"])
+                    address: str0(c["address"])
+                    port: str0(c["port"])
+                    local: isTrue(c["local"])
+                    relay: isTrue(c["relay"])
+                    ipv6: isTrue(c["IPv6"])
+                })
+            end for
+            tok = str0(r["accessToken"])
+            if tok = "" then tok = p.token
+            out.push({ id: str0(r["clientIdentifier"]), name: str0(r["name"]), owned: isTrue(r["owned"]), token: tok, conns: conns })
+        end if
+    end for
+    return { ok: true, servers: out }
+end function
+
+' Find a working address for the server. Plex lists several (home network, internet, Plex's relay);
+' try them all at once and prefer the home network: plain http to its local IP works even when the
+' router blocks Plex's *.plex.direct names for home addresses.
+function connect(p as Object) as Object
+    s = p.server
+    cands = []
+    seen = {}
+    for each c in arr0(s.conns)
+        if c.local and not c.relay and not c.ipv6 and c.address <> ""
+            addCand(cands, seen, "http://" + c.address + ":" + c.port, 1)
+        end if
+    end for
+    for each c in arr0(s.conns)
+        rank = 3
+        if c.local then rank = 2
+        if c.relay then rank = 4
+        if c.uri <> "" then addCand(cands, seen, c.uri, rank)
+    end for
+    if cands.Count() = 0 then return { ok: false, error: "Plex has no address for this server" }
+
+    port = CreateObject("roMessagePort")
+    pending = {}
+    headers = plexHeaders(p, s.token)
+    for each c in cands
+        ut = newTransfer(c.uri + "/identity", headers, port)
+        if ut.AsyncGetToString() then pending[ut.GetIdentity().ToStr()] = { ut: ut, c: c }
+    end for
+    best = invalid
+    clock = CreateObject("roTimespan")
+    while pending.Count() > 0 and clock.TotalMilliseconds() < 12000
+        msg = wait(250, port)
+        if type(msg) = "roUrlEvent"
+            if msg.GetInt() = 1
+                key = msg.GetSourceIdentity().ToStr()
+                entry = pending[key]
+                if entry <> invalid
+                    pending.Delete(key)
+                    if msg.GetResponseCode() = 200
+                        mc = container(msg.GetString())
+                        mid = ""
+                        if mc <> invalid then mid = str0(mc["machineIdentifier"])
+                        if mid = s.id or s.id = ""
+                            if best = invalid
+                                best = entry.c
+                            else if entry.c.rank < best.rank
+                                best = entry.c
+                            end if
+                        end if
+                    end if
+                end if
+            end if
+        end if
+        if best <> invalid
+            if best.rank <= 1 then exit while
+            if clock.TotalMilliseconds() > 3000 then exit while ' something works; don't wait on the rest
+        end if
+    end while
+    for each key in pending
+        pending[key].ut.AsyncCancel()
+    end for
+    if best = invalid then return { ok: false, error: "Can’t reach your Plex server. Is it on?" }
+    return { ok: true, uri: best.uri, local: best.rank <= 2 }
+end function
+
+sub addCand(cands as Object, seen as Object, uri as String, rank as Integer)
+    if seen.DoesExist(uri) then return
+    seen[uri] = true
+    cands.push({ uri: uri, rank: rank })
+end sub
+
+function sections(p as Object) as Object
+    res = request("GET", p.uri + "/library/sections", plexHeaders(p, p.token), 20000)
+    if res.code <> 200 then return failed(res, "Couldn’t read your Plex libraries")
+    mc = container(res.body)
+    if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+    out = []
+    for each d in arr0(mc["Directory"])
+        if str0(d["type"]) = "movie" then out.push(str0(d["key"]))
+    end for
+    return { ok: true, sections: out }
+end function
+
+' ---------------------------------------------------------------- the movies
+
+function movies(p as Object) as Object
+    out = []
+    for each key in p.sections
+        res = request("GET", p.uri + "/library/sections/" + key + "/all?type=1", plexHeaders(p, p.token), 60000)
+        if res.code <> 200 then return failed(res, "Couldn’t read your movies from Plex")
+        mc = container(res.body)
+        if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+        for each x in arr0(mc["Metadata"])
+            out.push(toMovie(x))
+        end for
+    end for
+    return { ok: true, movies: out }
+end function
+
+function isRt(img as Dynamic) as Boolean
+    return Left(str0(img), 14) = "rottentomatoes"
+end function
+
+function pct(v as Dynamic) as Integer
+    return Int(num0(v) * 10 + 0.5)
+end function
+
+function tags(list as Dynamic, most as Integer) as Object
+    out = []
+    for each t in arr0(list)
+        if out.Count() < most then out.push(str0(t["tag"]))
+    end for
+    return out
+end function
+
+' The same short fields as the web app: k id, t title, y year, d minutes, r rating, g genres,
+' dr directors, c cast, w watched, a added, rt/ra Rotten Tomatoes critics/audience, s summary,
+' tl tagline, th poster, bg backdrop, vo where you stopped (ms), dur length (ms)
+function toMovie(x as Object) as Object
+    rt = 0
+    ra = 0
+    ratings = []
+    ' "rating" is a number and "Rating" a list; tell them apart by what they hold
+    for each key in ["rating", "Rating"]
+        v = x[key]
+        if type(v) = "roArray"
+            ratings = v
+        else if v <> invalid
+            if isRt(x["ratingImage"]) then rt = pct(v)
+        end if
+    end for
+    if isRt(x["audienceRatingImage"]) then ra = pct(x["audienceRating"])
+    for each r in ratings
+        if isRt(r["image"])
+            if str0(r["type"]) = "critic" and rt = 0 then rt = pct(r["value"])
+            if str0(r["type"]) = "audience" and ra = 0 then ra = pct(r["value"])
+        end if
+    end for
+    dur = num0(x["duration"])
+    mins = 0
+    if dur > 0 then mins = Int(dur / 60000 + 0.5)
+    return {
+        k: str0(x["ratingKey"])
+        t: str0(x["title"])
+        st: str0(x["titleSort"])
+        y: Int(num0(x["year"]))
+        d: mins
+        r: str0(x["contentRating"])
+        g: tags(x["Genre"], 20)
+        dr: tags(x["Director"], 2)
+        c: tags(x["Role"], 3)
+        w: num0(x["viewCount"]) > 0
+        a: Int(num0(x["addedAt"]))
+        rt: rt
+        ra: ra
+        s: str0(x["summary"])
+        tl: str0(x["tagline"])
+        th: str0(x["thumb"])
+        bg: str0(x["art"])
+        vo: Int(num0(x["viewOffset"]))
+        dur: Int(dur)
+    }
+end function
+
+' ---------------------------------------------------------------- playing
+
+' What the file is, so the app can decide to play it as is or have Plex convert it
+function details(p as Object) as Object
+    res = request("GET", p.uri + "/library/metadata/" + p.key, plexHeaders(p, p.token), 20000)
+    if res.code <> 200 then return failed(res, "Couldn’t read this movie from Plex")
+    mc = container(res.body)
+    if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+    list = arr0(mc["Metadata"])
+    if list.Count() = 0 then return { ok: false, error: "Plex didn’t find this movie" }
+    md = list[0]
+    medias = arr0(md["Media"])
+    if medias.Count() = 0 then return { ok: false, error: "This movie has no video file in Plex" }
+    media = medias[0]
+    parts = arr0(media["Part"])
+    if parts.Count() = 0 then return { ok: false, error: "This movie has no video file in Plex" }
+    part = parts[0]
+    out = {
+        ok: true
+        duration: Int(num0(md["duration"]))
+        viewOffset: Int(num0(md["viewOffset"]))
+        container: LCase(str0(part["container"]))
+        partKey: str0(part["key"])
+        videoCodec: LCase(str0(media["videoCodec"]))
+        audioCodec: LCase(str0(media["audioCodec"]))
+        videoProfile: LCase(str0(media["videoProfile"]))
+        audioIndex: 0
+        subtitles: false
+    }
+    if out.container = "" then out.container = LCase(str0(media["container"]))
+    n = -1
+    for each st in arr0(part["Stream"])
+        kind = Int(num0(st["streamType"]))
+        if kind = 2
+            n = n + 1
+            if isTrue(st["selected"])
+                out.audioCodec = LCase(str0(st["codec"]))
+                out.audioIndex = n
+            end if
+        else if kind = 3
+            if isTrue(st["selected"]) then out.subtitles = true
+        end if
+    end for
+    return out
+end function
+
+' Fire-and-forget calls: playback reports, marking watched, ending a conversion
+function ping(p as Object) as Object
+    res = request("GET", p.url, plexHeaders(p, p.token), 10000)
+    return { ok: res.code >= 200 and res.code < 300 }
+end function

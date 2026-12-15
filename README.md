@@ -14,6 +14,10 @@ Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay
   Movies added in the last 14 days get a **New** tag. Tap a movie to read about it, open it in Plex, plan it,
   or switch off **On the wheel** to leave it out of spins.
 
+## On the TV (Roku)
+`roku/` is a Roku app version: the same VCR and VHS box on the TV, and **Watch now** plays the pick from your
+Plex server. You install it on your own Roku in developer mode. See [roku/README.md](roku/README.md).
+
 ## Plex connection (🔌 button)
 **Sign in with Plex** opens Plex's own sign-in page; approve Rental Roulette and come back. Then choose your
 server and which movie libraries to spin. The app only reads your library (it never changes anything).

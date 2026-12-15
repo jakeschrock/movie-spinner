@@ -2,3 +2,7 @@
 __pycache__/
 node_modules/
 .wrangler/
+roku/out/
+roku/.venv/
+roku/.roku-dev
+roku/tools/.cache/

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every call to plex.tv or your Plex server runs here, off the screen's thread.
+     Set kind and params, run it, and read result. -->
+<component name="PlexTask" extends="Task">
+  <interface>
+    <field id="kind" type="string"/>
+    <field id="params" type="assocarray"/>
+    <field id="result" type="assocarray"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/PlexTask.brs"/>
+</component>

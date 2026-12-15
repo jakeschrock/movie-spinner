@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picked movie's VHS sleeve: a spine and a front (poster over a studio band), drawn 490 x 700
+     and shown at frontScale. Set side to "back" and it turns over and grows to readPos to be read. -->
+<component name="VhsBox" extends="Group">
+  <interface>
+    <field id="movie" type="assocarray" onChange="fill"/>
+    <field id="posterUri" type="string" onChange="onPoster"/>
+    <field id="stillUri" type="string" onChange="onStill"/>
+    <field id="side" type="string" value="front" onChange="onSide"/>
+    <field id="readPos" type="vector2d" value="[0,0]"/>
+    <field id="frontScale" type="float" value="0.66" onChange="onFrontScale"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/VhsBox.brs"/>
+  <children>
+    <Group id="frontSide" scaleRotateCenter="[245,350]">
+      <Rectangle translation="[12,12]" width="490" height="700" color="0x0A1260FF"/>
+      <Group id="spine">
+        <Rectangle id="spineBg" width="70" height="700"/>
+        <Label id="spineMark" translation="[0,16]" width="70" horizAlign="center"/>
+        <Label id="spineStudio" translation="[2,64]" width="66" horizAlign="center" wrap="true" maxLines="2"/>
+        <Label id="spineTitle" translation="[64,132]" width="430" height="58" rotation="-1.5707963" horizAlign="center" vertAlign="center"/>
+        <Poster id="spineVhs" uri="pkg:/images/vhs_logo.png" translation="[9,594]" width="52" height="22"/>
+        <Label id="catNo" translation="[0,640]" width="70" horizAlign="center"/>
+        <Rectangle width="70" height="700" color="0x000000FF" opacity="0.18"/>
+        <Rectangle translation="[68,0]" width="2" height="700" color="0x000000FF" opacity="0.35"/>
+      </Group>
+      <Group id="front" translation="[70,0]">
+        <Rectangle width="420" height="630" color="0x222222FF"/>
+        <Label id="noArt" translation="[30,0]" width="360" height="630" horizAlign="center" vertAlign="center" wrap="true" color="0xF2EFE6FF"/>
+        <Poster id="poster" width="420" height="630" loadDisplayMode="scaleToZoom" loadWidth="420" loadHeight="630"/>
+        <Rectangle id="band" translation="[0,630]" width="420" height="70"/>
+        <Label id="bandMark" translation="[18,630]" height="70" vertAlign="center"/>
+        <Label id="bandStudio" translation="[66,630]" width="230" height="70" vertAlign="center"/>
+        <Poster id="bandVhs" uri="pkg:/images/vhs_logo.png" translation="[316,647]" width="86" height="36"/>
+        <Poster id="wear" uri="pkg:/images/wear_front.png" width="420" height="700" opacity="0.12"/>
+      </Group>
+    </Group>
+
+    <Group id="backSide" visible="false" scaleRotateCenter="[300,450]">
+      <Rectangle translation="[14,14]" width="600" height="900" color="0x0A1260FF"/>
+      <Rectangle id="backBg" width="600" height="900"/>
+      <Label id="backTag" translation="[36,28]" width="528" maxLines="1"/>
+      <Label id="backTitle" translation="[36,60]" width="528" wrap="true" maxLines="2"/>
+      <Poster id="still" translation="[36,190]" width="528" height="230" loadDisplayMode="scaleToZoom" loadWidth="1056" loadHeight="460"/>
+      <Label id="backSum" translation="[36,440]" width="528" wrap="true" lineSpacing="4"/>
+      <Label id="backCredits" translation="[36,762]" width="528" wrap="true" maxLines="2"/>
+      <Label id="backSpecs" translation="[36,820]" width="528" maxLines="1"/>
+      <Group id="ratingBox" translation="[36,846]"/>
+      <Label id="backScores" translation="[118,846]" width="300" height="44" vertAlign="center" maxLines="1"/>
+      <Group id="barcode" translation="[430,840]"/>
+      <Poster uri="pkg:/images/wear_back.png" width="600" height="900" opacity="0.10"/>
+    </Group>
+
+    <SequentialAnimation id="toBack">
+      <Animation duration="0.16" easeFunction="inQuad">
+        <Vector2DFieldInterpolator id="squashFront" key="[0.0, 1.0]" keyValue="[[0.66,0.66],[0.0,0.66]]" fieldToInterp="frontSide.scale"/>
+      </Animation>
+      <Animation duration="0.4" easeFunction="outCubic">
+        <Vector2DFieldInterpolator id="growBack" key="[0.0, 1.0]" keyValue="[[0.0,0.72],[1.0,1.0]]" fieldToInterp="backSide.scale"/>
+        <Vector2DFieldInterpolator id="moveBackOut" key="[0.0, 1.0]" keyValue="[[0,0],[0,0]]" fieldToInterp="backSide.translation"/>
+      </Animation>
+    </SequentialAnimation>
+    <SequentialAnimation id="toFront">
+      <Animation duration="0.3" easeFunction="inCubic">
+        <Vector2DFieldInterpolator id="shrinkBack" key="[0.0, 1.0]" keyValue="[[1.0,1.0],[0.0,0.72]]" fieldToInterp="backSide.scale"/>
+        <Vector2DFieldInterpolator id="moveBackIn" key="[0.0, 1.0]" keyValue="[[0,0],[0,0]]" fieldToInterp="backSide.translation"/>
+      </Animation>
+      <Animation duration="0.16" easeFunction="outQuad">
+        <Vector2DFieldInterpolator id="unsquashFront" key="[0.0, 1.0]" keyValue="[[0.0,0.66],[0.66,0.66]]" fieldToInterp="frontSide.scale"/>
+      </Animation>
+    </SequentialAnimation>
+  </children>
+</component>

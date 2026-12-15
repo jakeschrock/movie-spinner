@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On-screen-display text: white letters with the hard blue drop shadow of the web app. -->
+<component name="ShadowText" extends="Group">
+  <interface>
+    <field id="text" type="string" onChange="update"/>
+    <field id="color" type="color" value="0xFFFFFFFF" onChange="update"/>
+    <field id="shadowColor" type="color" value="0x0A1260FF" onChange="update"/>
+    <field id="shadow" type="integer" value="3" onChange="update"/>
+    <field id="size" type="integer" value="44" onChange="restyle"/>
+    <field id="fontKind" type="string" value="vt" onChange="restyle"/>
+    <field id="width" type="float" value="0" onChange="update"/>
+    <field id="height" type="float" value="0" onChange="update"/>
+    <field id="horizAlign" type="string" value="left" onChange="update"/>
+    <field id="vertAlign" type="string" value="top" onChange="update"/>
+    <field id="wrap" type="boolean" value="false" onChange="update"/>
+    <field id="maxLines" type="integer" value="0" onChange="update"/>
+    <field id="lineSpacing" type="float" value="0" onChange="update"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/ShadowText.brs"/>
+  <children>
+    <Label id="back"/>
+    <Label id="front"/>
+  </children>
+</component>

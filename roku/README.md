@@ -1,0 +1,73 @@
+# Rental Roulette for Roku
+
+The TV version of Rental Roulette. Press PLAY on the VCR, it searches through your Plex movies, the tray pops up
+with tonight's tape, and **Watch now** plays it right there on the TV from your Plex server.
+
+It's a private app that you install on your own Roku (Roku calls this "sideloading"). Nothing to pay for, no AI:
+it talks only to plex.tv (to link your account) and to your Plex server on your home network.
+
+## What it does
+- **Spin setup** (left side): Show (All movies / Haven't seen), Genre, Length, Decade and Rotten Tomatoes score.
+  Only choices that some movie has are offered, same as the phone.
+- **PLAY**: the VCR searches through titles on its green display, slows down, and pops up the pick's tape.
+  Its VHS box slides in. Each movie gets the same sleeve colors as on the phone.
+- **Watch now** plays the movie. If you stopped partway before, it asks whether to resume.
+  It tells Plex how far you got, so Plex can resume it later and mark it watched when you finish.
+- **Read the back** turns the box over: tagline, story, cast, specs and scores.
+- **Spin again** and **Change setup** do what they say.
+- **✱ (Options)**: reload movies, sound on/off, switch Plex server, sign out.
+- The movie list reloads every 5 minutes while you're choosing, so new movies show up.
+
+### Remote
+| Key | On the setup | With a pick |
+| --- | --- | --- |
+| ▲ ▼ | Move between rows and PLAY | Move between buttons |
+| ◀ ▶ | Change the row's choice | ▶ reads the back |
+| OK | Change the choice / press PLAY | Press the button |
+| ▶‖ | Spin | Watch now |
+| ◀◀ | | Spin again |
+| Back | Back to PLAY, then exit | Back to the setup |
+| ✱ | Options | Options |
+
+While a movie plays, the remote works as usual (pause, skip), and Back stops it.
+
+## Playing
+The TV plays your file straight from the server when it can (MKV or MP4 with H.264, HEVC, VP9 or AV1 video,
+and AAC, AC3, EAC3, MP3, FLAC or Opus sound). Otherwise Plex converts it on the fly, and so does a movie where
+you picked subtitles in Plex: they're burned into the picture. If the TV can't play a file as is, the app
+switches to Plex's conversion and picks up where it stopped.
+
+## Install it (once)
+1. **Turn on developer mode** on the TV. With the Roku remote press:
+   **Home ×3, Up ×2, Right, Left, Right, Left, Right**.
+   On the Developer Settings screen, choose to enable the installer, agree to Roku's terms, and **choose a
+   password** (you'll need it below). The TV restarts. If it asks you to enroll first, sign up for free at
+   developer.roku.com with the Roku account this TV uses, then try again.
+2. On the Mac, create `roku/.roku-dev` (it stays off git) with the TV's address and that password:
+
+       ROKU_IP=192.168.1.x   # shown on the Developer Settings screen
+       ROKU_PASS=your-password
+
+3. Run `roku/tools/sideload.sh`. "Rental Roulette" opens on the TV and stays on the home screen.
+4. **Link Plex**: the app shows a 4-letter code. On your phone go to **plex.tv/link** and enter it.
+
+A Roku holds one app installed this way at a time, and turning developer mode off removes it.
+
+## Change it
+- The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex).
+- Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
+- Install the change: `roku/tools/sideload.sh`. Bump `build_version` in `app/manifest` too.
+- See it: `roku/tools/screenshot.sh` saves what the TV shows. The app's log is on the TV's port 8085
+  (`nc <your Roku’s address> 8085`).
+
+### Pictures, sounds and fonts
+They're made by `tools/build_assets.py`, with no image or sound files to download:
+- **Pictures**: the VCR (top plate, tray and tape, front panel), the VHS logo, cardboard wear, the home-screen
+  tile and the splash.
+- **Sounds**: the same VCR noises as the web app, saved as WAV files.
+- **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
+  They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`.
+
+    python3 -m venv roku/.venv
+    roku/.venv/bin/pip install fonttools pillow numpy
+    roku/.venv/bin/python roku/tools/build_assets.py

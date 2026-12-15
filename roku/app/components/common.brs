@@ -1,0 +1,141 @@
+' Helpers shared by every Rental Roulette component.
+
+' The app's colors (the web app's blue-screen OSD look)
+function rrColors() as Object
+    return {
+        bg: "0x1A2BB4FF"
+        card: "0x2234C2FF"
+        white: "0xFFFFFFFF"
+        muted: "0xC9D0FFFF"
+        accent: "0xFFE14DFF"
+        gold: "0xFFB347FF"
+        shadow: "0x0A1260FF"
+        vfd: "0x5CFFD0FF"
+        vfdDim: "0x5CFFD059"
+    }
+end function
+
+' Fonts bundled in the app (see roku/tools/build_assets.py):
+'   vt = the VCR pixel font (VT323 plus the VCR symbols), spine = Anton (printed titles),
+'   text / bold / italic / black = Lato, for the box's printing and the tape label.
+function rrFont(kind as String, size as Integer) as Object
+    files = {
+        vt: "RR-VCR.ttf"
+        spine: "RR-Spine.ttf"
+        text: "RR-Text.ttf"
+        bold: "RR-Text-Bold.ttf"
+        italic: "RR-Text-Italic.ttf"
+        black: "RR-Text-Black.ttf"
+    }
+    file = files[kind]
+    if file = invalid then file = "RR-VCR.ttf"
+    f = CreateObject("roSGNode", "Font")
+    f.uri = "pkg:/fonts/" + file
+    f.size = size
+    return f
+end function
+
+sub rrSetFont(label as Object, kind as String, size as Integer)
+    label.font = rrFont(kind, size)
+end sub
+
+function rrRect(parent as Object, color as String, x as Float, y as Float, w as Float, h as Float) as Object
+    r = parent.createChild("Rectangle")
+    r.color = color
+    r.translation = [x, y]
+    r.width = w
+    r.height = h
+    return r
+end function
+
+' A rectangle outline (four thin bars), in its own group
+function rrFrame(parent as Object, color as String, x as Float, y as Float, w as Float, h as Float, t as Float) as Object
+    g = parent.createChild("Group")
+    g.translation = [x, y]
+    rrRect(g, color, 0, 0, w, t)
+    rrRect(g, color, 0, h - t, w, t)
+    rrRect(g, color, 0, 0, t, h)
+    rrRect(g, color, w - t, 0, t, h)
+    return g
+end function
+
+' True only for a real true (Plex leaves some flags out, and comparing nothing to true is an error)
+function rrIsTrue(v as Dynamic) as Boolean
+    t = type(v)
+    if t = "Boolean" or t = "roBoolean" then return v
+    return false
+end function
+
+' "1h 52m", "58m"
+function rrRuntime(mins as Integer) as String
+    if mins <= 0 then return ""
+    if mins < 60 then return mins.ToStr() + "m"
+    return (mins \ 60).ToStr() + "h " + Right("0" + (mins mod 60).ToStr(), 2) + "m"
+end function
+
+' "1:02:33" from milliseconds
+function rrTimecode(ms as Dynamic) as String
+    s = Int(ms / 1000)
+    h = s \ 3600
+    mi = (s mod 3600) \ 60
+    sec = s mod 60
+    out = Right("0" + mi.ToStr(), 2) + ":" + Right("0" + sec.ToStr(), 2)
+    if h > 0 then out = h.ToStr() + ":" + out
+    return out
+end function
+
+function rrClock(withAmPm as Boolean) as String
+    d = CreateObject("roDateTime")
+    d.ToLocalTime()
+    h = d.GetHours()
+    hh = h mod 12
+    if hh = 0 then hh = 12
+    s = hh.ToStr() + ":" + Right("0" + d.GetMinutes().ToStr(), 2)
+    if withAmPm
+        if h < 12 then s = s + " AM" else s = s + " PM"
+    end if
+    return s
+end function
+
+' Percent-encodes text for a web address (as UTF-8)
+function rrEscape(s as String) as String
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(s)
+    safe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~"
+    hexDigits = "0123456789ABCDEF"
+    out = ""
+    for i = 0 to ba.Count() - 1
+        b = ba[i]
+        if b < 128 and Instr(1, safe, Chr(b)) > 0
+            out = out + Chr(b)
+        else
+            out = out + "%" + Mid(hexDigits, (b \ 16) + 1, 1) + Mid(hexDigits, (b mod 16) + 1, 1)
+        end if
+    end for
+    return out
+end function
+
+function rrHex2(n as Integer) as String
+    hexDigits = "0123456789ABCDEF"
+    if n < 0 then n = 0
+    if n > 255 then n = 255
+    return Mid(hexDigits, (n \ 16) + 1, 1) + Mid(hexDigits, (n mod 16) + 1, 1)
+end function
+
+' "#1d2c63" -> "0x1D2C63FF"
+function rrColor(hexColor as String) as String
+    return "0x" + UCase(Mid(hexColor, 2, 6)) + "FF"
+end function
+
+function rrJoin(parts as Object, sep as String) as String
+    out = ""
+    for each p in parts
+        if p <> invalid
+            if p <> ""
+                if out <> "" then out = out + sep
+                out = out + p
+            end if
+        end if
+    end for
+    return out
+end function

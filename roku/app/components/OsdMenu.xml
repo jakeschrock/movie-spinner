@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A list you move through with the remote, drawn like a VCR setup menu.
+     style "rows": items are { title, value }; the highlighted row shows ◀ value ▶ (left/right change it).
+     style "buttons": items are { label }; the highlighted button turns yellow. -->
+<component name="OsdMenu" extends="Group">
+  <interface>
+    <field id="items" type="array" onChange="rebuild"/>
+    <field id="focus" type="integer" value="0" onChange="restyle"/>
+    <field id="active" type="boolean" value="false" onChange="restyle"/>
+    <field id="style" type="string" value="buttons"/>
+    <field id="width" type="float" value="480"/>
+    <field id="rowHeight" type="float" value="68"/>
+    <field id="gap" type="float" value="0"/>
+    <field id="titleWidth" type="float" value="180"/>
+    <field id="size" type="integer" value="44"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/OsdMenu.brs"/>
+</component>
