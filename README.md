@@ -1,4 +1,4 @@
-# Rental Roulette
+# Flick Pick
 
 An iPhone-friendly PWA: press PLAY on a retro VCR to pick a movie from your Plex library, and plan movie nights.
 Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay for. A sibling of Dinner Spinner (formerly called Movie Spinner).
@@ -19,7 +19,7 @@ Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay
 Plex server. You install it on your own Roku in developer mode. See [roku/README.md](roku/README.md).
 
 ## Plex connection (🔌 button)
-**Sign in with Plex** opens Plex's own sign-in page; approve Rental Roulette and come back. Then choose your
+**Sign in with Plex** opens Plex's own sign-in page; approve Flick Pick and come back. Then choose your
 server and which movie libraries to spin. The app only reads your library (it never changes anything).
 
 ## Relay (`relay/`)

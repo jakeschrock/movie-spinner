@@ -221,9 +221,9 @@ function font(kind as String, size as Integer) as Object
     f = m.fonts[key]
     if f = invalid
         if kind = "spine"
-            f = m.reg.GetFont("Rental Roulette Spine", size, false, false)
+            f = m.reg.GetFont("Flick Pick Spine", size, false, false)
         else
-            f = m.reg.GetFont("Rental Roulette Text", size, kind = "bold", false)
+            f = m.reg.GetFont("Flick Pick Text", size, kind = "bold", false)
         end if
         m.fonts[key] = f
     end if

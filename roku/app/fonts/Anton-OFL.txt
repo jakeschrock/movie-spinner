@@ -93,4 +93,4 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-Rental Roulette changes: added a star, a dot and a four-point star. The changed font is renamed "Rental Roulette Spine" as this license asks.
+Flick Pick changes: added a star, a dot and a four-point star. The changed font is renamed "Flick Pick Spine" as this license asks.

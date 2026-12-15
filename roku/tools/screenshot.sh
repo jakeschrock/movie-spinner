@@ -1,5 +1,5 @@
 #!/bin/sh
-# Saves a screenshot of Rental Roulette as it is on a TV right now (developer mode only).
+# Saves a screenshot of Flick Pick as it is on a TV right now (developer mode only).
 #
 #   roku/tools/screenshot.sh [tv-name] [where-to-save.jpg]
 #

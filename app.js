@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 41; // keep in step with CACHE in sw.js
+const APP_VERSION = 42; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1141,7 +1141,7 @@ function spineHtml(m) {
 // takes about a second, and dozens at once time out); a failed one is tried twice more.
 // The ones not yet seen trickle in behind them, two at a time, so in the end every tape has its logo;
 // the Vault header counts them and says when they're all set.
-const LOGO_STORE = 'rental-roulette-logos'; // sw.js leaves this one alone when it updates
+const LOGO_STORE = 'flick-pick-logos'; // sw.js leaves this one alone when it updates
 const LOGO_AT_ONCE = 4;
 const logoKey = (m) => `${location.origin}/__logo/${encodeURIComponent(m.k)}?p=${encodeURIComponent(m.lg || 'clearLogo')}`;
 const logoBlobs = new Map(); // key -> object URL, so a redraw reuses them
@@ -1348,7 +1348,7 @@ $('#vaultPeekInfo').addEventListener('click', () => {
 /* ================= Plex ================= */
 // Everything here talks straight from this phone to plex.tv and your own server.
 // No relay, no AI, nothing to pay for.
-const PRODUCT = 'Rental Roulette';
+const PRODUCT = 'Flick Pick';
 const PLEX_TV = 'https://plex.tv/api/v2';
 
 async function fetchJson(url, { method = 'GET', timeout = 15000 } = {}) {
@@ -1369,7 +1369,7 @@ function plexTv(path, { method = 'GET', token = plex.userToken, params = {} } = 
   const q = new URLSearchParams({
     'X-Plex-Product': PRODUCT,
     'X-Plex-Client-Identifier': plex.clientId,
-    'X-Plex-Device-Name': 'Rental Roulette',
+    'X-Plex-Device-Name': 'Flick Pick',
     ...params,
   });
   if (token) q.set('X-Plex-Token', token);
@@ -1577,7 +1577,7 @@ $('#plexSignInBtn').addEventListener('click', () => {
   if (!pendingPin) return;
   // Opened right in the tap, so the phone doesn't block it as a pop-up.
   window.open(authUrl(pendingPin), '_blank');
-  $('#plexSignInStatus').textContent = 'Approve Rental Roulette on the Plex page, then come back here.';
+  $('#plexSignInStatus').textContent = 'Approve Flick Pick on the Plex page, then come back here.';
   clearInterval(pinPoll);
   pinPoll = setInterval(checkPin, 2000);
 });
@@ -1806,7 +1806,7 @@ renderPlexBtn();
 showTab('spin');
 if (isConnected()) refreshLibrary();
 
-$('#appVersion').textContent = `Rental Roulette · version ${APP_VERSION}`;
+$('#appVersion').textContent = `Flick Pick · version ${APP_VERSION}`;
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   // When an update takes over, reload once so the new version shows right away.

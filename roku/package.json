@@ -1,7 +1,7 @@
 {
-  "name": "rental-roulette-roku",
+  "name": "flick-pick-roku",
   "private": true,
-  "description": "Rental Roulette for Roku: lint and package the app",
+  "description": "Flick Pick for Roku: lint and package the app",
   "scripts": {
     "lint": "bsc --project bsconfig.json"
   },

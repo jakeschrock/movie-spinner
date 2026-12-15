@@ -153,7 +153,7 @@ def add_glyphs(font, glyphs):
 def rename(font, family, style='Regular'):
     full = family if style == 'Regular' else f'{family} {style}'
     ps = f"{family.replace(' ', '')}-{style.replace(' ', '')}"
-    names = {1: family, 2: style, 3: f'{ps};rental-roulette', 4: full, 6: ps, 16: family, 17: style}
+    names = {1: family, 2: style, 3: f'{ps};flick-pick', 4: full, 6: ps, 16: family, 17: style}
     for rec in font['name'].names:
         if rec.nameID in names:
             rec.string = names[rec.nameID]
@@ -164,7 +164,7 @@ def build_vt323():
     if 'DSIG' in f:
         del f['DSIG']
     add_glyphs(f, {cp: (name, pixel_drawer(rows, y0), 400) for cp, (name, y0, rows) in PIXEL_GLYPHS.items()})
-    rename(f, 'Rental Roulette VCR')
+    rename(f, 'Flick Pick VCR')
     f.save(APP / 'fonts' / 'RR-VCR.ttf')
 
 
@@ -190,7 +190,7 @@ def build_anton():
         0x25CF: ('rr_dot', lambda pen: poly_pen(pen, circle), adv),  # ●
         0x2726: ('rr_spark', lambda pen: poly_pen(pen, star_points(cx, cy, 800, 210, 4)), adv),  # ✦
     })
-    rename(f, 'Rental Roulette Spine')
+    rename(f, 'Flick Pick Spine')
     f.save(APP / 'fonts' / 'RR-Spine.ttf')
 
 
@@ -211,7 +211,7 @@ def build_lato():
         s = subset.Subsetter(opts)
         s.populate(unicodes=LATIN)
         s.subset(f)
-        rename(f, 'Rental Roulette Text', style)
+        rename(f, 'Flick Pick Text', style)
         f.save(APP / 'fonts' / out)
 
 
@@ -220,11 +220,11 @@ def build_fonts():
     build_vt323()
     build_anton()
     build_lato()
-    note = ('\n\nRental Roulette changes: {}. The changed font is renamed "{}" as this license asks.\n')
+    note = ('\n\nFlick Pick changes: {}. The changed font is renamed "{}" as this license asks.\n')
     for lic, what, name in [
-        ('VT323-OFL.txt', 'added VCR symbols (play, rewind, stop, eject, dot, ring, star, arrows, pause, options) drawn as pixels', 'Rental Roulette VCR'),
-        ('Anton-OFL.txt', 'added a star, a dot and a four-point star', 'Rental Roulette Spine'),
-        ('Lato-OFL.txt', 'kept only Western European letters and punctuation', 'Rental Roulette Text'),
+        ('VT323-OFL.txt', 'added VCR symbols (play, rewind, stop, eject, dot, ring, star, arrows, pause, options) drawn as pixels', 'Flick Pick VCR'),
+        ('Anton-OFL.txt', 'added a star, a dot and a four-point star', 'Flick Pick Spine'),
+        ('Lato-OFL.txt', 'kept only Western European letters and punctuation', 'Flick Pick Text'),
     ]:
         text = src(lic).read_text(encoding='utf-8-sig')
         (APP / 'fonts' / lic).write_text(text + note.format(what, name), encoding='utf-8')
@@ -518,7 +518,7 @@ def vcr_front(play_down=False, chan_blank=None):
 
     ink, ink2 = '#3d3f43', '#5c5f63'
     tag = font('bold', 9.5)
-    c.paint(ink2, c.text_mask((VW - 33, 14), 'MODEL RR-1985', tag, 'rm', 1.4) * .9)
+    c.paint(ink2, c.text_mask((VW - 33, 14), 'MODEL FP-1985', tag, 'rm', 1.4) * .9)
 
     # the keys, in their slots
     for r, (y0, y1) in enumerate(KEY_ROWS):
@@ -546,7 +546,7 @@ def vcr_front(play_down=False, chan_blank=None):
     c.paint(ink, vm * .9)
     c.paint(ink, c.text_mask((55, 169.5), 'VHS', font('blackitalic', 11.5), 'mm') * .9)
     c.paint(ink2, c.text_mask((88, 169.5), '4-HEAD  ·  HI-FI STEREO  ·  ON-SCREEN PROGRAM', tag, 'lm', 1.2) * .9)
-    c.paint('#232426', c.text_mask((33, 194), 'RENTAL ROULETTE', font('black', 27), 'la', 1.5) * .96)
+    c.paint('#232426', c.text_mask((33, 194), 'FLICK PICK', font('black', 27), 'la', 1.5) * .96)
     c.paint(ink, c.text_mask((34, 229), 'Video Cassette Recorder', font('regular', 15.5), 'la', .6) * .92)
     ir = c.rect(352, 196, 404, 226, 3)  # the remote's sensor window
     c.paint(c.grad([(0, '#3a1013'), (1, '#160506')], 196, 226), ir)
@@ -951,8 +951,8 @@ def osd_title(img, xy, text, size, anchor='mm', shadow=None):
 def tile():
     w, h = 540, 405
     img = Image.new('RGBA', (w, h), BLUE + (255,))
-    osd_title(img, (w / 2, 62), 'RENTAL', 86)
-    osd_title(img, (w / 2, 136), 'ROULETTE', 86)
+    osd_title(img, (w / 2, 62), 'FLICK', 86)
+    osd_title(img, (w / 2, 136), 'PICK', 86)
     vcr = vcr_composite('Tonight')
     vcr = vcr.resize((470, round(vcr.height * 470 / vcr.width)), Image.LANCZOS)
     img.alpha_composite(vcr, ((w - vcr.width) // 2, h - vcr.height - 8))
@@ -962,7 +962,7 @@ def tile():
 def splash():
     w, h = 1920, 1080
     img = Image.new('RGBA', (w, h), BLUE + (255,))
-    osd_title(img, (w / 2, 250), 'RENTAL ROULETTE', 170, shadow=8)
+    osd_title(img, (w / 2, 250), 'FLICK PICK', 170, shadow=8)
     vcr = vcr_composite('Tonight')
     img.alpha_composite(vcr, ((w - vcr.width) // 2, 400))
     return img

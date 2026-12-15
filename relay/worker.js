@@ -1,4 +1,4 @@
-// Rental Roulette relay: a tiny Cloudflare Worker (free plan).
+// Flick Pick relay: a tiny Cloudflare Worker (free plan).
 //
 // Plex servers only let Plex's own website read from them in a browser, so the app
 // can't talk to your server directly from GitHub Pages. This passes the app's

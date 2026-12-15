@@ -1,4 +1,4 @@
-' Rental Roulette for Roku: press PLAY on a VCR to pick a movie from your Plex library, then watch it.
+' Flick Pick for Roku: press PLAY on a VCR to pick a movie from your Plex library, then watch it.
 ' Plain BrightScript; it talks only to plex.tv and your own Plex server. No AI, nothing to pay for.
 
 sub Main(args as Dynamic)

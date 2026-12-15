@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rental Roulette's one screen, 1920 x 1080: the spin setup on the left, the VCR on the right.
+<!-- Flick Pick's one screen, 1920 x 1080: the spin setup on the left, the VCR on the right.
      After a pick, the VHS box takes the left side at full size, the movie's details and buttons sit beside it,
      and the VCR steps aside to the bottom right with the tape still in its tray. -->
 <component name="MainScene" extends="Scene">
@@ -11,7 +11,7 @@
   <children>
     <Rectangle id="bg" width="1920" height="1080" color="0x1A2BB4FF"/>
 
-    <ShadowText id="appTitle" translation="[96,44]" size="104" shadow="5" text="RENTAL ROULETTE"/>
+    <ShadowText id="appTitle" translation="[96,44]" size="104" shadow="5" text="FLICK PICK"/>
     <ShadowText id="clock" translation="[1224,50]" width="600" horizAlign="right" size="76" shadow="4"/>
     <ShadowText id="status" translation="[824,132]" width="1000" horizAlign="right" size="38" color="0xC9D0FFFF"/>
 
@@ -51,7 +51,7 @@
     <!-- linking your Plex account -->
     <Group id="signin" visible="false">
       <Rectangle width="1920" height="1080" color="0x1A2BB4FF"/>
-      <ShadowText translation="[96,44]" size="104" shadow="5" text="RENTAL ROULETTE"/>
+      <ShadowText translation="[96,44]" size="104" shadow="5" text="FLICK PICK"/>
       <Rectangle translation="[372,236]" width="1200" height="700" color="0x0A1260FF"/>
       <Rectangle translation="[360,224]" width="1200" height="700" color="0x2234C2FF"/>
       <Group id="signinFrame"/>

@@ -1,4 +1,4 @@
-' Helpers shared by every Rental Roulette component.
+' Helpers shared by every Flick Pick component.
 
 ' The app's colors (the web app's blue-screen OSD look)
 function rrColors() as Object

@@ -1,6 +1,6 @@
-# Rental Roulette for Roku
+# Flick Pick for Roku
 
-The TV version of Rental Roulette. Press PLAY on the VCR, it searches through your Plex movies, the tray pops up
+The TV version of Flick Pick. Press PLAY on the VCR, it searches through your Plex movies, the tray pops up
 with tonight's tape, and **Watch now** plays it right there on the TV from your Plex server.
 
 It's a private app that you install on your own Roku (Roku calls this "sideloading"). Nothing to pay for, no AI:
@@ -63,7 +63,7 @@ switches to Plex's conversion and picks up where it stopped.
        living-room  192.168.1.178  its-password
        bedroom      192.168.1.202  its-password
 
-3. Run `roku/tools/sideload.sh bedroom` (the TV's name). "Rental Roulette" opens on the TV and stays on the
+3. Run `roku/tools/sideload.sh bedroom` (the TV's name). "Flick Pick" opens on the TV and stays on the
    home screen.
 4. **Link Plex**: the app shows a 4-letter code. On your phone go to **plex.tv/link** and enter it.
 

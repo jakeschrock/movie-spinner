@@ -42,7 +42,7 @@ function plexHeaders(p as Object, token as Dynamic) as Object
     if name = invalid or name = "" then name = "Roku"
     h = {}
     h["Accept"] = "application/json"
-    h["X-Plex-Product"] = "Rental Roulette"
+    h["X-Plex-Product"] = "Flick Pick"
     h["X-Plex-Version"] = "1.0"
     h["X-Plex-Client-Identifier"] = p.clientId
     h["X-Plex-Platform"] = "Roku"

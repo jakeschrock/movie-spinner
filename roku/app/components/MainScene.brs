@@ -1,4 +1,4 @@
-' Rental Roulette's screen: the spin setup, the VCR, the pick's VHS box, Plex sign-in, and the player.
+' Flick Pick's screen: the spin setup, the VCR, the pick's VHS box, Plex sign-in, and the player.
 ' Movies come straight from your Plex server on your home network. No AI, nothing to pay for.
 
 sub init()
@@ -62,7 +62,7 @@ sub init()
     ' saved on this Roku
     m.clientId = m.reg.Read("clientId")
     if m.clientId = ""
-        m.clientId = "rental-roulette-roku-" + m.di.GetRandomUUID()
+        m.clientId = "flick-pick-roku-" + m.di.GetRandomUUID()
         m.reg.Write("clientId", m.clientId)
         m.reg.Flush()
     end if
@@ -1737,7 +1737,7 @@ function canDirectPlay(i as Object) as Boolean
 end function
 
 function directUrl(i as Object) as String
-    q = "X-Plex-Token=" + rrEscape(m.server.token) + "&X-Plex-Client-Identifier=" + rrEscape(m.clientId) + "&X-Plex-Product=Rental%20Roulette"
+    q = "X-Plex-Token=" + rrEscape(m.server.token) + "&X-Plex-Client-Identifier=" + rrEscape(m.clientId) + "&X-Plex-Product=Flick%20Pick"
     return m.server.uri + i.partKey + "?" + q
 end function
 
@@ -1748,7 +1748,7 @@ function transcodeUrl() as String
     q = q + "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
     q = q + "&videoQuality=100&maxVideoBitrate=20000&videoResolution=1920x1080&subtitleSize=100&audioBoost=100"
     q = q + "&subtitles=burn&location=lan&session=" + m.session + "&X-Plex-Session-Identifier=" + m.session
-    q = q + "&X-Plex-Product=Rental%20Roulette&X-Plex-Version=1.0&X-Plex-Platform=Chrome&X-Plex-Device=Roku"
+    q = q + "&X-Plex-Product=Flick%20Pick&X-Plex-Version=1.0&X-Plex-Platform=Chrome&X-Plex-Device=Roku"
     q = q + "&X-Plex-Client-Identifier=" + rrEscape(m.clientId) + "&X-Plex-Token=" + rrEscape(m.server.token)
     return m.server.uri + "/video/:/transcode/universal/start.m3u8?" + q
 end function
@@ -1768,7 +1768,7 @@ sub openTrailer(info as Object)
     c.title = m.pick.t + " (trailer)"
     sep = "?"
     if Instr(1, info.partKey, "?") > 0 then sep = "&"
-    c.url = m.server.uri + info.partKey + sep + "X-Plex-Token=" + rrEscape(m.server.token) + "&X-Plex-Client-Identifier=" + rrEscape(m.clientId) + "&X-Plex-Product=Rental%20Roulette"
+    c.url = m.server.uri + info.partKey + sep + "X-Plex-Token=" + rrEscape(m.server.token) + "&X-Plex-Client-Identifier=" + rrEscape(m.clientId) + "&X-Plex-Product=Flick%20Pick"
     if info.container = "mkv" then c.streamFormat = "mkv" else c.streamFormat = "mp4"
     m.toastBox.visible = false
     v = CreateObject("roSGNode", "Video")

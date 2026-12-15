@@ -93,4 +93,4 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-Rental Roulette changes: kept only Western European letters and punctuation. The changed font is renamed "Rental Roulette Text" as this license asks.
+Flick Pick changes: kept only Western European letters and punctuation. The changed font is renamed "Flick Pick Text" as this license asks.

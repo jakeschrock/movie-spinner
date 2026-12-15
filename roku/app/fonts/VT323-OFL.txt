@@ -93,4 +93,4 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-Rental Roulette changes: added VCR symbols (play, rewind, stop, eject, dot, ring, star, arrows, pause, options) drawn as pixels. The changed font is renamed "Rental Roulette VCR" as this license asks.
+Flick Pick changes: added VCR symbols (play, rewind, stop, eject, dot, ring, star, arrows, pause, options) drawn as pixels. The changed font is renamed "Flick Pick VCR" as this license asks.

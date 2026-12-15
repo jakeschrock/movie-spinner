@@ -1,6 +1,6 @@
 {
-  "name": "Rental Roulette",
-  "short_name": "Rental Roulette",
+  "name": "Flick Pick",
+  "short_name": "Flick Pick",
   "description": "Press play on a retro VCR to pick a movie from your Plex library.",
   "start_url": "./",
   "scope": "./",
