@@ -6,7 +6,8 @@ Everything is made here from code, locally and for free:
     The VCR symbols (play, stop, eject...) are drawn into a copy of VT323 as pixels on its own grid,
     the studio marks into a copy of Anton, and Lato is cut down to Western European letters.
     The changed copies are renamed, as the license asks.
-  - pictures: the VCR, its tray and tape, the VHS logo and cardboard wear, the home-screen tile and splash.
+  - pictures: the VCR, its tray and tape, the VHS logo and cardboard wear, the tomato for Rotten Tomatoes
+    scores, the home-screen tile and splash.
   - sounds: the same VCR noises the web app makes with Web Audio, written out as WAV files.
 
     python3 -m venv roku/.venv
@@ -23,7 +24,7 @@ import numpy as np
 from fontTools import subset
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROKU = Path(__file__).resolve().parents[1]
 APP = ROKU / 'app'
@@ -532,9 +533,43 @@ def splash():
     return img
 
 
+def tomato(size=128):
+    """The Rotten Tomatoes mark the phone shows as 🍅: a flat red tomato with a green leaf top.
+    Returns the picture and its plain white shape (the app tints the shape for the drop shadow)."""
+    k = 4
+    n = size * k
+
+    def ell(cx, cy, w, h):
+        m = Image.new('L', (n, n), 0)
+        ImageDraw.Draw(m).ellipse([(cx - w / 2) * n, (cy - h / 2) * n, (cx + w / 2) * n, (cy + h / 2) * n], fill=255)
+        return m
+
+    body = ImageChops.lighter(ell(.39, .60, .70, .74), ell(.61, .60, .70, .74))
+    lit = ImageChops.lighter(ell(.36, .55, .70, .70), ell(.56, .55, .70, .70))
+    img = Image.new('RGBA', (n, n))
+    img.paste((0xB8, 0x1F, 0x1C, 255), (0, 0), body)                                # shade, bottom right
+    img.paste((0xE8, 0x34, 0x2A, 255), (0, 0), ImageChops.multiply(body, lit))      # the red
+    shine = Image.new('L', (n, n), 0)
+    ImageDraw.Draw(shine).ellipse([.18 * n, .40 * n, .34 * n, .58 * n], fill=255)
+    shine = shine.rotate(-28, center=(.26 * n, .49 * n), resample=Image.BICUBIC)
+    img.paste((0xFF, 0x8E, 0x78, 255), (0, 0), ImageChops.multiply(shine, body))
+    leaves = Image.new('L', (n, n), 0)
+    d = ImageDraw.Draw(leaves)
+    d.polygon(star_points(.5 * n, .31 * n, .25 * n, .075 * n, 5, start=-90), fill=255)
+    d.rounded_rectangle([.465 * n, .10 * n, .535 * n, .32 * n], .03 * n, fill=255)          # stem
+    img.paste((0x3F, 0xA9, 0x3A, 255), (0, 0), leaves)
+    img = img.resize((size, size), Image.LANCZOS)
+    shape = Image.new('RGBA', (size, size), (255, 255, 255, 0))
+    shape.putalpha(img.getchannel('A'))
+    return img, shape
+
+
 def build_pictures():
     out = APP / 'images'
     out.mkdir(parents=True, exist_ok=True)
+    t_img, t_shape = tomato()
+    t_img.save(out / 'icon_tomato.png', optimize=True)
+    t_shape.save(out / 'icon_tomato_shape.png', optimize=True)
     vcr_front().save(out / 'vcr_front.png', optimize=True)
     vcr_top().save(out / 'vcr_top.png', optimize=True)
     vcr_tray().save(out / 'vcr_tray.png', optimize=True)

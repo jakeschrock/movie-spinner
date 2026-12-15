@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One line of text with pictures in it, like ShadowText: write {tomato} where the tomato goes.
+     The picture is pkg:/images/icon_<name>.png, sized and centered on the capital letters;
+     icon_<name>_shape.png (its white outline) makes its drop shadow.
+     width 0 = as wide as the text; otherwise horizAlign places the line and a line too long is cut short.
+     height 0 = the line sits at the top; otherwise it is centered in the height. -->
+<component name="RichLine" extends="Group">
+  <interface>
+    <field id="text" type="string" onChange="rebuild"/>
+    <field id="color" type="color" value="0xFFFFFFFF" onChange="rebuild"/>
+    <field id="shadowColor" type="color" value="0x0A1260FF" onChange="rebuild"/>
+    <field id="shadow" type="integer" value="3" onChange="rebuild"/>
+    <field id="size" type="integer" value="44" onChange="rebuild"/>
+    <field id="fontKind" type="string" value="vt" onChange="rebuild"/>
+    <field id="width" type="float" value="0" onChange="rebuild"/>
+    <field id="height" type="float" value="0" onChange="rebuild"/>
+    <field id="horizAlign" type="string" value="left" onChange="rebuild"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/RichLine.brs"/>
+</component>

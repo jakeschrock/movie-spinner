@@ -46,7 +46,6 @@ sub init()
     rrSetFont(m.backSum, "text", 25)
     rrSetFont(m.backCredits, "bold", 19)
     rrSetFont(m.backSpecs, "text", 19)
-    rrSetFont(m.backScores, "bold", 21)
 
     m.poster.observeField("loadStatus", "onPosterStatus")
     m.still.observeField("loadStatus", "onStillStatus")
@@ -225,7 +224,7 @@ sub fill()
     m.backSpecs.text = rrJoin([yr, mins, "Color", "Hi-Fi Stereo"], "  ·  ")
     m.backSpecs.color = m.body
     scores = []
-    if mv.rt > 0 then scores.push("RT " + mv.rt.ToStr() + "%")
+    if mv.rt > 0 then scores.push("{tomato} " + mv.rt.ToStr() + "%")
     if mv.ra > 0 then scores.push("AUDIENCE " + mv.ra.ToStr() + "%")
     m.backScores.text = rrJoin(scores, "  ·  ")
     m.backScores.color = m.body

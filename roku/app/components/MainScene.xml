@@ -25,7 +25,7 @@
 
     <Vcr id="vcr" translation="[720,520]"/>
     <ShadowText id="stageTitle" translation="[720,880]" width="1100" horizAlign="center" size="60" maxLines="1"/>
-    <ShadowText id="stageMeta" translation="[720,948]" width="1100" horizAlign="center" size="40" color="0xC9D0FFFF" maxLines="1"/>
+    <RichLine id="stageMeta" translation="[720,948]" width="1100" horizAlign="center" size="40" color="0xC9D0FFFF"/>
 
     <!-- dims the rest while you read the back of the box -->
     <Rectangle id="dim" width="1920" height="1080" color="0x000000FF" opacity="0.55" visible="false"/>

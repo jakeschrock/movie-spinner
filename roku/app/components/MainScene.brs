@@ -585,7 +585,7 @@ sub validateFilters()
 end sub
 
 sub renderSetup()
-    titles = { show: "SHOW", genre: "GENRE", length: "LENGTH", decade: "DECADE", rt: "RT SCORE" }
+    titles = { show: "SHOW", genre: "GENRE", length: "LENGTH", decade: "DECADE", rt: "{tomato} SCORE" }
     items = []
     for each id in m.rowIds
         items.push({ title: titles[id], value: optionLabel(id) })
@@ -647,7 +647,7 @@ sub renderStage()
         if mv.y > 0 then parts.push(mv.y.ToStr())
         if mv.d > 0 then parts.push(UCase(rrRuntime(mv.d)))
         if mv.r <> "" then parts.push(mv.r)
-        if mv.rt > 0 then parts.push("RT " + mv.rt.ToStr() + "%")
+        if mv.rt > 0 then parts.push("{tomato} " + mv.rt.ToStr() + "%")
         genres = []
         for each g in mv.g
             if genres.Count() < 2 then genres.push(UCase(g))

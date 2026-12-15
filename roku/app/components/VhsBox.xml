@@ -47,7 +47,7 @@
       <Label id="backCredits" translation="[36,762]" width="528" wrap="true" maxLines="2"/>
       <Label id="backSpecs" translation="[36,820]" width="528" maxLines="1"/>
       <Group id="ratingBox" translation="[36,846]"/>
-      <Label id="backScores" translation="[118,846]" width="300" height="44" vertAlign="center" maxLines="1"/>
+      <RichLine id="backScores" translation="[118,846]" width="300" height="44" fontKind="bold" size="21" shadow="0"/>
       <Group id="barcode" translation="[430,840]"/>
       <Poster uri="pkg:/images/wear_back.png" width="600" height="900" opacity="0.10"/>
     </Group>

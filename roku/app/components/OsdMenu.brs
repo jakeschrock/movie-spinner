@@ -17,8 +17,8 @@ sub rebuild()
         row = { group: g }
         if m.top.style = "rows"
             row.hl = rrRect(g, m.c.white, 0, 0, w, h - 8)
-            row.title = g.createChild("ShadowText")
-            row.title.setFields({ size: m.top.size, height: h - 8, vertAlign: "center", translation: [16, 0], text: it.title })
+            row.title = g.createChild("RichLine")
+            row.title.setFields({ size: m.top.size, height: h - 8, translation: [16, 0], text: it.title })
             row.value = g.createChild("ShadowText")
             row.value.setFields({ size: m.top.size, height: h - 8, vertAlign: "center", translation: [m.top.titleWidth, 0] })
         else

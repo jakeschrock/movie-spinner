@@ -35,6 +35,15 @@ function rrFont(kind as String, size as Integer) as Object
     return f
 end function
 
+' Where the letters sit in a line of each font, as parts of the font size (from the font files;
+' Roku puts the baseline at the font's ascent): line = height of a line, capMid = middle of the
+' capital letters from the top of the line, capH = capital height, space = width of a space.
+function rrFontMetrics(kind as String) as Object
+    if kind = "vt" then return { line: 1.0, capMid: 0.52, capH: 0.56, space: 0.4 }
+    if kind = "spine" then return { line: 1.505, capMid: 0.747, capH: 0.859, space: 0.234 }
+    return { line: 1.2, capMid: 0.627, capH: 0.72, space: 0.25 }
+end function
+
 sub rrSetFont(label as Object, kind as String, size as Integer)
     label.font = rrFont(kind, size)
 end sub
