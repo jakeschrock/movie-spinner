@@ -6,8 +6,9 @@ Everything is made here from code, locally and for free:
     The VCR symbols (play, stop, eject...) are drawn into a copy of VT323 as pixels on its own grid,
     the studio marks into a copy of Anton, and Lato is cut down to Western European letters.
     The changed copies are renamed, as the license asks.
-  - pictures: the VCR, its tray and tape, the VHS logo, the light, grain and wear on the box's cardboard,
-    the tomato for Rotten Tomatoes scores, the home-screen tile and splash.
+  - pictures: the VCR, its tray and tape, the VHS logo, the light, grain, wear and shadow of the box's
+    cardboard, the tomato for Rotten Tomatoes scores, the home-screen tile and splash; and the camera the TV
+    paints the VHS box with (app/components/BoxGeometry.brs).
   - sounds: the same VCR noises the web app makes with Web Audio, written out as WAV files.
 
     python3 -m venv roku/.venv
@@ -798,50 +799,116 @@ def light_layer(amount):
     return Image.fromarray(np.dstack([rgb, np.clip(np.abs(amount), 0, 1) * 255]).astype(np.uint8))
 
 
-def card(w, h, seed, base=0.0):
-    """Light and grain on printed card: lighter at the top left, a soft unevenness, fine paper grain."""
+# The picked movie's VHS box is painted on the TV (BoxPainter.brs), in two-point perspective as in a product
+# photo: the box turned to show its spine, the camera a little above it looking level, so upright edges stay
+# upright and the far ones are shorter. The front and spine are laid out flat (front 400 x 700, spine
+# 110 x 700) and painted a column at a time. The camera is set here and written to BoxGeometry.brs, so the
+# painting and its shadow (drawn here) agree.
+BOX_W, BOX_H, BOX_D = 400, 700, 110  # the front's width and height, and the spine's depth, in the box's pixels
+BOX_YAW = 30                         # degrees the box is turned to show its spine
+BOX_DIST = 3000                      # how far away the camera is: a long lens, so gentle perspective
+BOX_EYE = 300                        # how far above the box's top the camera is, so the top shows
+BOX_EDGE = 3                         # room around the painting
+BOX_SHADOW = 60                      # room around it for the shadow
+
+
+def box_camera():
+    """Projects a point of the box (X along the front, Y down from the top, Z back from the front) to the
+    painting's pixels; returns the projection and the painting's size."""
+    t = math.radians(BOX_YAW)
+    ct, st = math.cos(t), math.sin(t)
+    cam_x = (BOX_W * ct - BOX_D * st) / 2
+
+    def raw(X, Y, Z):
+        xr, zr = X * ct - Z * st, X * st + Z * ct
+        return BOX_DIST * (xr - cam_x) / (zr + BOX_DIST), BOX_DIST * (Y + BOX_EYE) / (zr + BOX_DIST)
+    pts = [raw(X, Y, Z) for X in (0, BOX_W) for Y in (0, BOX_H) for Z in (0, BOX_D)]
+    ox = BOX_EDGE - min(p[0] for p in pts)
+    oy = BOX_EDGE - min(p[1] for p in pts)
+    w = math.ceil(max(p[0] for p in pts) + ox + BOX_EDGE)
+    h = math.ceil(max(p[1] for p in pts) + oy + BOX_EDGE)
+
+    def proj(X, Y, Z):
+        x, y = raw(X, Y, Z)
+        return x + ox, y + oy
+    return proj, (w, h), (ct, st, cam_x, ox, oy)
+
+
+def write_box_geometry():
+    _, (w, h), (ct, st, cam_x, ox, oy) = box_camera()
+    (APP / 'components' / 'BoxGeometry.brs').write_text('\n'.join([
+        "' Made by roku/tools/build_assets.py (change BOX_* there and rebuild): the camera BoxPainter paints the",
+        "' VHS box with. The box's front is w x h, its spine d deep; size is the painting's.",
+        'function boxGeometry() as Object',
+        '    return {',
+        f'        w: {BOX_W}, h: {BOX_H}, d: {BOX_D}',
+        f'        cos: {ct:.6f}, sin: {st:.6f}, dist: {BOX_DIST}, eye: {BOX_EYE}, camX: {cam_x:.3f}',
+        f'        ox: {ox:.3f}, oy: {oy:.3f}, size: [{w}, {h}], shadowPad: {BOX_SHADOW}',
+        '    }',
+        'end function', '']))
+
+
+def box_shadow_front():
+    """A soft shadow for the painted box, drawn BOX_SHADOW to the left of and above it."""
+    proj, (w, h), _ = box_camera()
+    p = BOX_SHADOW
+    c = Canvas(w + 2 * p, h + 2 * p)
+    pts = [proj(X, Y, Z) for X, Z in ((0, BOX_D), (BOX_W, BOX_D), (BOX_W, 0), (0, 0)) for Y in (0, BOX_H)]
+    cx, cy = sum(q[0] for q in pts) / 8, sum(q[1] for q in pts) / 8
+    hull = sorted(pts, key=lambda q: math.atan2(q[1] - cy, q[0] - cx))  # the outline goes round the middle
+    m = c.poly([(x + p, y + p) for x, y in hull])
+    c.paint(SHADOW, gblur(shift(m, sx(14), sx(18)), sx(15)) * .85)
+    return c.image()
+
+
+def card(w, h, seed, base=0.0, edges=(0, 0, 0, 0)):
+    """Light and grain on printed card, flat in a face's own pixels: a soft unevenness, fine paper grain, and
+    folds along the edges (left, top, right, bottom: + catches the light, − turns away), a little worn."""
     rng = np.random.default_rng(seed)
     Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
-    amt = base + .06 - .17 * (X / w * .4 + Y / h * .6)
-    amt += fnoise(w, h, 1, 1, rng) * .022 + fnoise(w, h, 5, 1, rng) * .012 + fnoise(w, h, 110, 70, rng) * .018
-    amt += .2 * np.clip(1 - Y / 1.5, 0, 1) - .3 * np.clip(1 - (h - 1 - Y) / 2.5, 0, 1)  # top and bottom edges
-    return amt, X
+    amt = base + fnoise(w, h, 1, 1, rng) * .02 + fnoise(w, h, 5, 1, rng) * .01 + fnoise(w, h, 110, 70, rng) * .02
+    worn = np.clip(fnoise(w, h, 9, 9, rng) * 1.3 + .1, 0, 1) * .3  # the card shows white where folds rub
+    for dist, k in zip((X, Y, w - 1 - X, h - 1 - Y), edges):
+        if k:
+            near = np.clip(1 - dist / 1.8, 0, 1)
+            amt += k * near + worn * np.clip(1 - dist / 2.5, 0, 1)
+    return amt, X, Y
 
 
 def box_front_light():
-    """Over the sleeve's front: the fold with the spine catches the light; the far edge turns away."""
-    w, h = 420, 700
-    amt, X = card(w, h, 61)
-    amt += .3 * np.clip(1 - X / 1.6, 0, 1) - .1 * band(X, 3.5, 2)
-    amt -= .35 * np.clip(1 - (w - 1 - X) / 2.5, 0, 1)
+    """Over the sleeve's front: lit from the top left, a broad soft sheen, the folds to the spine and top lit."""
+    w, h = BOX_W, BOX_H
+    amt, X, Y = card(w, h, 61, edges=(.3, .25, -.25, -.3))
+    amt += .05 - .14 * (X / w * .5 + Y / h * .5)
+    t = (X / w) * .55 + (Y / h)  # a matte sheen across the card
+    amt += .07 * np.exp(-((t - .42) / .16) ** 2)
     return light_layer(amt)
 
 
 def box_spine_light():
-    """Over the spine: it faces a little away, so it's darker, with the fold to the front lit."""
-    w, h = 70, 700
-    amt, X = card(w, h, 63, base=-.17)
-    amt += .28 * np.clip(1 - (w - 1 - X) / 1.6, 0, 1) - .16 * band(X, w - 5, 3)
-    amt -= .3 * np.clip(1 - X / 2, 0, 1)
+    """Over the spine: turned away from the light, so darker, with its fold to the front lit."""
+    w, h = BOX_D, BOX_H
+    amt, X, Y = card(w, h, 63, base=-.16, edges=(-.25, .2, .28, -.3))
+    amt -= .08 * (1 - X / w) + .06 * Y / h
     return light_layer(amt)
 
 
 def box_back_light():
     w, h = 600, 900
-    amt, X = card(w, h, 65)
-    amt += .25 * np.clip(1 - X / 1.6, 0, 1) - .35 * np.clip(1 - (w - 1 - X) / 2.5, 0, 1)
+    amt, X, Y = card(w, h, 65, edges=(.2, .2, -.3, -.3))
+    amt += .05 - .14 * (X / w * .4 + Y / h * .6)
     return light_layer(amt)
 
 
 BOX_SHADOW_PAD = 48
 
 
-def box_shadow(w, h, dx, dy, blur, strength=.8):
-    """A soft shadow for a w x h box, drawn at [-48, -48] and 96 bigger."""
-    p = BOX_SHADOW_PAD
+def box_shadow_back():
+    """A soft shadow for the 600 x 900 back, drawn at [-48, -48] and 96 bigger."""
+    p, w, h = BOX_SHADOW_PAD, 600, 900
     m = np.zeros((h + 2 * p, w + 2 * p), np.float32)
-    m[p + dy:p + dy + h, p + dx:p + dx + w] = 1
-    a = gblur(m, blur) * strength
+    m[p + 16:p + 16 + h, p + 12:p + 12 + w] = 1
+    a = gblur(m, 16) * .8
     rgb = np.ones(m.shape + (3,)) * np.array(SHADOW)
     return Image.fromarray(np.dstack([rgb, a * 255]).astype(np.uint8))
 
@@ -933,6 +1000,7 @@ def tomato(size=128):
 
 
 def build_pictures():
+    write_box_geometry()
     out = APP / 'images'
     out.mkdir(parents=True, exist_ok=True)
     t_img, t_shape = tomato()
@@ -943,8 +1011,7 @@ def build_pictures():
                       ('vcr_led', vcr_led()), ('vcr_shadow', vcr_shadow()),
                       ('box_front_light', box_front_light()), ('box_spine_light', box_spine_light()),
                       ('box_back_light', box_back_light()),
-                      ('box_shadow_front', box_shadow(490, 700, 10, 14, 14)),
-                      ('box_shadow_back', box_shadow(600, 900, 12, 16, 16))]:
+                      ('box_shadow_front', box_shadow_front()), ('box_shadow_back', box_shadow_back())]:
         pic.save(out / f'{name}.png', optimize=True)
     vhs_logo().save(out / 'vhs_logo.png', optimize=True)
     wear(420, 700, 7).save(out / 'wear_front.png', optimize=True)

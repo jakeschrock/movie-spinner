@@ -311,7 +311,7 @@ end function
 ' The same short fields as the web app: k id, t title, y year, d minutes, r rating, g genres,
 ' dr directors, c cast, w watched, a added, rt/ra Rotten Tomatoes critics/audience, s summary,
 ' tl tagline, th poster, bg backdrop, vo where you stopped (ms), dur length (ms), tr its trailer (Plex's
-' main extra: a trailer file beside the movie, or one of Plex's online trailers)
+' main extra: a trailer file beside the movie, or one of Plex's online trailers), lg its title logo
 function toMovie(x as Object) as Object
     rt = 0
     ra = 0
@@ -356,7 +356,19 @@ function toMovie(x as Object) as Object
         vo: Int(num0(x["viewOffset"]))
         dur: Int(dur)
         tr: str0(x["primaryExtraKey"])
+        lg: logoPath(x)
     }
+end function
+
+' The movie's real title logo, a see-through image newer Plex servers keep for each movie (as app.js):
+' "" when the server lists the movie's images and there's no logo; when it doesn't list them, just try.
+function logoPath(x as Object) as String
+    images = x["Image"]
+    if type(images) <> "roArray" then return "/library/metadata/" + str0(x["ratingKey"]) + "/clearLogo"
+    for each im in images
+        if str0(im["type"]) = "clearLogo" then return str0(im["url"])
+    end for
+    return ""
 end function
 
 ' ---------------------------------------------------------------- playing

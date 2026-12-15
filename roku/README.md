@@ -12,8 +12,10 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
   same as the phone. OK on a row opens all its choices in a list. Each TV remembers its Show choice.
 - **PLAY**: the VCR searches through titles on its green display, slows down, and pops up the pick's tape.
   Its VHS box slides in at full size, with the title, details, when it would end ("ENDS AROUND 9:02 PM") and
-  the story beside it, and the VCR steps aside with the tape still in its tray. Each movie gets the same sleeve
-  colors as on the phone.
+  the story beside it, and the VCR steps aside with the tape still in its tray. The box is a real 3D sleeve in
+  perspective, painted on the TV while the VCR searches: the poster in a printed frame, and the movie's own
+  title logo from Plex on the spine (typed when Plex has none). Each movie gets the same sleeve colors as on
+  the phone.
 - **Watch now**: the tape goes in, the VCR says PLAY, the screen fades to black and the movie starts. If you
   stopped partway before, it asks whether to resume (with when each would end). It tells Plex how far you got,
   so Plex can resume it later and mark it watched when you finish.
@@ -69,7 +71,8 @@ Do all four for each TV. The free developer sign-up is per Roku account, so a se
 doesn't ask again. A Roku holds one app installed this way at a time, and turning developer mode off removes it.
 
 ## Change it
-- The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex).
+- The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex,
+  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches).
 - Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
 - Install the change: `roku/tools/sideload.sh` puts it on every TV in `.roku-dev`. Bump `build_version` in
   `app/manifest` too. Installing opens the app, so a TV that's in another app (say, playing Netflix) is skipped;
@@ -80,7 +83,8 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 ### Pictures, sounds and fonts
 They're made by `tools/build_assets.py`, with no image or sound files to download:
 - **Pictures**: the VCR (its shadow, top plate, tray and tape, front panel, and the glass over its display),
-  the VHS logo, the light, grain and wear on the box's cardboard, the home-screen tile and the splash.
+  the VHS logo, the light, grain and wear on the box's cardboard and its shadow, the home-screen tile and the
+  splash. It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.

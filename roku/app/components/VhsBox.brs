@@ -2,66 +2,51 @@
 ' every time; the sleeve colors follow the web app's choice, so a movie looks the same on the phone.
 
 sub init()
-    m.frontSide = m.top.findNode("frontSide")
-    m.backSide = m.top.findNode("backSide")
-    m.spineBg = m.top.findNode("spineBg")
-    m.spineMark = m.top.findNode("spineMark")
-    m.spineStudio = m.top.findNode("spineStudio")
-    m.spineTitle = m.top.findNode("spineTitle")
-    m.spineVhs = m.top.findNode("spineVhs")
-    m.catNo = m.top.findNode("catNo")
-    m.noArt = m.top.findNode("noArt")
-    m.poster = m.top.findNode("poster")
-    m.band = m.top.findNode("band")
-    m.bandMark = m.top.findNode("bandMark")
-    m.bandStudio = m.top.findNode("bandStudio")
-    m.bandVhs = m.top.findNode("bandVhs")
-    m.wear = m.top.findNode("wear")
-    m.backBg = m.top.findNode("backBg")
-    m.backTag = m.top.findNode("backTag")
-    m.backTitle = m.top.findNode("backTitle")
-    m.still = m.top.findNode("still")
-    m.backSum = m.top.findNode("backSum")
-    m.backCredits = m.top.findNode("backCredits")
-    m.backSpecs = m.top.findNode("backSpecs")
-    m.ratingBox = m.top.findNode("ratingBox")
-    m.backScores = m.top.findNode("backScores")
-    m.barcode = m.top.findNode("barcode")
-    m.toBack = m.top.findNode("toBack")
-    m.toFront = m.top.findNode("toFront")
-    m.squashFront = m.top.findNode("squashFront")
-    m.unsquashFront = m.top.findNode("unsquashFront")
-    m.growBack = m.top.findNode("growBack")
-    m.shrinkBack = m.top.findNode("shrinkBack")
-    m.moveBackOut = m.top.findNode("moveBackOut")
-    m.moveBackIn = m.top.findNode("moveBackIn")
+    for each id in ["frontSide", "backSide", "boxArt", "boxShadow", "painted", "plain", "artIn", "paintWait",
+        "backBg", "backFrame", "backTag", "backTitle", "backLogo", "photo", "still", "backSum", "backCredits",
+        "billingRule", "ratingBox", "backScores", "backVhs", "backSpecs", "finePrint", "barcode", "toBack", "toFront",
+        "squashFront", "unsquashFront", "growBack", "shrinkBack", "moveBackOut", "moveBackIn"]
+        m[id] = m.top.findNode(id)
+    end for
 
-    rrSetFont(m.spineMark, "spine", 38)
-    rrSetFont(m.spineStudio, "bold", 12)
-    rrSetFont(m.catNo, "bold", 14)
-    rrSetFont(m.noArt, "spine", 56)
-    rrSetFont(m.bandMark, "spine", 38)
-    rrSetFont(m.bandStudio, "bold", 19)
-    rrSetFont(m.backTag, "italic", 24)
-    rrSetFont(m.backSum, "text", 25)
-    rrSetFont(m.backCredits, "bold", 19)
-    rrSetFont(m.backSpecs, "text", 19)
+    g = boxGeometry()
+    m.size = g.size
+    p = g.shadowPad
+    m.boxShadow.setFields({ translation: [-p, -p], width: g.size[0] + 2 * p, height: g.size[1] + 2 * p })
+    m.painted.setFields({ width: g.size[0], height: g.size[1] })
+    m.frontSide.scaleRotateCenter = [g.size[0] / 2, g.size[1] / 2]
+    ' the fallback sits where the box's front would be
+    fold = g.dist * (0 - g.camX) / g.dist + g.ox
+    far = g.dist * (g.w * g.cos - g.camX) / (g.w * g.sin + g.dist) + g.ox
+    m.plain.setFields({ translation: [fold, g.eye + g.oy], width: far - fold, height: g.h })
 
-    m.poster.observeField("loadStatus", "onPosterStatus")
+    rrSetFont(m.backTag, "italic", 27)
+    rrSetFont(m.backSum, "text", 24)
+    rrSetFont(m.backCredits, "spine", 26)
+    rrSetFont(m.backSpecs, "text", 18)
+    rrSetFont(m.finePrint, "text", 12)
+
+    m.painted.observeField("loadStatus", "onPaintedStatus")
+    m.paintWait.observeField("fire", "onPaintWait")
     m.still.observeField("loadStatus", "onStillStatus")
+    m.backLogo.observeField("loadStatus", "onLogoStatus")
     m.toFront.observeField("state", "onToFrontState")
     m.silent = false
     m.stillOk = false
-    m.titleH = 96
+    m.logoOk = false
     m.body = "0xEBE7DCFF"
-    m.ink = "0xF2EFE6FF"
+    m.light = false
     m.seed = 1
+    m.boxes = {}     ' movie -> its painted box, for the evening
+    m.boxOrder = []
+    m.painters = {}  ' movie -> the painter at work on it
+    m.jobs = 0
     onFrontScale()
 end sub
 
-' Where the back starts from: centered on the front
+' Where the back starts from: centered on the box
 function backStart() as Object
-    return [-55, -100]
+    return [m.size[0] / 2 - 300, m.size[1] / 2 - 450]
 end function
 
 sub onFrontScale()
@@ -156,96 +141,83 @@ sub fill()
     ink = rrColor(pair[1])
     m.seed = longMod(h, 65521) + 1
     studio = studios[Int(rnd01() * 6)]
-    m.ink = ink
+    lum = Val(Mid(pair[0], 2, 2), 16) + Val(Mid(pair[0], 4, 2), 16) + Val(Mid(pair[0], 6, 2), 16)
+    m.light = lum > 380
+    if m.light then m.body = "0x1C1A17FF" else m.body = "0xEBE7DCFF"
+    catNo = (10000 + longMod(h, 89999)).ToStr()
 
-    ' the spine
-    m.spineBg.color = sleeve
-    m.spineMark.text = studio[0]
-    m.spineMark.color = ink
-    m.spineStudio.text = studio[1]
-    m.spineStudio.color = ink
-    t = UCase(mv.t)
-    n = Len(t)
-    if n < 1 then n = 1
-    size = Int(430 / (n * 0.42))
-    if size > 44 then size = 44
-    if size < 22 then size = 22
-    rrSetFont(m.spineTitle, "spine", size)
-    m.spineTitle.text = t
-    m.spineTitle.color = ink
-    m.spineVhs.blendColor = ink
-    m.catNo.text = (10000 + longMod(h, 89999)).ToStr()
-    m.catNo.color = ink
-
-    ' the front: the poster over the studio band
-    m.band.color = sleeve
-    m.bandMark.text = studio[0]
-    m.bandMark.color = ink
-    m.bandStudio.text = studio[1]
-    m.bandStudio.color = ink
-    m.bandVhs.blendColor = ink
-    m.noArt.text = ""
+    ' the front is painted as a picture (see BoxPainter)
     wearLevels = [0.10, 0.10, 0.20]
-    m.wear.opacity = wearLevels[Int(rnd01() * 3)]
+    wear = wearLevels[Int(rnd01() * 3)]
     ' most boxes are a little faded; a few sat in a sunny window
     fade = (rnd01() ^ 1.5) * 0.6
-    m.poster.blendColor = "0x" + rrHex2(255 - Int(40 * fade)) + rrHex2(255 - Int(70 * fade)) + rrHex2(255 - Int(120 * fade)) + "FF"
+    specs = ["COLOR"]
+    if mv.d > 0 then specs.push(UCase(rrRuntime(mv.d)))
+    rating = mv.r
+    if rating = "" then rating = "NR"
+    showBox({
+        k: mv.k, sleeve: pair[0], ink: pair[1], light: m.light, mark: studio[0], studio: studio[1]
+        title: UCase(mv.t), spineTitle: UCase(mv.t), rating: rating, specs: rrJoin(specs, "  ·  "), catNo: catNo
+        fade: "#" + rrHex2(255 - Int(40 * fade)) + rrHex2(255 - Int(70 * fade)) + rrHex2(255 - Int(120 * fade))
+        wear: Int(wear * 255), posterUrl: m.top.posterUri, logoUrl: m.top.logoUri
+    })
 
     ' the back: same sleeve, body text in plain dark or off-white so it reads easily
-    lum = Val(Mid(pair[0], 2, 2), 16) + Val(Mid(pair[0], 4, 2), 16) + Val(Mid(pair[0], 6, 2), 16)
-    if lum > 380 then m.body = "0x1C1A17FF" else m.body = "0xEBE7DCFF"
     m.backBg.color = sleeve
+    m.backFrame.removeChildren(m.backFrame.getChildren(-1, 0))
+    rrFrame(m.backFrame, ink, 16, 16, 568, 868, 2)
     m.backTag.text = mv.tl
     m.backTag.color = ink
     m.backTitle.text = mv.t
     m.backTitle.color = ink
-    if Len(mv.t) <= 16
-        rrSetFont(m.backTitle, "spine", 62)
-        m.titleH = 96
-    else
-        rrSetFont(m.backTitle, "spine", 46)
-        m.titleH = 144
-    end if
+    if Len(mv.t) <= 16 then rrSetFont(m.backTitle, "spine", 62) else rrSetFont(m.backTitle, "spine", 46)
     if mv.s <> "" then m.backSum.text = mv.s else m.backSum.text = "No description on this tape."
     m.backSum.color = m.body
     credits = []
     if mv.dr <> invalid and mv.dr.Count() > 0
         who = mv.dr[0]
         if mv.dr.Count() > 1 then who = who + " & " + mv.dr[1]
-        credits.push("Directed by " + who)
+        credits.push("DIRECTED BY " + UCase(who))
     end if
-    if mv.c <> invalid and mv.c.Count() > 0 then credits.push("Starring " + rrJoin(mv.c, ", "))
-    m.backCredits.text = rrJoin(credits, "  ·  ")
+    if mv.c <> invalid and mv.c.Count() > 0 then credits.push("STARRING " + UCase(rrJoin(mv.c, "  ")))
+    m.backCredits.text = rrJoin(credits, "     ")
     m.backCredits.color = m.body
+    m.billingRule.color = ink
     yr = ""
     if mv.y > 0 then yr = mv.y.ToStr()
     mins = ""
     if mv.d > 0 then mins = mv.d.ToStr() + " min"
     m.backSpecs.text = rrJoin([yr, mins, "Color", "Hi-Fi Stereo"], "  ·  ")
     m.backSpecs.color = m.body
+    m.finePrint.text = "Cat. No. " + catNo + ". Licensed for home use only. Any copying, public performance or broadcast of this videocassette is prohibited."
+    m.finePrint.color = m.body
+    m.finePrint.opacity = 0.75
+    m.backVhs.blendColor = ink
     scores = []
     if mv.rt > 0 then scores.push("{tomato} " + mv.rt.ToStr() + "%")
     if mv.ra > 0 then scores.push("AUDIENCE " + mv.ra.ToStr() + "%")
     m.backScores.text = rrJoin(scores, "  ·  ")
     m.backScores.color = m.body
-    drawRating(mv.r)
-    drawBarcode()
-    layoutBack()
+    w = drawRating(m.ratingBox, mv.r, m.body, 44, 26)
+    m.backScores.translation = [40 + w + 18, 774]
+    drawBarcode(catNo)
+    onLogoStatus()
 end sub
 
-sub drawRating(rating as String)
-    m.ratingBox.removeChildren(m.ratingBox.getChildren(-1, 0))
+' The rating, boxed; returns how wide the box is
+function drawRating(holder as Object, rating as String, color as String, h as Integer, size as Integer) as Integer
+    holder.removeChildren(holder.getChildren(-1, 0))
     if rating = "" then rating = "NR"
-    w = 30 + Len(rating) * 16
-    rrFrame(m.ratingBox, m.body, 0, 0, w, 44, 3)
-    l = m.ratingBox.createChild("Label")
-    rrSetFont(l, "spine", 26)
-    l.setFields({ text: rating, color: m.body, width: w, height: 44, horizAlign: "center", vertAlign: "center" })
-    m.backScores.translation = [36 + w + 18, 846]
-end sub
+    w = Int(h * 0.7) + Len(rating) * Int(size * 0.6)
+    rrFrame(holder, color, 0, 0, w, h, 2)
+    l = holder.createChild("Label")
+    rrSetFont(l, "spine", size)
+    l.setFields({ text: rating, color: color, width: w, height: h, horizAlign: "center", vertAlign: "center" })
+    return w
+end function
 
 ' A barcode made from the movie's own numbers
-sub drawBarcode()
+sub drawBarcode(catNo as String)
     m.barcode.removeChildren(m.barcode.getChildren(-1, 0))
     rrRect(m.barcode, "0xF7F5EEFF", 0, 0, 134, 54)
     x = 8.0
@@ -257,46 +229,111 @@ sub drawBarcode()
     end while
     num = m.barcode.createChild("Label")
     rrSetFont(num, "text", 12)
-    num.setFields({ text: m.catNo.text + "  0 " + Right("00000" + (Int(rnd01() * 99999)).ToStr(), 5), color: "0x111111FF", width: 134, horizAlign: "center", translation: [0, 39] })
+    num.setFields({ text: catNo + "  0 " + Right("00000" + (Int(rnd01() * 99999)).ToStr(), 5), color: "0x111111FF", width: 134, horizAlign: "center", translation: [0, 39] })
 end sub
 
 ' Stack the back: tagline, title, a still from the film (when Plex has one), then the story fills the rest
 sub layoutBack()
-    y = 28
+    y = 34
     if m.backTag.text <> ""
         m.backTag.visible = true
-        y = 62
+        y = y + 38
+        if Len(m.backTag.text) > 40 then y = y + 34
     else
         m.backTag.visible = false
     end if
-    m.backTitle.translation = [36, y]
-    y = y + m.titleH
-    if m.stillOk and m.top.stillUri <> ""
-        m.still.visible = true
-        m.still.translation = [36, y]
-        y = y + 250
+    m.backTitle.translation = [40, y]
+    m.backLogo.translation = [60, y]
+    if m.logoOk
+        y = y + 118
+    else if Len(m.backTitle.text) <= 16
+        y = y + 96
     else
-        m.still.visible = false
+        y = y + 144
     end if
-    m.backSum.translation = [36, y]
-    room = 744 - y
-    if room < 40 then room = 40
+    if m.stillOk and m.top.stillUri <> ""
+        m.photo.visible = true
+        m.photo.translation = [30, y]
+        y = y + 272
+    else
+        m.photo.visible = false
+    end if
+    m.backSum.translation = [40, y]
+    room = 664 - y
+    if room < 34 then room = 34
     m.backSum.height = room
-    m.backSum.maxLines = Int(room / 34)
+    m.backSum.maxLines = Int(room / 32)
 end sub
 
 sub onPoster()
-    m.poster.uri = m.top.posterUri
-    if m.top.posterUri = "" then showNoArt()
+    m.plain.uri = m.top.posterUri
 end sub
 
-sub onPosterStatus()
-    if m.poster.loadStatus = "failed" then showNoArt()
+' ---------------------------------------------------------------- the painted front
+
+' Shows the movie's painted box, or has it painted (while the VCR searches) and shows it when it's done
+sub showBox(job as Object)
+    m.boxArt.opacity = 0
+    m.plain.visible = false
+    m.wantK = job.k
+    uri = m.boxes[job.k]
+    if uri <> invalid
+        showPainted(uri)
+        return
+    end if
+    m.paintWait.control = "stop"
+    m.paintWait.control = "start"
+    if m.painters[job.k] <> invalid then return
+    ' keep the evening's last few; older pictures make room
+    job.drop = []
+    while m.boxOrder.Count() >= 8
+        old = m.boxOrder.Shift()
+        job.drop.push(m.boxes[old])
+        m.boxes.Delete(old)
+    end while
+    m.jobs = m.jobs + 1
+    job.n = m.jobs
+    t = CreateObject("roSGNode", "BoxPainter")
+    t.job = job
+    t.observeField("result", "onPainted")
+    m.painters[job.k] = t
+    t.control = "run"
 end sub
 
-sub showNoArt()
-    mv = m.top.movie
-    if mv <> invalid then m.noArt.text = UCase(mv.t)
+sub onPainted(msg as Object)
+    r = msg.getData()
+    m.painters.Delete(r.k)
+    if not r.ok
+        print "VhsBox: couldn't paint the box for "; r.k
+        if r.k = m.wantK then onPaintWait()
+        return
+    end if
+    print "VhsBox: painted "; r.k; " in "; r.ms; " ms"
+    m.boxes[r.k] = r.uri
+    m.boxOrder.push(r.k)
+    if r.k = m.wantK then showPainted(r.uri)
+end sub
+
+sub showPainted(uri as String)
+    m.paintWait.control = "stop"
+    m.plain.visible = false
+    if m.painted.uri = uri and m.painted.loadStatus = "ready"
+        m.boxArt.opacity = 1
+    else
+        m.painted.uri = uri
+    end if
+end sub
+
+sub onPaintedStatus()
+    want = m.boxes[m.wantK]
+    if want = invalid or m.painted.loadStatus <> "ready" then return
+    if want = m.painted.uri then m.artIn.control = "start"
+end sub
+
+' Painting is taking too long (or failed): show the poster flat for now
+sub onPaintWait()
+    if m.boxArt.opacity > 0 then return
+    m.plain.visible = true
 end sub
 
 sub onStill()
@@ -307,5 +344,27 @@ end sub
 
 sub onStillStatus()
     m.stillOk = m.still.loadStatus = "ready"
+    layoutBack()
+end sub
+
+' The movie's real title logo heads the back when Plex has one; until it's in (or if there's none), the title is
+' typed. Logos are made for dark backgrounds, so on a light sleeve it's printed in black, as on the phone.
+sub onLogo()
+    m.backLogo.uri = m.top.logoUri
+    onLogoStatus()
+end sub
+
+sub onLogoStatus()
+    on = m.top.logoUri <> "" and m.backLogo.loadStatus = "ready"
+    m.logoOk = on
+    if m.light
+        m.backLogo.blendColor = "0x000000FF"
+        m.backLogo.opacity = 0.86
+    else
+        m.backLogo.blendColor = "0xFFFFFFFF"
+        m.backLogo.opacity = 1.0
+    end if
+    m.backLogo.visible = on
+    m.backTitle.visible = not on
     layoutBack()
 end sub

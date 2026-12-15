@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paints the picked movie's VHS box as a picture, off the screen's thread: its front and spine are laid
+     out flat, then painted a column at a time in two-point perspective, with its top, and saved as a PNG in
+     tmp:. Set job (from VhsBox) and run it; result says where the picture is. -->
+<component name="BoxPainter" extends="Task">
+  <interface>
+    <field id="job" type="assocarray"/>
+    <field id="result" type="assocarray"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/BoxGeometry.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/BoxPainter.brs"/>
+</component>

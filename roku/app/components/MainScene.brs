@@ -107,8 +107,8 @@ sub init()
 
     ' the box sits at full size on the left; turned over, its back is read on the right
     m.vhs.frontScale = 1.0
-    m.vhs.translation = [96, 196]
-    m.vhs.readPos = [1024, -106]
+    m.vhs.translation = [168, 176]
+    m.vhs.readPos = [952, -86]
 
     m.seqTimer.observeField("fire", "onSeqTimer")
     m.clockTimer.observeField("fire", "onClock")
@@ -1155,10 +1155,12 @@ sub spinBegin()
     spinTick()
 end sub
 
+' Its pictures first: setting the movie starts painting its box with them
 sub loadBox(mv as Object)
+    m.vhs.posterUri = photoUrl(mv.th, 372, 560)
+    m.vhs.stillUri = photoUrl(mv.bg, 1052, 472)
+    m.vhs.logoUri = logoUrl(mv)
     m.vhs.movie = mv
-    m.vhs.posterUri = photoUrl(mv.th, 420, 630)
-    m.vhs.stillUri = photoUrl(mv.bg, 1056, 460)
 end sub
 
 ' 24 steps that slow down: 40 ms + i² × 0.6 ms each (search.wav is made to the same beat)
@@ -1264,6 +1266,13 @@ end sub
 function photoUrl(path as String, w as Integer, h as Integer) as String
     if path = "" or m.server = invalid then return ""
     q = "width=" + w.ToStr() + "&height=" + h.ToStr() + "&minSize=1&upscale=1&url=" + rrEscape(path)
+    return m.server.uri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.server.token)
+end function
+
+' The movie's title logo from Plex, kept see-through, fitted inside w x h
+function logoUrl(mv as Object) as String
+    if mv.lg = invalid or mv.lg = "" or m.server = invalid then return ""
+    q = "width=960&height=208&format=png&url=" + rrEscape(mv.lg)
     return m.server.uri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.server.token)
 end function
 

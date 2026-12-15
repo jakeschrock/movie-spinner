@@ -1,62 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The picked movie's VHS sleeve: a spine and a front (poster over a studio band), drawn 490 x 700
-     and shown at frontScale. Set side to "back" and it turns over and grows to readPos to be read. -->
+<!-- The picked movie's VHS sleeve. Its front is a picture of the whole box in perspective, painted on the TV
+     by BoxPainter (a few seconds' work, done while the VCR searches) and kept for the evening; it fades in when
+     it's ready. Set side to "back" and it turns over and grows to readPos to be read; the back is flat,
+     600 x 900. -->
 <component name="VhsBox" extends="Group">
   <interface>
     <field id="movie" type="assocarray" onChange="fill"/>
     <field id="posterUri" type="string" onChange="onPoster"/>
     <field id="stillUri" type="string" onChange="onStill"/>
+    <field id="logoUri" type="string" onChange="onLogo"/>
     <field id="side" type="string" value="front" onChange="onSide"/>
     <field id="readPos" type="vector2d" value="[0,0]"/>
-    <field id="frontScale" type="float" value="0.66" onChange="onFrontScale"/>
+    <field id="frontScale" type="float" value="1.0" onChange="onFrontScale"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/BoxGeometry.brs"/>
   <script type="text/brightscript" uri="pkg:/components/VhsBox.brs"/>
   <children>
-    <Group id="frontSide" scaleRotateCenter="[245,350]">
-      <Poster uri="pkg:/images/box_shadow_front.png" translation="[-48,-48]" width="586" height="796"/>
-      <Group id="spine">
-        <Rectangle id="spineBg" width="70" height="700"/>
-        <Label id="spineMark" translation="[0,16]" width="70" horizAlign="center"/>
-        <Label id="spineStudio" translation="[2,64]" width="66" horizAlign="center" wrap="true" maxLines="2"/>
-        <Label id="spineTitle" translation="[64,132]" width="430" height="58" rotation="-1.5707963" horizAlign="center" vertAlign="center"/>
-        <Poster id="spineVhs" uri="pkg:/images/vhs_logo.png" translation="[9,594]" width="52" height="22"/>
-        <Label id="catNo" translation="[0,640]" width="70" horizAlign="center"/>
-        <!-- it faces a little away: darker, with the fold to the front catching the light -->
-        <Poster uri="pkg:/images/box_spine_light.png" width="70" height="700"/>
+    <Group id="frontSide">
+      <Group id="boxArt" opacity="0">
+        <Poster id="boxShadow" uri="pkg:/images/box_shadow_front.png"/>
+        <Poster id="painted"/>
       </Group>
-      <Group id="front" translation="[70,0]">
-        <Rectangle width="420" height="630" color="0x222222FF"/>
-        <Label id="noArt" translation="[30,0]" width="360" height="630" horizAlign="center" vertAlign="center" wrap="true" color="0xF2EFE6FF"/>
-        <Poster id="poster" width="420" height="630" loadDisplayMode="scaleToZoom" loadWidth="420" loadHeight="630"/>
-        <Rectangle id="band" translation="[0,630]" width="420" height="70"/>
-        <Label id="bandMark" translation="[18,630]" height="70" vertAlign="center"/>
-        <Label id="bandStudio" translation="[66,630]" width="230" height="70" vertAlign="center"/>
-        <Poster id="bandVhs" uri="pkg:/images/vhs_logo.png" translation="[316,647]" width="86" height="36"/>
-        <Poster uri="pkg:/images/box_front_light.png" width="420" height="700"/>
-        <Poster id="wear" uri="pkg:/images/wear_front.png" width="420" height="700" opacity="0.12"/>
-      </Group>
+      <!-- only if painting fails: the poster, flat -->
+      <Poster id="plain" visible="false" loadDisplayMode="scaleToZoom"/>
     </Group>
 
     <Group id="backSide" visible="false" scaleRotateCenter="[300,450]">
       <Poster uri="pkg:/images/box_shadow_back.png" translation="[-48,-48]" width="696" height="996"/>
       <Rectangle id="backBg" width="600" height="900"/>
-      <Label id="backTag" translation="[36,28]" width="528" maxLines="1"/>
-      <Label id="backTitle" translation="[36,60]" width="528" wrap="true" maxLines="2"/>
-      <Poster id="still" translation="[36,190]" width="528" height="230" loadDisplayMode="scaleToZoom" loadWidth="1056" loadHeight="460"/>
-      <Label id="backSum" translation="[36,440]" width="528" wrap="true" lineSpacing="4"/>
-      <Label id="backCredits" translation="[36,762]" width="528" wrap="true" maxLines="2"/>
-      <Label id="backSpecs" translation="[36,820]" width="528" maxLines="1"/>
-      <Group id="ratingBox" translation="[36,846]"/>
-      <RichLine id="backScores" translation="[118,846]" width="300" height="44" fontKind="bold" size="21" shadow="0"/>
-      <Group id="barcode" translation="[430,840]"/>
+      <Group id="backFrame"/>
+      <Label id="backTag" translation="[40,34]" width="520" horizAlign="center" wrap="true" maxLines="2"/>
+      <Label id="backTitle" translation="[40,60]" width="520" horizAlign="center" wrap="true" maxLines="2"/>
+      <Poster id="backLogo" translation="[60,60]" width="480" height="104" loadDisplayMode="scaleToFit" loadWidth="960" loadHeight="208" visible="false"/>
+      <Group id="photo" translation="[30,190]">
+        <Rectangle width="540" height="250" color="0xF4F1EAFF"/>
+        <Poster id="still" translation="[7,7]" width="526" height="236" loadDisplayMode="scaleToZoom" loadWidth="1052" loadHeight="472"/>
+      </Group>
+      <Label id="backSum" translation="[40,460]" width="520" wrap="true" lineSpacing="4"/>
+      <!-- the credits, set tall and narrow as on real sleeves -->
+      <Group id="billing" translation="[40,668]" scale="[0.6,1]">
+        <Label id="backCredits" width="867" height="84" horizAlign="center" vertAlign="bottom" wrap="true" maxLines="2"/>
+      </Group>
+      <Rectangle id="billingRule" translation="[40,760]" width="520" height="2"/>
+      <Group id="ratingBox" translation="[40,774]"/>
+      <RichLine id="backScores" translation="[118,774]" width="300" height="44" fontKind="bold" size="21" shadow="0"/>
+      <Poster id="backVhs" uri="pkg:/images/vhs_logo.png" translation="[474,778]" width="86" height="36"/>
+      <Label id="backSpecs" translation="[40,820]" width="380" maxLines="1"/>
+      <Label id="finePrint" translation="[40,844]" width="380" wrap="true" maxLines="2" lineSpacing="0"/>
+      <Group id="barcode" translation="[426,826]"/>
       <Poster uri="pkg:/images/box_back_light.png" width="600" height="900"/>
       <Poster uri="pkg:/images/wear_back.png" width="600" height="900" opacity="0.10"/>
     </Group>
 
+    <Animation id="artIn" duration="0.2" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="boxArt.opacity"/>
+    </Animation>
+    <Timer id="paintWait" duration="8"/>
     <SequentialAnimation id="toBack">
       <Animation duration="0.16" easeFunction="inQuad">
-        <Vector2DFieldInterpolator id="squashFront" key="[0.0, 1.0]" keyValue="[[0.66,0.66],[0.0,0.66]]" fieldToInterp="frontSide.scale"/>
+        <Vector2DFieldInterpolator id="squashFront" key="[0.0, 1.0]" keyValue="[[1,1],[0.0,1]]" fieldToInterp="frontSide.scale"/>
       </Animation>
       <Animation duration="0.4" easeFunction="outCubic">
         <Vector2DFieldInterpolator id="growBack" key="[0.0, 1.0]" keyValue="[[0.0,0.72],[1.0,1.0]]" fieldToInterp="backSide.scale"/>
@@ -69,7 +72,7 @@
         <Vector2DFieldInterpolator id="moveBackIn" key="[0.0, 1.0]" keyValue="[[0,0],[0,0]]" fieldToInterp="backSide.translation"/>
       </Animation>
       <Animation duration="0.16" easeFunction="outQuad">
-        <Vector2DFieldInterpolator id="unsquashFront" key="[0.0, 1.0]" keyValue="[[0.0,0.66],[0.66,0.66]]" fieldToInterp="frontSide.scale"/>
+        <Vector2DFieldInterpolator id="unsquashFront" key="[0.0, 1.0]" keyValue="[[0.0,1],[1,1]]" fieldToInterp="frontSide.scale"/>
       </Animation>
     </SequentialAnimation>
   </children>
