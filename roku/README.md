@@ -86,6 +86,8 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   the VHS logo, the light, grain and wear on the box's cardboard and its shadow, the home-screen tile and the
   splash. It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
+  The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
+  web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
   They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`.

@@ -75,39 +75,26 @@
 
       <div class="vcr-stage">
         <div class="vcr" id="vcr" role="button" tabindex="0" aria-label="VCR. Tap to pick a movie.">
-          <div class="vcr-top"></div>
+          <!-- Picture layers shared with the Roku app (roku/tools/build_assets.py draws them) -->
+          <img class="vcr-shadow" src="img/vcr/vcr_shadow.png" alt="">
+          <img class="vcr-top" src="img/vcr/vcr_top.png" alt="">
           <div class="vcr-tray-clip" aria-hidden="true">
             <div class="vcr-tray" id="vcrTray">
-              <div class="vcr-cage">
-                <div class="vcr-tape">
-                  <div class="vcr-label">
-                    <span class="vcr-title" id="vcrTitle"></span>
-                    <span class="vcr-side"><span class="vcr-vert">STEREO<br>HI-FI</span><span class="vcr-logo">★</span></span>
-                  </div>
-                </div>
-              </div>
-              <div class="vcr-lid"></div>
+              <img src="img/vcr/vcr_tray.png" alt="">
+              <div class="vcr-label"><span class="vcr-title" id="vcrTitle"></span></div>
             </div>
           </div>
           <div class="vcr-front">
-            <div class="vcr-keys" aria-hidden="true">
-              <div class="vcr-tagrow"><span>POWER</span><span class="vcr-play">PLAY</span></div>
-              <div class="vcr-row"><span class="vcr-key lit">⏻</span><span class="vcr-key">◀◀</span><span class="vcr-key wide" id="vcrPlayKey">▶</span><span class="vcr-key">▶▶</span></div>
-              <div class="vcr-row"><span class="vcr-key">⏏</span><span class="vcr-key">■</span><span class="vcr-key wide">❚❚</span><span class="vcr-key">●</span></div>
-            </div>
-            <div class="vcr-brand">FLICK PICK<small>Video Cassette Recorder</small></div>
-            <div class="vcr-vfd">
-              <div class="vcr-vfd-left"><span class="vcr-rec" id="vcrRec"></span><span class="vcr-small">SP</span></div>
-              <div class="vcr-vfd-center">
-                <div class="vcr-small"><span id="vcrMode">STOP</span> <span class="vcr-dim" id="vcrCount">0000</span></div>
-                <div class="vcr-big" id="vcrBig">0000</div>
-              </div>
-              <div class="vcr-big vcr-clock" id="vcrClock">12:00</div>
-            </div>
+            <img class="vcr-panel" src="img/vcr/vcr_front.png" alt="">
+            <img class="vcr-key-down" id="vcrPlayKey" src="img/vcr/vcr_key_down.png" alt="">
+            <img class="vcr-rec" id="vcrRec" src="img/vcr/vcr_led.png" alt="">
+            <span class="vcr-small vcr-mode" id="vcrMode">STOP ■</span>
+            <span class="vcr-small vcr-dim vcr-count" id="vcrCount">CH01</span>
+            <span class="vcr-big vcr-main" id="vcrBig">0000</span>
+            <span class="vcr-big vcr-clock" id="vcrClock">12:00</span>
+            <img class="vcr-glass" src="img/vcr/vcr_glass.png" alt="">
             <div class="vcr-chans" id="vcrChans" aria-hidden="true"></div>
-            <div class="vcr-doors"></div>
           </div>
-          <div class="vcr-base" aria-hidden="true"><span>SP·LP·SLP SPEED</span><span>— TRACKING —</span></div>
         </div>
       </div>
       <button id="spinBtn" class="primary big">▶ Play</button>
