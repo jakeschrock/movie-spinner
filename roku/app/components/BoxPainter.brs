@@ -8,24 +8,30 @@ end sub
 sub paint()
     job = m.top.job
     t = CreateObject("roTimespan")
-    g = boxGeometry()
     fs = CreateObject("roFileSystem")
     for each old in job.drop
         fs.Delete(old)
     end for
+    path = "tmp:/rr_box_" + job.k + "_" + job.n.ToStr() + ".png"
+    ok = paintBox(job, path)
+    m.top.result = { k: job.k, n: job.n, uri: path, ok: ok, ms: t.TotalMilliseconds() }
+end sub
+
+function paintBox(job as Object, path as String) as Boolean
+    g = boxGeometry()
     reg = CreateObject("roFontRegistry")
     for each f in ["RR-Spine.ttf", "RR-Text.ttf", "RR-Text-Bold.ttf"]
         reg.Register("pkg:/fonts/" + f)
     end for
     m.reg = reg
     m.fonts = {}
+    ' roBitmap draws later than it's asked to, so every picture drawn from is kept until the box is saved
+    m.keep = []
 
     poster = fetchBitmap(job.posterUrl, "tmp:/rr_paint_poster.img")
     logo = fetchBitmap(job.logoUrl, "tmp:/rr_paint_logo.img")
     front = paintFront(job, g, poster)
     spine = paintSpine(job, g, logo)
-    poster = invalid
-    logo = invalid
 
     out = CreateObject("roBitmap", { width: g.size[0], height: g.size[1], AlphaEnable: true })
     out.Clear(0)
@@ -33,12 +39,12 @@ sub paint()
     paintColumns(out, spine, g.d, g, -g.d * g.sin, g.d * g.cos, g.sin, -g.cos)
     paintColumns(out, front, g.w, g, 0, 0, g.cos, g.sin)
     paintTop(out, g, job)
+    out.Finish()
     png = out.GetPng(0, 0, g.size[0], g.size[1])
-    path = "tmp:/rr_box_" + job.k + "_" + job.n.ToStr() + ".png"
-    ok = png <> invalid
-    if ok then ok = png.WriteFile(path)
-    m.top.result = { k: job.k, n: job.n, uri: path, ok: ok, ms: t.TotalMilliseconds() }
-end sub
+    m.keep = []
+    if png = invalid then return false
+    return png.WriteFile(path)
+end function
 
 ' ---------------------------------------------------------------- the faces, flat
 
@@ -63,8 +69,8 @@ function paintFront(job as Object, g as Object, poster as Object) as Object
         ch = 560 / sc
         r = CreateObject("roRegion", poster, Int((pw - cw) / 2), Int((ph - ch) / 2), Int(cw), Int(ch))
         r.SetScaleMode(1)
+        m.keep.push(r)
         bm.DrawScaledObject(14, 50, 372 / Int(cw), 560 / Int(ch), r, rgbaOf(job.fade, 255))
-        bm.Finish()
     else
         size = 54
         while size > 24 and font("spine", size).GetOneLineWidth(job.title, 9999) > 340
@@ -80,6 +86,7 @@ function paintFront(job as Object, g as Object, poster as Object) as Object
     textAt(bm, "STEREO", 384, 664, ink, "bold", 11, "r")
     overlay(bm, "pkg:/images/box_front_light.png", g.w, g.h, -1)
     overlay(bm, "pkg:/images/wear_front.png", g.w, g.h, -256 + job.wear)
+    bm.Finish()
     return bm
 end function
 
@@ -107,6 +114,7 @@ function paintSpine(job as Object, g as Object, logo as Object) as Object
         if 76 / lh < sc then sc = 76 / lh
         r = CreateObject("roRegion", logo, 0, 0, lw, lh)
         r.SetScaleMode(1)
+        m.keep.push(r)
         ' logos are made for dark backgrounds, so on a light sleeve they're printed in black, as on the phone
         tint = -1
         if job.light then tint = &hDB
@@ -119,12 +127,13 @@ function paintSpine(job as Object, g as Object, logo as Object) as Object
         textAt(tb, job.spineTitle, 232, 42, ink, "spine", size, "c")
     end if
     tb.Finish()
+    m.keep.push(tb)
     bm.DrawRotatedObject(97, 118, 270, tb)
-    bm.Finish()
 
     tinted(bm, "pkg:/images/vhs_logo.png", 17, 600, 76, 32, ink)
     textAt(bm, job.catNo, mid, 660, ink, "bold", 15, "c")
     overlay(bm, "pkg:/images/box_spine_light.png", g.d, g.h, -1)
+    bm.Finish()
     return bm
 end function
 
@@ -156,6 +165,8 @@ sub paintColumns(out as Object, face as Object, fw as Integer, g as Object, x0r 
     src.SetScaleMode(1)
     pre.DrawScaledObject(0, 0, wp / fw, 1.0, src)
     pre.Finish()
+    m.keep.push(src)
+    m.keep.push(pre)
     for x = Int(lo) to Int(hi + 0.999) - 1
         q = (x + 0.5 - g.ox) / g.dist
         u = (q * (z0r + g.dist) - (x0r - g.camX)) / (ex - q * ez)
@@ -164,10 +175,10 @@ sub paintColumns(out as Object, face as Object, fw as Integer, g as Object, x0r 
             yt = g.dist * g.eye / (zr + g.dist) + g.oy
             yb = g.dist * (g.h + g.eye) / (zr + g.dist) + g.oy
             col = CreateObject("roRegion", pre, Int(u * wp / fw), 0, 1, g.h)
+            m.keep.push(col)
             out.DrawScaledObject(x, Int(yt + 0.5), 1.0, (Int(yb + 0.5) - Int(yt + 0.5)) / g.h, col)
         end if
     end for
-    out.Finish() ' while pre is still here
 end sub
 
 ' The top of the box, facing up into the light: filled a column at a time, with its near edges lit
@@ -244,8 +255,9 @@ sub tinted(bm as Object, uri as String, x as Integer, y as Integer, w as Integer
     if src = invalid then return
     r = CreateObject("roRegion", src, 0, 0, src.GetWidth(), src.GetHeight())
     r.SetScaleMode(1)
+    m.keep.push(src)
+    m.keep.push(r)
     bm.DrawScaledObject(x, y, w / src.GetWidth(), h / src.GetHeight(), r, color)
-    bm.Finish() ' roBitmap draws later: finish while src is still here
 end sub
 
 ' A see-through picture laid over the whole face; tint's alpha sets how strongly
@@ -254,8 +266,9 @@ sub overlay(bm as Object, uri as String, w as Integer, h as Integer, tint as Int
     if src = invalid then return
     r = CreateObject("roRegion", src, 0, 0, src.GetWidth(), src.GetHeight())
     r.SetScaleMode(1)
+    m.keep.push(src)
+    m.keep.push(r)
     bm.DrawScaledObject(0, 0, w / src.GetWidth(), h / src.GetHeight(), r, tint)
-    bm.Finish()
 end sub
 
 function fetchBitmap(url as Dynamic, path as String) as Object
