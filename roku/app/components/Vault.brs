@@ -29,19 +29,19 @@ end sub
 ' ---------------------------------------------------------------- sizes
 
 function SPINE_W() as Integer
-    return 38
+    return 50
 end function
 
 function PITCH() as Integer
-    return 39
+    return 51
 end function
 
 function SHELF_H() as Integer
-    return 376
+    return 398
 end function
 
 function SPINE_FLOOR() as Integer ' where the tapes stand, from the top of their shelf
-    return 336
+    return 364
 end function
 
 function ROW_X() as Integer
@@ -49,7 +49,7 @@ function ROW_X() as Integer
 end function
 
 function PULL() as Integer
-    return 26
+    return 24
 end function
 
 ' ---------------------------------------------------------------- the shelves
@@ -156,7 +156,7 @@ sub onMovies()
         x = 0
         for each mv in sh.list
             d = design(mv)
-            if d.lean then x = x + 6
+            if d.lean then x = x + 8
             xs.push(x)
             x = x + PITCH()
         end for
@@ -194,7 +194,7 @@ sub buildShelf(shelf as Object, s as Integer)
     shelf.node = g
 
     ' the back of the bay, lit from above, darker where the shelf above shades it
-    bayTop = 58
+    bayTop = 50
     rrRect(g, "0x111A5CFF", 0, bayTop, 1920, SPINE_FLOOR() - bayTop)
     for i = 0 to 4
         low = rrRect(g, "0x000000FF", 0, SPINE_FLOOR() - 60 + i * 12, 1920, 12)
@@ -208,13 +208,13 @@ sub buildShelf(shelf as Object, s as Integer)
 
     ' the genre's sign, and how many tapes are on it
     name = UCase(shelf.name)
-    w = Len(name) * 16 + 36
-    shelf.signBg = rrRect(g, "0x111111FF", ROW_X(), 0, w, 50)
-    rrFrame(g, m.c.accent, ROW_X(), 0, w, 50, 3)
+    w = Len(name) * 15 + 30
+    shelf.signBg = rrRect(g, "0x111111FF", ROW_X(), 0, w, 44)
+    rrFrame(g, m.c.accent, ROW_X(), 0, w, 44, 3)
     shelf.signText = g.createChild("ShadowText")
-    shelf.signText.setFields({ text: name, size: 40, shadow: 0, color: m.c.accent, width: w, height: 50, horizAlign: "center", vertAlign: "center", translation: [ROW_X(), 1] })
+    shelf.signText.setFields({ text: name, size: 36, shadow: 0, color: m.c.accent, width: w, height: 44, horizAlign: "center", vertAlign: "center", translation: [ROW_X(), 1] })
     shelf.countText = g.createChild("ShadowText")
-    shelf.countText.setFields({ size: 36, color: m.c.muted, height: 50, vertAlign: "center", translation: [ROW_X() + w + 22, 1] })
+    shelf.countText.setFields({ size: 32, color: m.c.muted, height: 44, vertAlign: "center", translation: [ROW_X() + w + 20, 1] })
 
     ' the tapes, scrolled sideways
     shelf.row = g.createChild("Group")
@@ -277,7 +277,7 @@ sub buildNear(showingOnly as Boolean)
         else if near
             first = Int(shelf.off / PITCH())
             lo = first - 6
-            hi = first + 52
+            hi = first + 42
             for i = lo to hi
                 if i >= 0 and i < shelf.list.Count()
                     if not shelf.built.DoesExist(i.ToStr()) then shelf.built[i.ToStr()] = buildTape(shelf, s, i)
@@ -342,7 +342,7 @@ function design(mv as Object) as Object
     a = pair[0]
     b = accents[rrLongMod(h \ 32, 11)]
     if LCase(b) = LCase(a) then b = pair[1]
-    kinds = [["spine", 25, true], ["black", 21, true], ["bold", 22, false], ["italic", 23, false]]
+    kinds = [["spine", 32, true], ["black", 27, true], ["bold", 28, false], ["italic", 30, false]]
     kind = kinds[Int(rr() * 4)]
     layouts = ["band", "band", "rule", "stripes", "frame"]
     layout = layouts[Int(rr() * 5)]
@@ -350,10 +350,10 @@ function design(mv as Object) as Object
     d = {
         sleeve: rrColor(a), ink: rrColor(pair[1]), accent: rrColor(b), light: not isDark(a)
         bandInk: "0x111111FF", mark: mark, font: kind[0], size: kind[1], upper: kind[2]
-        layout: layout, h: 236 + Int(rr() * 4)
+        layout: layout, h: 280 + Int(rr() * 5)
         barcode: rr() < 0.45, barRot: rr() * 3 - 1.5
         dot: rr() < 0.3, dotColor: rrColor(dots[Int(rr() * 4)])
-        crease: rr() < 0.3, creaseY: 40 + Int(rr() * 130), creaseRot: rr() * 6 - 3
+        crease: rr() < 0.3, creaseY: 50 + Int(rr() * 160), creaseRot: rr() * 6 - 3
         lean: rrLongMod(h, 11) = 3
         catNo: (10000 + rrLongMod(h, 89999)).ToStr()
     }
@@ -415,26 +415,26 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     rrRect(t, d.sleeve, 0, 0, W, H)
 
     ' the studio's mark at the top, and the layout's printing around the title
-    top = 48
-    bottom = H - 58
+    top = 60
+    bottom = H - 72
     if d.layout = "band"
-        rrRect(t, d.accent, 0, 0, W, 42)
-        spineLabel(t, d.mark, "spine", 22, d.bandInk, 0, 3, W, 34)
+        rrRect(t, d.accent, 0, 0, W, 52)
+        spineLabel(t, d.mark, "spine", 28, d.bandInk, 0, 4, W, 44)
     else
-        spineLabel(t, d.mark, "spine", 22, d.ink, 0, 3, W, 34)
+        spineLabel(t, d.mark, "spine", 28, d.ink, 0, 4, W, 44)
         if d.layout = "rule"
-            for each y in [40, 45, bottom + 2, bottom + 7]
-                rrRect(t, d.accent, 0, y, W, 2)
+            for each y in [50, 56, bottom + 3, bottom + 9]
+                rrRect(t, d.accent, 0, y, W, 3)
             end for
-            top = 52
+            top = 64
         else if d.layout = "stripes"
-            for each y in [39, 43, 47, bottom + 1, bottom + 5, bottom + 9]
-                rrRect(t, d.accent, 0, y, W, 2)
+            for each y in [49, 54, 59, bottom + 2, bottom + 7, bottom + 12]
+                rrRect(t, d.accent, 0, y, W, 3)
             end for
-            top = 54
+            top = 66
         else if d.layout = "frame"
-            rrRect(t, d.accent, 3, top - 2, W - 6, bottom - top + 4)
-            rrRect(t, d.sleeve, 5, top, W - 10, bottom - top)
+            rrRect(t, d.accent, 4, top - 3, W - 8, bottom - top + 6)
+            rrRect(t, d.sleeve, 6, top - 1, W - 12, bottom - top + 2)
         end if
     end if
 
@@ -445,7 +445,7 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     tg.rotation = 1.5708
     text = mv.t
     if d.upper then text = UCase(text)
-    room = span - 10
+    room = span - 12
     size = d.size
     l = tg.createChild("Label")
     l.setFields({ font: font(d.font, size), text: text, color: d.ink })
@@ -456,7 +456,7 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
         ' squeezed too far: smaller letters instead
         if sc < 0.6
             size2 = Int(size * sc / 0.6)
-            if size2 < 13 then size2 = 13
+            if size2 < 16 then size2 = 16
             tw = tw * size2 / size
             size = size2
             l.font = font(d.font, size)
@@ -464,10 +464,10 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
             if sc > 1 then sc = 1
         end if
     end if
-    l.setFields({ width: tw + 2, height: W - 2, vertAlign: "center", horizAlign: "left", scale: [sc, 1], translation: [5 + (room - tw * sc) / 2, 0] })
+    l.setFields({ width: tw + 2, height: W - 2, vertAlign: "center", horizAlign: "left", scale: [sc, 1], translation: [6 + (room - tw * sc) / 2, 0] })
     if mv.lg <> "" and m.top.serverUri <> ""
         p = tg.createChild("Poster")
-        p.setFields({ translation: [4, 4], width: span - 8, height: W - 10, loadDisplayMode: "scaleToFit", loadWidth: 128, loadHeight: 28, opacity: 0 })
+        p.setFields({ translation: [5, 5], width: span - 10, height: W - 12, loadDisplayMode: "scaleToFit", loadWidth: 160, loadHeight: 40, opacity: 0 })
         ' logos are made for dark backgrounds, so on a light sleeve they're printed in black, as on the phone
         p.id = "lg" + t.id
         if d.light then p.blendColor = "0x000000FF"
@@ -478,41 +478,42 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
 
     ' the foot: rating, VHS, catalog number
     rating = spineRating(mv.r)
-    rw = Len(rating) * 7 + 8
-    rrRect(t, d.ink, (W - rw) / 2, H - 52, rw, 16)
-    rrRect(t, d.sleeve, (W - rw) / 2 + 1, H - 51, rw - 2, 14)
-    spineLabel(t, rating, "bold", 11, d.ink, 0, H - 52, W, 16)
+    rw = Len(rating) * 9 + 10
+    if rw > W - 4 then rw = W - 4
+    rrRect(t, d.ink, (W - rw) / 2, H - 66, rw, 20)
+    rrRect(t, d.sleeve, (W - rw) / 2 + 1, H - 65, rw - 2, 18)
+    spineLabel(t, rating, "bold", 14, d.ink, 0, H - 66, W, 20)
     v = t.createChild("Poster")
-    v.setFields({ uri: "pkg:/images/vhs_logo.png", translation: [4, H - 32], width: W - 8, height: 13, blendColor: d.ink })
-    cat = spineLabel(t, d.catNo, "text", 9, d.ink, 0, H - 17, W, 11)
+    v.setFields({ uri: "pkg:/images/vhs_logo.png", translation: [5, H - 42], width: W - 10, height: 17, blendColor: d.ink })
+    cat = spineLabel(t, d.catNo, "text", 11, d.ink, 0, H - 22, W, 14)
     cat.opacity = 0.8
 
     ' shelf light and the card's shading
     sh = t.createChild("Poster")
     sh.setFields({ uri: "pkg:/images/box_spine_light.png", width: W, height: H, opacity: 0.55 })
     if d.crease
-        c = rrRect(t, "0xFFFAEBFF", -2, d.creaseY, W + 4, 2)
+        c = rrRect(t, "0xFFFAEBFF", -2, d.creaseY, W + 4, 3)
         c.setFields({ opacity: 0.3, rotation: d.creaseRot * 0.01745, scaleRotateCenter: [W / 2 + 2, 1] })
     end if
 
     ' store stickers: a price barcode, a colored dot, NEW RELEASE on new arrivals
     if d.barcode
         bc = t.createChild("Group")
-        bc.setFields({ translation: [3, H - 20], rotation: d.barRot * 0.01745, scaleRotateCenter: [16, 8] })
-        rrRect(bc, "0xFBFAF5FF", 0, 0, W - 6, 17)
-        x = 3
-        for each bw in [1, 2, 1, 3, 1, 1, 2, 1, 3, 1]
-            if x + bw <= W - 9 then rrRect(bc, "0x111111FF", x, 3, bw, 11)
+        bc.setFields({ translation: [4, H - 26], rotation: d.barRot * 0.01745, scaleRotateCenter: [21, 11] })
+        rrRect(bc, "0xFBFAF5FF", 0, 0, W - 8, 22)
+        x = 4
+        for each bw in [1, 2, 1, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1]
+            if x + bw <= W - 12 then rrRect(bc, "0x111111FF", x, 4, bw, 14)
             x = x + bw + 2
         end for
     end if
-    if d.dot then spineLabel(t, "●", "spine", 14, d.dotColor, W - 15, 2, 14, 16)
+    if d.dot then spineLabel(t, "●", "spine", 18, d.dotColor, W - 20, 3, 18, 20)
     if isNew(mv)
         nw = t.createChild("Group")
-        nw.setFields({ translation: [-1, 5], rotation: 0.026, scaleRotateCenter: [20, 15] })
-        rrRect(nw, "0xFF5A1FFF", 0, 0, W + 2, 30)
-        spineLabel(nw, "NEW", "black", 10, "0x111111FF", 0, 2, W + 2, 13)
-        spineLabel(nw, "RELEASE", "black", 8, "0x111111FF", 0, 15, W + 2, 12)
+        nw.setFields({ translation: [-1, 6], rotation: 0.026, scaleRotateCenter: [26, 19] })
+        rrRect(nw, "0xFF5A1FFF", 0, 0, W + 2, 38)
+        spineLabel(nw, "NEW", "black", 13, "0x111111FF", 0, 3, W + 2, 16)
+        spineLabel(nw, "RELEASE", "black", 10, "0x111111FF", 0, 20, W + 2, 14)
     end if
     if mv.w
         seen = rrRect(t, "0x000000FF", 0, 0, W, H)
@@ -530,7 +531,7 @@ end function
 function tapePos(shelf as Object, i as Integer, up as Boolean) as Object
     d = design(shelf.list[i])
     x = shelf.xs[i]
-    if d.lean then x = x + 3
+    if d.lean then x = x + 4
     y = SPINE_FLOOR() - d.h
     if up then y = y - PULL()
     return [x, y]
@@ -555,7 +556,7 @@ end sub
 
 ' The movie's title logo from Plex, see-through, small enough for a spine
 function logoUrl(mv as Object) as String
-    q = "width=128&height=28&format=png&url=" + rrEscape(mv.lg)
+    q = "width=160&height=40&format=png&url=" + rrEscape(mv.lg)
     return m.top.serverUri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.top.token)
 end function
 

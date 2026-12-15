@@ -5,7 +5,8 @@ sub init()
     for each id in ["frontSide", "backSide", "boxArt", "boxShadow", "painted", "plain", "artIn", "paintWait",
         "backBg", "backFrame", "backTag", "backTitle", "backLogo", "photo", "still", "backSum", "backCredits",
         "billingRule", "ratingBox", "backScores", "backVhs", "backSpecs", "finePrint", "barcode", "toBack", "toFront",
-        "squashFront", "unsquashFront", "growBack", "shrinkBack", "moveBackOut", "moveBackIn"]
+        "squashFront", "unsquashFront", "growBack", "shrinkBack", "moveBackOut", "moveBackIn",
+        "backShadowPic", "backLightPic", "backWearPic"]
         m[id] = m.top.findNode(id)
     end for
 
@@ -33,6 +34,7 @@ sub init()
     m.toFront.observeField("state", "onToFrontState")
     m.silent = false
     m.stillOk = false
+    m.stillFailed = false
     m.logoOk = false
     m.body = "0xEBE7DCFF"
     m.light = false
@@ -60,6 +62,7 @@ sub showFrontNow()
     m.toBack.control = "stop"
     m.toFront.control = "stop"
     m.backSide.visible = false
+    unloadBack()
     fs = m.top.frontScale
     m.frontSide.scale = [fs, fs]
     if m.top.side <> "front"
@@ -78,6 +81,7 @@ sub onSide()
         m.toFront.control = "stop"
         m.backSide.scale = [0.0, 0.72]
         m.backSide.translation = start
+        loadBack()
         m.backSide.visible = true
         m.growBack.keyValue = [[0.0, 0.72], [1.0, 1.0]]
         m.moveBackOut.keyValue = [start, [target[0], target[1]]]
@@ -97,7 +101,28 @@ sub onSide()
 end sub
 
 sub onToFrontState()
-    if m.toFront.state = "stopped" and m.top.side = "front" then m.backSide.visible = false
+    if m.toFront.state = "stopped" and m.top.side = "front"
+        m.backSide.visible = false
+        unloadBack()
+    end if
+end sub
+
+' The back's pictures (cardboard light and wear, its shadow, the still from the film) take about 10 MB of the
+' TV's picture memory, so they're loaded only while the box is turned over
+sub loadBack()
+    m.backShadowPic.uri = "pkg:/images/box_shadow_back.png"
+    m.backLightPic.uri = "pkg:/images/box_back_light.png"
+    m.backWearPic.uri = "pkg:/images/wear_back.png"
+    if m.still.uri <> m.top.stillUri then m.still.uri = m.top.stillUri
+end sub
+
+sub unloadBack()
+    m.backShadowPic.uri = ""
+    m.backLightPic.uri = ""
+    m.backWearPic.uri = ""
+    m.still.uri = ""
+    m.stillOk = false
+    layoutBack()
 end sub
 
 ' Small seeded random numbers, so a movie's box looks the same every time
@@ -238,8 +263,9 @@ sub layoutBack()
     else
         y = y + 144
     end if
-    if m.stillOk and m.top.stillUri <> ""
-        m.photo.visible = true
+    ' the still's place is kept while it loads, so the story doesn't jump
+    if m.top.stillUri <> "" and not m.stillFailed
+        m.photo.visible = m.stillOk
         m.photo.translation = [30, y]
         y = y + 272
     else
@@ -252,8 +278,9 @@ sub layoutBack()
     m.backSum.maxLines = Int(room / 32)
 end sub
 
+' The flat poster is only for when painting the box fails or runs long, so it loads only then
 sub onPoster()
-    m.plain.uri = m.top.posterUri
+    m.plain.uri = ""
 end sub
 
 ' ---------------------------------------------------------------- the painted front
@@ -262,6 +289,7 @@ end sub
 sub showBox(job as Object)
     m.boxArt.opacity = 0
     m.plain.visible = false
+    m.plain.uri = ""
     m.wantK = job.k
     uri = m.boxes[job.k]
     if uri <> invalid
@@ -304,6 +332,7 @@ end sub
 sub showPainted(uri as String)
     m.paintWait.control = "stop"
     m.plain.visible = false
+    m.plain.uri = ""
     if m.painted.uri = uri and m.painted.loadStatus = "ready"
         m.boxArt.opacity = 1
     else
@@ -320,17 +349,23 @@ end sub
 ' Painting is taking too long (or failed): show the poster flat for now
 sub onPaintWait()
     if m.boxArt.opacity > 0 then return
+    m.plain.uri = m.top.posterUri
     m.plain.visible = true
 end sub
 
 sub onStill()
     m.stillOk = false
-    m.still.uri = m.top.stillUri
+    m.stillFailed = false
+    m.still.uri = ""
+    if m.backSide.visible then m.still.uri = m.top.stillUri
     layoutBack()
 end sub
 
 sub onStillStatus()
-    m.stillOk = m.still.loadStatus = "ready"
+    if m.still.uri = "" then return
+    st = m.still.loadStatus
+    m.stillOk = st = "ready"
+    if st = "failed" then m.stillFailed = true
     layoutBack()
 end sub
 

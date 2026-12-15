@@ -27,7 +27,8 @@
     </Group>
 
     <Group id="backSide" visible="false" scaleRotateCenter="[300,450]">
-      <Poster uri="pkg:/images/box_shadow_back.png" translation="[-48,-48]" width="696" height="996"/>
+      <!-- the back's pictures load only while it's turned over (see loadBack) -->
+      <Poster id="backShadowPic" translation="[-48,-48]" width="696" height="996"/>
       <Rectangle id="backBg" width="600" height="900"/>
       <Group id="backFrame"/>
       <Label id="backTag" translation="[40,34]" width="520" horizAlign="center" wrap="true" maxLines="2"/>
@@ -49,8 +50,8 @@
       <Label id="backSpecs" translation="[40,820]" width="380" maxLines="1"/>
       <Label id="finePrint" translation="[40,844]" width="380" wrap="true" maxLines="2" lineSpacing="0"/>
       <Group id="barcode" translation="[426,826]"/>
-      <Poster uri="pkg:/images/box_back_light.png" width="600" height="900"/>
-      <Poster uri="pkg:/images/wear_back.png" width="600" height="900" opacity="0.10"/>
+      <Poster id="backLightPic" width="600" height="900"/>
+      <Poster id="backWearPic" width="600" height="900" opacity="0.10"/>
     </Group>
 
     <Animation id="artIn" duration="0.2" easeFunction="linear">

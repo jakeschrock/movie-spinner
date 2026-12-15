@@ -20,22 +20,22 @@
   <children>
     <Rectangle width="1920" height="1080" color="0x1A2BB4FF"/>
     <!-- two shelves at a time; solid panels above and below keep the rest out of sight -->
-    <Group id="view" translation="[0,164]">
+    <Group id="view" translation="[0,146]">
       <Group id="stack"/>
     </Group>
-    <Rectangle width="1920" height="164" color="0x1A2BB4FF"/>
-    <Rectangle translation="[0,916]" width="1920" height="164" color="0x1A2BB4FF"/>
-    <ShadowText translation="[96,44]" size="104" shadow="5" text="THE VAULT"/>
-    <ShadowText id="tally" translation="[1224,50]" width="600" horizAlign="right" size="64" shadow="4"/>
-    <ShadowText translation="[424,124]" width="1400" horizAlign="right" size="32" color="0xC9D0FFFF"
+    <Rectangle width="1920" height="146" color="0x1A2BB4FF"/>
+    <Rectangle translation="[0,942]" width="1920" height="138" color="0x1A2BB4FF"/>
+    <ShadowText translation="[96,30]" size="96" shadow="5" text="THE VAULT"/>
+    <ShadowText id="tally" translation="[1224,36]" width="600" horizAlign="right" size="60" shadow="4"/>
+    <ShadowText translation="[424,106]" width="1400" horizAlign="right" size="30" color="0xC9D0FFFF"
       text="▲▼ SHELVES   ◀▶ BROWSE   ◀◀ ▶▶ JUMP   OK TAKE IT OUT   BACK TO SETUP"/>
 
     <ShadowText id="empty" translation="[0,480]" width="1920" horizAlign="center" size="48" color="0xC9D0FFFF" visible="false"
       text="NO TAPES ON THE SHELVES YET"/>
 
     <!-- the focused tape -->
-    <ShadowText id="vTitle" translation="[96,930]" width="1728" size="64" shadow="4" color="0xFFE14DFF"/>
-    <RichLine id="vMeta" translation="[96,1002]" width="1728" size="40" color="0xC9D0FFFF"/>
+    <ShadowText id="vTitle" translation="[96,950]" width="1728" size="58" shadow="4" color="0xFFE14DFF"/>
+    <RichLine id="vMeta" translation="[96,1014]" width="1728" size="38" color="0xC9D0FFFF"/>
 
     <!-- fades the Vault in and out: one plain rectangle (fading the whole Vault blacks out the TV) -->
     <Rectangle id="cover" width="1920" height="1080" color="0x1A2BB4FF" opacity="0"/>
