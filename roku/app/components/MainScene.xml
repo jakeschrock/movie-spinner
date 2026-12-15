@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Rental Roulette's one screen, 1920 x 1080: the spin setup on the left, the VCR on the right.
-     After a pick, the VHS box and its buttons take the left side. -->
+     After a pick, the VHS box takes the left side at full size, the movie's details and buttons sit beside it,
+     and the VCR steps aside to the bottom right with the tape still in its tray. -->
 <component name="MainScene" extends="Scene">
   <interface>
     <field id="exitApp" type="boolean" value="false"/>
@@ -17,23 +18,34 @@
     <!-- the spin setup -->
     <Group id="setup" translation="[96,196]">
       <ShadowText size="46" color="0xFFB347FF" text="— SPIN SETUP —"/>
-      <OsdMenu id="rows" translation="[0,66]" style="rows" width="560" rowHeight="70" titleWidth="196" size="48"/>
-      <ShadowText id="countLine" translation="[16,428]" width="540" size="40" wrap="true" maxLines="2"/>
+      <OsdMenu id="rows" translation="[0,66]" style="rows" width="600" rowHeight="70" titleWidth="180" size="48" valueSize="42"/>
+      <ShadowText id="countLine" translation="[16,428]" width="584" size="40" wrap="true" maxLines="2"/>
       <OsdMenu id="playBtn" translation="[0,530]" style="buttons" width="420" rowHeight="108" size="80"/>
-      <ShadowText id="hint" translation="[16,676]" width="560" size="34" color="0xC9D0FFFF" text="▲▼ CHOOSE   ◀▶ CHANGE   * OPTIONS"/>
+      <ShadowText id="hint" translation="[16,676]" width="600" size="34" color="0xC9D0FFFF" text="▲▼ CHOOSE   ◀▶ CHANGE   OK LIST   ✱ OPTIONS"/>
     </Group>
 
+    <!-- 1106 wide at full size; after a pick it shrinks to 0.62 and moves to the bottom right -->
     <Vcr id="vcr" translation="[720,520]"/>
-    <ShadowText id="stageTitle" translation="[720,880]" width="1100" horizAlign="center" size="60" maxLines="1"/>
-    <RichLine id="stageMeta" translation="[720,948]" width="1100" horizAlign="center" size="40" color="0xC9D0FFFF"/>
+    <Group id="stage">
+      <RichLine id="stageMeta" translation="[720,948]" width="1100" horizAlign="center" size="40" color="0xC9D0FFFF"/>
+    </Group>
+
+    <!-- the pick: its title, details, story and what to do with it, beside the box -->
+    <Group id="info" translation="[660,196]" visible="false" opacity="0">
+      <ShadowText id="infoTitle" width="1164" size="84" shadow="5" wrap="true" maxLines="2"/>
+      <RichLine id="infoMeta" width="1164" size="40" color="0xC9D0FFFF"/>
+      <ShadowText id="infoEnds" width="1164" size="40" color="0xFFE14DFF"/>
+      <ShadowText id="infoPlot" width="1164" size="38" wrap="true" lineSpacing="4"/>
+      <OsdMenu id="actions" translation="[0,424]" style="buttons" width="440" rowHeight="64" gap="14" size="44"/>
+      <ShadowText id="pickHint" translation="[0,772]" width="1164" size="34" color="0xC9D0FFFF"/>
+    </Group>
 
     <!-- dims the rest while you read the back of the box -->
     <Rectangle id="dim" width="1920" height="1080" color="0x000000FF" opacity="0.55" visible="false"/>
 
-    <!-- the pick: its VHS box, and what to do with it -->
+    <!-- the pick's VHS box -->
     <Group id="picked" visible="false">
       <VhsBox id="vhs"/>
-      <OsdMenu id="actions" translation="[110,664]" style="buttons" width="470" rowHeight="64" gap="16" size="44"/>
     </Group>
 
     <!-- linking your Plex account -->
@@ -51,7 +63,14 @@
       <ShadowText id="signinStatus" translation="[400,816]" width="1120" horizAlign="center" size="40" color="0xC9D0FFFF" wrap="true" maxLines="2"/>
     </Group>
 
-    <!-- a pop-up list: options, choosing a server, resume -->
+    <!-- the tape goes in: the screen fades to black with the VCR's PLAY on it, and the movie starts over it
+         (the player is put in just above this) -->
+    <Group id="blackout" visible="false" opacity="0">
+      <Rectangle width="1920" height="1080" color="0x000000FF"/>
+      <ShadowText id="playOsd" translation="[96,60]" size="80" shadow="4" text="PLAY ▶"/>
+    </Group>
+
+    <!-- a pop-up list: options, choosing a server, resume, a setup row's choices, subtitles -->
     <Group id="overlay" visible="false">
       <Rectangle width="1920" height="1080" color="0x000000FF" opacity="0.6"/>
       <Group id="panel"/>
@@ -73,6 +92,7 @@
     <Timer id="pinTimer" repeat="true" duration="3"/>
     <Timer id="toastTimer" repeat="false" duration="3"/>
     <Timer id="timelineTimer" repeat="true" duration="10"/>
+    <Timer id="blackTimer" repeat="false" duration="0.6"/>
 
     <Animation id="pickedIn" duration="0.5" easeFunction="outCubic">
       <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[-680,0],[0,0]]" fieldToInterp="picked.translation"/>
@@ -82,6 +102,32 @@
     </Animation>
     <Animation id="setupIn" duration="0.35" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="setup.opacity"/>
+    </Animation>
+    <Animation id="infoIn" duration="0.4" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="info.opacity"/>
+    </Animation>
+    <Animation id="infoOut" duration="0.25" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="info.opacity"/>
+    </Animation>
+    <Animation id="stageIn" duration="0.35" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="stage.opacity"/>
+    </Animation>
+    <Animation id="stageOut" duration="0.25" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="stage.opacity"/>
+    </Animation>
+    <Animation id="vcrAside" duration="0.5" easeFunction="outCubic">
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[720,520],[1138,728]]" fieldToInterp="vcr.translation"/>
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1.0,1.0],[0.62,0.62]]" fieldToInterp="vcr.scale"/>
+    </Animation>
+    <Animation id="vcrHome" duration="0.45" easeFunction="inOutCubic">
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1138,728],[720,520]]" fieldToInterp="vcr.translation"/>
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[0.62,0.62],[1.0,1.0]]" fieldToInterp="vcr.scale"/>
+    </Animation>
+    <Animation id="toBlack" duration="0.7" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="blackout.opacity"/>
+    </Animation>
+    <Animation id="fromBlack" duration="0.5" easeFunction="linear">
+      <FloatFieldInterpolator id="fromBlackFade" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="blackout.opacity"/>
     </Animation>
   </children>
 </component>

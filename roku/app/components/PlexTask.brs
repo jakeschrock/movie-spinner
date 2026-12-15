@@ -22,6 +22,8 @@ sub runTask()
         r = movies(p)
     else if kind = "details"
         r = details(p)
+    else if kind = "setStream"
+        r = setStream(p)
     else if kind = "ping"
         r = ping(p)
     else
@@ -69,7 +71,8 @@ end function
 function request(method as String, url as String, headers as Object, timeoutMs as Integer) as Object
     port = CreateObject("roMessagePort")
     ut = newTransfer(url, headers, port)
-    if method = "POST"
+    if method = "POST" or method = "PUT"
+        if method = "PUT" then ut.SetRequest("PUT")
         started = ut.AsyncPostFromString("")
     else
         started = ut.AsyncGetToString()
@@ -371,15 +374,19 @@ function details(p as Object) as Object
     part = parts[0]
     out = {
         ok: true
+        key: p.key
         duration: Int(num0(md["duration"]))
         viewOffset: Int(num0(md["viewOffset"]))
         container: LCase(str0(part["container"]))
         partKey: str0(part["key"])
+        partId: str0(part["id"])
         videoCodec: LCase(str0(media["videoCodec"]))
         audioCodec: LCase(str0(media["audioCodec"]))
         videoProfile: LCase(str0(media["videoProfile"]))
         audioIndex: 0
         subtitles: false
+        audio: []
+        subs: []
     }
     if out.container = "" then out.container = LCase(str0(media["container"]))
     n = -1
@@ -391,11 +398,37 @@ function details(p as Object) as Object
                 out.audioCodec = LCase(str0(st["codec"]))
                 out.audioIndex = n
             end if
+            out.audio.push({ id: str0(st["id"]), name: streamName(st), sel: isTrue(st["selected"]) })
         else if kind = 3
             if isTrue(st["selected"]) then out.subtitles = true
+            out.subs.push({ id: str0(st["id"]), name: streamName(st), sel: isTrue(st["selected"]) })
         end if
     end for
     return out
+end function
+
+' "English (AC3 5.1)", "English (SRT) · Commentary": the language and format, and the track's own
+' title when it's a short name (not a release's file name)
+function streamName(st as Object) as String
+    name = ""
+    for each key in ["displayTitle", "language"]
+        if name = "" then name = str0(st[key])
+    end for
+    if name = "" then name = "Track " + str0(st["index"])
+    t = str0(st["title"])
+    if t <> "" and Len(t) <= 28 and Instr(1, t, ".") = 0 and Instr(1, LCase(name), LCase(t)) = 0
+        name = name + " · " + t
+    end if
+    return name
+end function
+
+' Choose a sound track or subtitles for this movie in Plex (subtitle id 0 = none), the same choice
+' Plex's own apps make; playing then follows it
+function setStream(p as Object) as Object
+    q = "allParts=1&" + p.which + "StreamID=" + p.id
+    res = request("PUT", p.uri + "/library/parts/" + p.partId + "?" + q, plexHeaders(p, p.token), 15000)
+    if res.code < 200 or res.code >= 300 then return failed(res, "Couldn’t change that in Plex")
+    return { ok: true, which: p.which, id: p.id }
 end function
 
 ' Fire-and-forget calls: playback reports, marking watched, ending a conversion

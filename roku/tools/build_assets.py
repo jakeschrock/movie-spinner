@@ -106,6 +106,10 @@ PIXEL_GLYPHS = {
     0x25BC: ('rr_down', 120, [  # ▼
         'XXXXXXXX', '.XXXXXX.', '.XXXXXX.', '..XXXX..',
         '..XXXX..', '...XX...', '...XX...']),
+    0x2016: ('rr_pause', 80, ['XX..XX'] * 11),  # ‖ (after ▶, the remote's play/pause key)
+    0x2731: ('rr_options', 80, [  # ✱ (the remote's options key)
+        '....X....', '.X..X..X.', '..X.X.X..', '...XXX...', 'XXXXXXXXX',
+        '...XXX...', '..X.X.X..', '.X..X..X.', '....X....']),
 }
 
 
@@ -216,7 +220,7 @@ def build_fonts():
     build_lato()
     note = ('\n\nRental Roulette changes: {}. The changed font is renamed "{}" as this license asks.\n')
     for lic, what, name in [
-        ('VT323-OFL.txt', 'added VCR symbols (play, rewind, stop, eject, dot, ring, star, arrows) drawn as pixels', 'Rental Roulette VCR'),
+        ('VT323-OFL.txt', 'added VCR symbols (play, rewind, stop, eject, dot, ring, star, arrows, pause, options) drawn as pixels', 'Rental Roulette VCR'),
         ('Anton-OFL.txt', 'added a star, a dot and a four-point star', 'Rental Roulette Spine'),
         ('Lato-OFL.txt', 'kept only Western European letters and punctuation', 'Rental Roulette Text'),
     ]:

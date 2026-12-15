@@ -8,33 +8,41 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 
 ## What it does
 - **Spin setup** (left side): Show (All movies / Haven't seen), Genre, Length, Decade and Rotten Tomatoes score.
-  Only choices that some movie has are offered, same as the phone.
+  Each choice says how many movies it has ("HORROR · 42"), and only choices that some movie has are offered,
+  same as the phone. OK on a row opens all its choices in a list. Each TV remembers its Show choice.
 - **PLAY**: the VCR searches through titles on its green display, slows down, and pops up the pick's tape.
-  Its VHS box slides in. Each movie gets the same sleeve colors as on the phone.
-- **Watch now** plays the movie. If you stopped partway before, it asks whether to resume.
-  It tells Plex how far you got, so Plex can resume it later and mark it watched when you finish.
+  Its VHS box slides in at full size, with the title, details, when it would end ("ENDS AROUND 9:02 PM") and
+  the story beside it, and the VCR steps aside with the tape still in its tray. Each movie gets the same sleeve
+  colors as on the phone.
+- **Watch now**: the tape goes in, the VCR says PLAY, the screen fades to black and the movie starts. If you
+  stopped partway before, it asks whether to resume (with when each would end). It tells Plex how far you got,
+  so Plex can resume it later and mark it watched when you finish.
 - **Read the back** turns the box over: tagline, story, cast, specs and scores.
-- **Spin again** and **Change setup** do what they say.
-- **✱ (Options)**: reload movies, sound on/off, switch Plex server, sign out.
+- **Spin again** won't give you a tape you've already had out tonight (while there are others).
+  **◀** brings back the tape before (round to the newest after the first). **Change setup** does what it says.
+- **✱ (Options)**: subtitles and sound track for the pick, reload movies, VCR sounds on/off, switch Plex server,
+  sign out. While a movie plays, ✱ pauses it and offers subtitles and sound track; choosing one saves it in
+  Plex (Plex's own apps use the same choice) and picks up where you were.
 - The movie list reloads every 5 minutes while you're choosing, so new movies show up.
 
 ### Remote
 | Key | On the setup | With a pick |
 | --- | --- | --- |
 | ▲ ▼ | Move between rows and PLAY | Move between buttons |
-| ◀ ▶ | Change the row's choice | ▶ reads the back |
-| OK | Change the choice / press PLAY | Press the button |
+| ◀ ▶ | Change the row's choice | ▶ reads the back, ◀ the tape before |
+| OK | All the row's choices / press PLAY | Press the button |
 | ▶‖ | Spin | Watch now |
 | ◀◀ | | Spin again |
 | Back | Back to PLAY, then exit | Back to the setup |
 | ✱ | Options | Options |
 
-While a movie plays, the remote works as usual (pause, skip), and Back stops it.
+While a movie plays, the remote works as usual (pause, skip), ✱ offers subtitles and sound track, and Back
+stops it. While the tape loads, Back calls it off.
 
 ## Playing
 The TV plays your file straight from the server when it can (MKV or MP4 with H.264, HEVC, VP9 or AV1 video,
-and AAC, AC3, EAC3, MP3, FLAC or Opus sound). Otherwise Plex converts it on the fly, and so does a movie where
-you picked subtitles in Plex: they're burned into the picture. If the TV can't play a file as is, the app
+and AAC, AC3, EAC3, MP3, FLAC or Opus sound). Otherwise Plex converts it on the fly, and so does a movie with
+subtitles on (picked here or in Plex): they're burned into the picture. If the TV can't play a file as is, the app
 switches to Plex's conversion and picks up where it stopped.
 
 ## Install it (once)

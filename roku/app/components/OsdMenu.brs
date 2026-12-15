@@ -19,8 +19,10 @@ sub rebuild()
             row.hl = rrRect(g, m.c.white, 0, 0, w, h - 8)
             row.title = g.createChild("RichLine")
             row.title.setFields({ size: m.top.size, height: h - 8, translation: [16, 0], text: it.title })
+            vs = m.top.valueSize
+            if vs <= 0 then vs = m.top.size
             row.value = g.createChild("ShadowText")
-            row.value.setFields({ size: m.top.size, height: h - 8, vertAlign: "center", translation: [m.top.titleWidth, 0] })
+            row.value.setFields({ size: vs, width: w - m.top.titleWidth - 8, height: h - 8, vertAlign: "center", translation: [m.top.titleWidth, 0] })
         else
             row.shade = rrRect(g, m.c.shadow, 6, 6, w, h)
             row.fill = rrRect(g, m.c.accent, 0, 0, w, h)

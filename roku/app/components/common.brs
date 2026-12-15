@@ -94,7 +94,13 @@ function rrTimecode(ms as Dynamic) as String
 end function
 
 function rrClock(withAmPm as Boolean) as String
+    return rrClockIn(0, withAmPm)
+end function
+
+' The time on the clock this many seconds from now: "9:02 PM"
+function rrClockIn(secs as Integer, withAmPm as Boolean) as String
     d = CreateObject("roDateTime")
+    if secs <> 0 then d.FromSeconds(d.AsSeconds() + secs)
     d.ToLocalTime()
     h = d.GetHours()
     hh = h mod 12

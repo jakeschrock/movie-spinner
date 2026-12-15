@@ -16,12 +16,20 @@ sub init()
     m.countLine = m.top.findNode("countLine")
     m.playBtn = m.top.findNode("playBtn")
     m.vcr = m.top.findNode("vcr")
-    m.stageTitle = m.top.findNode("stageTitle")
+    m.stage = m.top.findNode("stage")
     m.stageMeta = m.top.findNode("stageMeta")
+    m.info = m.top.findNode("info")
+    m.infoTitle = m.top.findNode("infoTitle")
+    m.infoMeta = m.top.findNode("infoMeta")
+    m.infoEnds = m.top.findNode("infoEnds")
+    m.infoPlot = m.top.findNode("infoPlot")
+    m.pickHint = m.top.findNode("pickHint")
     m.dim = m.top.findNode("dim")
     m.picked = m.top.findNode("picked")
     m.vhs = m.top.findNode("vhs")
     m.actions = m.top.findNode("actions")
+    m.blackout = m.top.findNode("blackout")
+    m.playOsd = m.top.findNode("playOsd")
     m.overlay = m.top.findNode("overlay")
     m.panel = m.top.findNode("panel")
     m.signin = m.top.findNode("signin")
@@ -36,9 +44,19 @@ sub init()
     m.pinTimer = m.top.findNode("pinTimer")
     m.toastTimer = m.top.findNode("toastTimer")
     m.timelineTimer = m.top.findNode("timelineTimer")
+    m.blackTimer = m.top.findNode("blackTimer")
     m.pickedIn = m.top.findNode("pickedIn")
     m.pickedOut = m.top.findNode("pickedOut")
     m.setupIn = m.top.findNode("setupIn")
+    m.infoIn = m.top.findNode("infoIn")
+    m.infoOut = m.top.findNode("infoOut")
+    m.stageIn = m.top.findNode("stageIn")
+    m.stageOut = m.top.findNode("stageOut")
+    m.vcrAside = m.top.findNode("vcrAside")
+    m.vcrHome = m.top.findNode("vcrHome")
+    m.toBlack = m.top.findNode("toBlack")
+    m.fromBlack = m.top.findNode("fromBlack")
+    m.fromBlackFade = m.top.findNode("fromBlackFade")
     rrFrame(m.top.findNode("signinFrame"), m.c.white, 360, 224, 1200, 700, 4)
 
     ' saved on this Roku
@@ -59,6 +77,7 @@ sub init()
     m.loading = false
     m.loadError = ""
     m.filter = { show: "all", genre: "", length: "", decade: "", rt: "" }
+    if m.reg.Read("show") = "unwatched" then m.filter.show = "unwatched" ' this TV remembers Show
     m.rowIds = ["show", "genre", "length", "decade", "rt"]
     m.rowIndex = 0
     m.area = "play"
@@ -66,20 +85,29 @@ sub init()
     m.actionIds = ["watch", "again", "turn", "setup"]
     m.actionIndex = 0
     m.pick = invalid
+    m.picks = [] ' tonight's tapes, oldest first
+    m.pickPos = -1
+    m.pickInfo = invalid ' the pick's file, sound tracks and subtitles, from Plex
+    m.aside = false ' the VCR has stepped aside for the pick
     m.tasks = []
     m.pin = invalid
     m.pinChecking = false
     m.video = invalid
     m.session = ""
     m.pending = ""
+    m.load = invalid
+    m.restarting = false
     m.overlayIds = []
+    m.overlayLabels = []
     m.overlayIndex = 0
+    m.overlayTop = -1
     m.overlayKind = ""
     m.serverList = []
 
-    ' the box sits top left; turned over, its back is read over the VCR
-    m.vhs.translation = [26.7, 57]
-    m.vhs.readPos = [933.3, 33]
+    ' the box sits at full size on the left; turned over, its back is read on the right
+    m.vhs.frontScale = 1.0
+    m.vhs.translation = [96, 196]
+    m.vhs.readPos = [1024, -106]
 
     m.seqTimer.observeField("fire", "onSeqTimer")
     m.clockTimer.observeField("fire", "onClock")
@@ -87,6 +115,7 @@ sub init()
     m.pinTimer.observeField("fire", "onPinTimer")
     m.toastTimer.observeField("fire", "onToastTimer")
     m.timelineTimer.observeField("fire", "onTimeline")
+    m.blackTimer.observeField("fire", "onBlackTimer")
     m.clockTimer.control = "start"
     m.refreshTimer.control = "start"
 
@@ -224,11 +253,17 @@ sub onMovies(e as Object)
     m.loaded = true
     m.loading = false
     m.loadError = ""
-    ' keep the pick pointing at the fresh copy of itself
+    ' keep the pick and tonight's tapes pointing at the fresh copies of themselves
+    byKey = {}
+    for each mv in m.movies
+        byKey[mv.k] = mv
+    end for
+    for i = 0 to m.picks.Count() - 1
+        if byKey.DoesExist(m.picks[i].k) then m.picks[i] = byKey[m.picks[i].k]
+    end for
     if m.pick <> invalid
-        for each mv in m.movies
-            if mv.k = m.pick.k then m.pick = mv
-        end for
+        if byKey.DoesExist(m.pick.k) then m.pick = byKey[m.pick.k]
+        if m.ui = "picked" then renderInfo()
     end if
     if added.Count() = 1
         toast("NEW IN PLEX: " + UCase(added[0]))
@@ -397,17 +432,15 @@ sub chooseServer(s as Object)
         m.movies = []
         m.loaded = false
         m.pick = invalid
+        m.picks = []
+        m.pickPos = -1
+        m.pickInfo = invalid
     end if
     m.loadError = ""
     saveSettings()
     m.pinTimer.control = "stop"
     m.signin.visible = false
-    m.picked.visible = false
-    m.setup.visible = true
-    m.setup.opacity = 1
-    m.vcr.trayUp = false
-    m.ui = "setup"
-    m.area = "play"
+    resetToSetup()
     renderSetup()
     renderStage()
     renderFocus()
@@ -423,16 +456,34 @@ sub signOut()
     m.loading = false
     m.loadError = ""
     m.pick = invalid
+    m.picks = []
+    m.pickPos = -1
+    m.pickInfo = invalid
     saveSettings()
-    m.picked.visible = false
-    m.dim.visible = false
-    m.setup.visible = true
-    m.setup.opacity = 1
-    m.vcr.trayUp = false
+    resetToSetup()
     setStatus()
     renderSetup()
     renderStage()
     showSignIn()
+end sub
+
+' Straight back to the setup, no animation (after signing in or switching servers)
+sub resetToSetup()
+    m.picked.visible = false
+    m.info.visible = false
+    m.info.opacity = 0
+    m.dim.visible = false
+    m.setup.visible = true
+    m.setup.opacity = 1
+    m.stage.opacity = 1
+    m.vcrAside.control = "stop"
+    m.vcrHome.control = "stop"
+    m.vcr.translation = [720, 520]
+    m.vcr.scale = [1.0, 1.0]
+    m.aside = false
+    m.vcr.trayUp = false
+    m.ui = "setup"
+    m.area = "play"
 end sub
 
 ' ---------------------------------------------------------------- the spin setup (plain rules, no AI)
@@ -486,11 +537,23 @@ function filtersOn() as Boolean
     return m.filter.genre <> "" or m.filter.length <> "" or m.filter.decade <> "" or m.filter.rt <> ""
 end function
 
-' The choices for one row, as [value, label]: only ones some movie has, so none leads nowhere
+' The choices for one row, as [value, label, how many movies have it (-1: don't say)]:
+' only ones some movie has, so none leads nowhere. The counts are within Show (all, or haven't seen).
 function rowOptions(id as String) as Object
-    if id = "show" then return [["all", "ALL MOVIES"], ["unwatched", "HAVEN’T SEEN"]]
+    if id = "show"
+        all = -1
+        unseen = -1
+        if m.loaded
+            all = m.movies.Count()
+            unseen = 0
+            for each mv in m.movies
+                if not mv.w then unseen = unseen + 1
+            end for
+        end if
+        return [["all", "ALL MOVIES", all], ["unwatched", "HAVEN’T SEEN", unseen]]
+    end if
     pool = modePool()
-    opts = [["", "ANY"]]
+    opts = [["", "ANY", -1]]
     if id = "genre"
         counts = {}
         counts.SetModeCaseSensitive()
@@ -506,54 +569,70 @@ function rowOptions(id as String) as Object
         list.SortBy("name", "i")
         list.SortBy("n", "r")
         for each it in list
-            opts.push([it.name, UCase(it.name)])
+            opts.push([it.name, UCase(it.name), it.n])
         end for
     else if id = "length"
         labels = { "90": "≤ 1½ H", "120": "≤ 2 H", "150": "≤ 2½ H" }
         for each n in [90, 120, 150]
+            c = 0
             for each mv in pool
-                if mv.d > 0 and mv.d <= n
-                    opts.push([n.ToStr(), labels[n.ToStr()]])
-                    exit for
-                end if
+                if mv.d > 0 and mv.d <= n then c = c + 1
             end for
+            if c > 0 then opts.push([n.ToStr(), labels[n.ToStr()], c])
         end for
     else if id = "decade"
-        seen = {}
+        counts = {}
         list = []
         for each mv in pool
             dd = decadeOf(mv)
             if dd <> ""
-                if not seen.DoesExist(dd)
-                    seen[dd] = true
+                if counts.DoesExist(dd)
+                    counts[dd] = counts[dd] + 1
+                else
+                    counts[dd] = 1
                     list.push(dd)
                 end if
             end if
         end for
         list.Sort("r")
         for each dd in list
-            opts.push([dd, dd + "s"])
+            opts.push([dd, dd + "s", counts[dd]])
         end for
     else if id = "rt"
         for each n in [60, 75, 90]
+            c = 0
             for each mv in pool
-                if mv.rt >= n
-                    opts.push([n.ToStr(), n.ToStr() + "%+"])
-                    exit for
-                end if
+                if mv.rt >= n then c = c + 1
             end for
+            if c > 0 then opts.push([n.ToStr(), n.ToStr() + "%+", c])
         end for
     end if
     return opts
 end function
 
+' "HORROR · 42"
+function optionText(o as Object) as String
+    if o[2] >= 0 then return o[1] + " · " + o[2].ToStr()
+    return o[1]
+end function
+
 function optionLabel(id as String) as String
     cur = m.filter[id]
     for each o in rowOptions(id)
-        if o[0] = cur then return o[1]
+        if o[0] = cur then return optionText(o)
     end for
     return "ANY"
 end function
+
+sub setRow(id as String, value as String)
+    m.filter[id] = value
+    if id = "show"
+        validateFilters()
+        m.reg.Write("show", value)
+        m.reg.Flush()
+    end if
+    renderSetup()
+end sub
 
 sub changeRow(dir as Integer)
     id = m.rowIds[m.rowIndex]
@@ -565,9 +644,25 @@ sub changeRow(dir as Integer)
         if opts[i][0] = cur then idx = i
     end for
     idx = (idx + dir + opts.Count()) mod opts.Count()
-    m.filter[id] = opts[idx][0]
-    if id = "show" then validateFilters()
-    renderSetup()
+    setRow(id, opts[idx][0])
+end sub
+
+' OK on a row: all its choices in a list, with how many movies each has
+sub openRowList(id as String)
+    opts = rowOptions(id)
+    if opts.Count() <= 1 then return
+    labels = []
+    ids = []
+    focus = 0
+    for i = 0 to opts.Count() - 1
+        labels.push(optionText(opts[i]))
+        ids.push("opt" + i.ToStr())
+        if opts[i][0] = m.filter[id] then focus = i
+    end for
+    titles = { genre: "— GENRE —", length: "— LENGTH —", decade: "— DECADE —", rt: "— ROTTEN TOMATOES SCORE —" }
+    m.listRow = id
+    m.listOpts = opts
+    openOverlay("row", titles[id], labels, ids, focus)
 end sub
 
 ' A choice that no longer has any movies (say, after switching to Haven't seen) goes back to Any
@@ -619,7 +714,7 @@ end sub
 
 ' The VCR's display at rest: how many movies are in the pool
 sub drawVcr()
-    if m.ui = "busy" then return
+    if m.ui = "busy" or m.ui = "loading" then return
     if m.vcr.trayUp then m.vcr.mode = "EJECT ⏏" else m.vcr.mode = "STOP ■"
     ch = 0
     if m.filter.show <> "all" then ch = 1
@@ -639,26 +734,109 @@ sub drawVcr()
     end if
 end sub
 
+' The line under the VCR on the setup
 sub renderStage()
-    if m.pick <> invalid and m.ui <> "setup" and m.ui <> "signin"
-        mv = m.pick
-        m.stageTitle.text = UCase(mv.t)
-        parts = []
-        if mv.y > 0 then parts.push(mv.y.ToStr())
-        if mv.d > 0 then parts.push(UCase(rrRuntime(mv.d)))
-        if mv.r <> "" then parts.push(mv.r)
-        if mv.rt > 0 then parts.push("{tomato} " + mv.rt.ToStr() + "%")
-        genres = []
-        for each g in mv.g
-            if genres.Count() < 2 then genres.push(UCase(g))
-        end for
-        parts.push(rrJoin(genres, ", "))
-        if mv.w then parts.push("SEEN IT")
-        m.stageMeta.text = rrJoin(parts, " · ")
-    else
-        m.stageTitle.text = ""
-        m.stageMeta.text = "PRESS ▶ TO PICK A MOVIE"
+    m.stageMeta.text = "PRESS ▶ TO PICK A MOVIE"
+end sub
+
+' ---------------------------------------------------------------- the pick, beside its box
+
+function canResume(mv as Object) as Boolean
+    return mv.vo > 60000 and (mv.dur = 0 or mv.vo < mv.dur * 0.95)
+end function
+
+function lengthMs(mv as Object) as Integer
+    if mv.dur > 0 then return mv.dur
+    return mv.d * 60000
+end function
+
+' "ENDS AROUND 9:02 PM", from now; resuming, from where you stopped
+function endsText(mv as Object) as String
+    total = lengthMs(mv)
+    if total <= 0 then return ""
+    if canResume(mv)
+        return "RESUME AT " + rrTimecode(mv.vo) + " · ENDS AROUND " + rrClockIn(Int((total - mv.vo) / 1000), true)
     end if
+    return "ENDS AROUND " + rrClockIn(Int(total / 1000), true)
+end function
+
+' How many lines a text takes, wrapped at a whole word, with this many letters to a line
+' (the VCR font gives every letter the same width)
+function wrapLines(t as String, perLine as Integer) as Integer
+    lines = 1
+    cur = 0
+    for each w in t.Tokenize(" ")
+        n = Len(w)
+        if cur = 0
+            cur = n
+        else if cur + 1 + n <= perLine
+            cur = cur + 1 + n
+        else
+            lines = lines + 1
+            cur = n
+        end if
+        while cur > perLine
+            lines = lines + 1
+            cur = cur - perLine
+        end while
+    end for
+    return lines
+end function
+
+' Title, details, when it ends, the story, and the remote's shortcuts
+sub renderInfo()
+    mv = m.pick
+    if mv = invalid then return
+    width = 1164
+    t = UCase(mv.t)
+    size = 84
+    lines = wrapLines(t, Int(width / (size * 0.4)))
+    if lines > 2
+        size = 64
+        lines = wrapLines(t, Int(width / (size * 0.4)))
+        if lines > 2 then lines = 2
+    end if
+    m.infoTitle.size = size
+    m.infoTitle.text = t
+    y = lines * size + 14
+
+    parts = []
+    if mv.y > 0 then parts.push(mv.y.ToStr())
+    if mv.d > 0 then parts.push(UCase(rrRuntime(mv.d)))
+    if mv.r <> "" then parts.push(UCase(mv.r))
+    if mv.rt > 0 then parts.push("{tomato} " + mv.rt.ToStr() + "%")
+    genres = []
+    for each g in mv.g
+        if genres.Count() < 2 then genres.push(UCase(g))
+    end for
+    parts.push(rrJoin(genres, ", "))
+    if mv.w then parts.push("SEEN IT")
+    m.infoMeta.text = rrJoin(parts, " · ")
+    m.infoMeta.translation = [0, y]
+    y = y + 54
+
+    m.infoEnds.text = endsText(mv)
+    m.infoEnds.translation = [0, y]
+    if m.infoEnds.text <> "" then y = y + 54
+    y = y + 14
+
+    ' the story fills the room down to the buttons
+    lineH = 42
+    room = 424 - 28 - y
+    plotLines = Int(room / lineH)
+    if mv.s <> "" and plotLines > 0
+        m.infoPlot.text = mv.s
+        m.infoPlot.maxLines = plotLines
+        m.infoPlot.translation = [0, y]
+        m.infoPlot.visible = true
+    else
+        m.infoPlot.visible = false
+    end if
+
+    keys = ["▶‖ WATCH", "◀◀ SPIN AGAIN", "▶ READ THE BACK"]
+    if m.picks.Count() > 1 then keys.push("◀ LAST TAPE")
+    keys.push("✱ OPTIONS")
+    m.pickHint.text = rrJoin(keys, "   ")
 end sub
 
 sub renderFocus()
@@ -687,14 +865,19 @@ end sub
 sub onClock()
     m.clockText.text = rrClock(true)
     m.vcr.clock = rrClock(false)
+    if m.pick <> invalid and (m.ui = "picked" or m.ui = "reading") then m.infoEnds.text = endsText(m.pick)
 end sub
 
 ' ---------------------------------------------------------------- the remote
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
-    if m.ui = "player" then return playerKey(key)
     if m.overlay.visible then return overlayKey(key)
+    if m.ui = "player" then return playerKey(key)
+    if m.ui = "loading"
+        if key = "back" then abortLoad("")
+        return true
+    end if
     if m.ui = "signin" then return signinKey(key)
     if m.ui = "busy" then return true
     if key = "options"
@@ -731,8 +914,10 @@ function setupKey(key as String) as Boolean
             if m.rowIndex < last then m.rowIndex = m.rowIndex + 1 else m.area = "play"
         else if key = "left"
             changeRow(-1)
-        else if key = "right" or key = "OK"
+        else if key = "right"
             changeRow(1)
+        else if key = "OK"
+            if m.rowIds[m.rowIndex] = "show" then changeRow(1) else openRowList(m.rowIds[m.rowIndex])
         else if key = "back"
             m.area = "play"
         end if
@@ -758,6 +943,9 @@ function pickedKey(key as String) as Boolean
     else if key = "right"
         doAction("turn")
         return true
+    else if key = "left"
+        showEarlierTape()
+        return true
     else if key = "back"
         doAction("setup")
         return true
@@ -775,6 +963,9 @@ end function
 function playerKey(key as String) as Boolean
     if key = "back"
         closePlayer(false)
+        return true
+    else if key = "options"
+        openPlayerOptions()
         return true
     end if
     return false
@@ -807,12 +998,18 @@ sub backToSetup()
     m.ui = "setup"
     m.area = "play"
     m.pickedOut.control = "start"
+    m.infoOut.control = "start"
     after(0.3, "hidePicked")
+    if m.aside
+        m.vcrHome.control = "start"
+        m.aside = false
+    end if
     m.setup.opacity = 0
     m.setup.visible = true
     m.setupIn.control = "start"
-    renderSetup()
     renderStage()
+    m.stageIn.control = "start"
+    renderSetup()
 end sub
 
 ' ---------------------------------------------------------------- the VCR picks a movie
@@ -850,8 +1047,19 @@ sub runStep(name as String)
         spinEject()
     else if name = "spinShow"
         spinShow()
+    else if name = "swapIn"
+        swapIn()
+    else if name = "swapShow"
+        swapShow()
+    else if name = "loadFade"
+        loadFade()
+    else if name = "loadFaded"
+        loadFaded()
     else if name = "hidePicked"
-        if m.ui = "setup" then m.picked.visible = false
+        if m.ui = "setup"
+            m.picked.visible = false
+            m.info.visible = false
+        end if
     end if
 end sub
 
@@ -885,7 +1093,14 @@ sub startSpin()
         m.vhs.side = "front"
         m.dim.visible = false
         m.pickedOut.control = "start"
+        m.infoOut.control = "start"
         delay = 0.35
+    end if
+    if m.aside
+        m.vcrAside.control = "stop"
+        m.vcrHome.control = "start"
+        m.aside = false
+        delay = 0.5
     end if
     if m.vcr.trayUp
         m.vcr.trayUp = false
@@ -893,16 +1108,32 @@ sub startSpin()
         sfx("Load")
         delay = 0.55
     end if
+    m.stageMeta.text = "SEARCHING THE SHELVES…"
+    if m.stage.opacity < 1 then m.stageIn.control = "start"
     after(delay, "spinBegin")
 end sub
 
 sub spinBegin()
     m.picked.visible = false
+    m.info.visible = false
     pool = m.spinPool
-    m.winner = pool[Rnd(pool.Count()) - 1]
-    m.vhs.movie = m.winner ' its poster loads while the VCR searches
-    m.vhs.posterUri = photoUrl(m.winner.th, 420, 630)
-    m.vhs.stillUri = photoUrl(m.winner.bg, 1056, 460)
+    ' not a tape you've already had out tonight, while there are others
+    had = {}
+    for each mv in m.picks
+        had[mv.k] = true
+    end for
+    cands = []
+    for each mv in pool
+        if not had.DoesExist(mv.k) then cands.push(mv)
+    end for
+    if cands.Count() = 0 and m.pick <> invalid
+        for each mv in pool
+            if mv.k <> m.pick.k then cands.push(mv)
+        end for
+    end if
+    if cands.Count() = 0 then cands = pool
+    m.winner = cands[Rnd(cands.Count()) - 1]
+    loadBox(m.winner) ' its poster loads while the VCR searches
     m.vcr.mode = "SEARCH ▶▶"
     m.vcr.rec = true
     m.vcr.running = true
@@ -910,6 +1141,12 @@ sub spinBegin()
     m.spinStep = 0
     m.spinCounter = Rnd(3000)
     spinTick()
+end sub
+
+sub loadBox(mv as Object)
+    m.vhs.movie = mv
+    m.vhs.posterUri = photoUrl(mv.th, 420, 630)
+    m.vhs.stillUri = photoUrl(mv.bg, 1056, 460)
 end sub
 
 ' 24 steps that slow down: 40 ms + i² × 0.6 ms each (search.wav is made to the same beat)
@@ -948,15 +1185,67 @@ end sub
 
 sub spinShow()
     m.pick = m.winner
+    m.picks.push(m.winner)
+    if m.picks.Count() > 20 then m.picks.Shift()
+    m.pickPos = m.picks.Count() - 1
+    presentPick()
+end sub
+
+' The box slides in at full size, its details fade in beside it, and the VCR steps aside
+sub presentPick()
     m.setup.visible = false
     m.picked.translation = [-680, 0]
     m.picked.visible = true
     m.pickedIn.control = "start"
+    renderInfo()
+    m.info.opacity = 0
+    m.info.visible = true
+    m.infoIn.control = "start"
+    if m.stage.opacity > 0 then m.stageOut.control = "start"
+    if not m.aside
+        m.vcrAside.control = "start"
+        m.aside = true
+    end if
     m.actionIndex = 0
     m.ui = "picked"
-    renderStage()
     renderFocus()
     drawVcr()
+    if pickInfo() = invalid then plexTask("details", serverParams({ key: m.pick.k }), "onPickInfo")
+end sub
+
+' ◀ on the pick: the tape before this one tonight (from the first, round to the newest)
+sub showEarlierTape()
+    n = m.picks.Count()
+    if n < 2
+        toast("NO EARLIER TAPES YET · ◀◀ SPINS AGAIN")
+        return
+    end if
+    m.pickPos = m.pickPos - 1
+    if m.pickPos < 0 then m.pickPos = n - 1
+    m.ui = "busy"
+    renderFocus()
+    m.pickedOut.control = "start"
+    m.infoOut.control = "start"
+    m.vcr.trayUp = false
+    m.vcr.mode = "LOAD"
+    sfx("Load")
+    after(0.5, "swapIn")
+end sub
+
+sub swapIn()
+    m.winner = m.picks[m.pickPos]
+    loadBox(m.winner)
+    m.vcr.tapeTitle = m.winner.t
+    m.vcr.trayUp = true
+    m.vcr.thunk = true
+    sfx("Eject")
+    after(0.45, "swapShow")
+end sub
+
+sub swapShow()
+    m.pick = m.winner
+    presentPick()
+    toast("TAPE " + (m.pickPos + 1).ToStr() + " OF " + m.picks.Count().ToStr() + " TONIGHT")
 end sub
 
 ' A picture from your Plex server, resized by Plex
@@ -968,14 +1257,21 @@ end function
 
 ' ---------------------------------------------------------------- pop-up lists
 
-sub openOverlay(kind as String, title as String, labels as Object, ids as Object)
+' A list of buttons; more than 8 scroll, with ▲ ▼ showing there's more
+sub openOverlay(kind as String, title as String, labels as Object, ids as Object, focus = 0 as Integer)
     m.overlayKind = kind
     m.overlayIds = ids
-    m.overlayIndex = 0
-    m.panel.removeChildren(m.panel.getChildren(-1, 0))
+    m.overlayLabels = labels
     n = labels.Count()
+    if focus < 0 or focus >= n then focus = 0
+    m.overlayIndex = focus
+    m.overlayTop = -1
+    m.panel.removeChildren(m.panel.getChildren(-1, 0))
+    vis = n
+    if vis > 8 then vis = 8
+    m.overlayVis = vis
     w = 1000
-    h = 160 + n * 92
+    h = 160 + vis * 92
     x = (1920 - w) / 2
     y = (1080 - h) / 2
     rrRect(m.panel, m.c.shadow, x + 12, y + 12, w, h)
@@ -983,22 +1279,47 @@ sub openOverlay(kind as String, title as String, labels as Object, ids as Object
     rrFrame(m.panel, m.c.white, x, y, w, h, 4)
     t = m.panel.createChild("ShadowText")
     t.setFields({ text: title, size: 54, color: m.c.gold, width: w, horizAlign: "center", translation: [x, y + 34] })
+    m.overlayUp = m.panel.createChild("ShadowText")
+    m.overlayUp.setFields({ text: "▲", size: 46, color: m.c.gold, translation: [x + w - 70, y + 38] })
+    m.overlayDown = m.panel.createChild("ShadowText")
+    m.overlayDown.setFields({ text: "▼", size: 46, color: m.c.gold, translation: [x + w - 70, y + h - 56] })
     menu = m.panel.createChild("OsdMenu")
     menu.setFields({ style: "buttons", width: w - 140, rowHeight: 72, gap: 20, size: 46, translation: [x + 70, y + 120] })
-    items = []
-    for each l in labels
-        items.push({ label: l })
-    end for
-    menu.items = items
-    menu.focus = 0
     menu.active = true
     m.overlayMenu = menu
+    renderOverlayList()
     m.overlay.visible = true
+    m.top.setFocus(true) ' the remote talks to the list, even over a paused movie
 end sub
 
-sub closeOverlay()
+sub renderOverlayList()
+    n = m.overlayLabels.Count()
+    vis = m.overlayVis
+    top = m.overlayTop
+    if top < 0 then top = 0
+    if m.overlayIndex < top then top = m.overlayIndex
+    if m.overlayIndex >= top + vis then top = m.overlayIndex - vis + 1
+    if top <> m.overlayTop
+        m.overlayTop = top
+        items = []
+        for i = top to top + vis - 1
+            items.push({ label: m.overlayLabels[i] })
+        end for
+        m.overlayMenu.items = items
+    end if
+    m.overlayMenu.focus = m.overlayIndex - top
+    m.overlayUp.visible = top > 0
+    m.overlayDown.visible = top + vis < n
+end sub
+
+' resume: while a movie plays, it carries on once the list closes
+sub closeOverlay(resume = true as Boolean)
     m.overlay.visible = false
     m.panel.removeChildren(m.panel.getChildren(-1, 0))
+    if m.ui = "player" and m.video <> invalid
+        if resume then m.video.control = "resume"
+        m.video.setFocus(true)
+    end if
 end sub
 
 function overlayKey(key as String) as Boolean
@@ -1013,7 +1334,7 @@ function overlayKey(key as String) as Boolean
         if m.overlayKind <> "servers" or m.server <> invalid then closeOverlay()
         return true
     end if
-    m.overlayMenu.focus = m.overlayIndex
+    renderOverlayList()
     return true
 end function
 
@@ -1021,6 +1342,26 @@ sub chooseOverlay(id as String)
     if Left(id, 3) = "srv"
         closeOverlay()
         chooseServer(m.serverList[Mid(id, 4).ToInt()])
+        return
+    end if
+    if Left(id, 3) = "opt"
+        closeOverlay()
+        setRow(m.listRow, m.listOpts[Mid(id, 4).ToInt()][0])
+        return
+    end if
+    if id = "subs" or id = "audio"
+        closeOverlay(false)
+        openTrackList(id)
+        return
+    end if
+    if Left(id, 4) = "sub:"
+        closeOverlay(false)
+        chooseTrack("subtitle", Mid(id, 5))
+        return
+    end if
+    if Left(id, 4) = "aud:"
+        closeOverlay(false)
+        chooseTrack("audio", Mid(id, 5))
         return
     end if
     closeOverlay()
@@ -1034,9 +1375,7 @@ sub chooseOverlay(id as String)
     else if id = "sound"
         m.sound = not m.sound
         saveSettings()
-        openOptions()
-        m.overlayIndex = 1
-        m.overlayMenu.focus = 1
+        openOptions("sound")
     else if id = "server"
         toast("LOOKING FOR YOUR PLEX SERVERS…")
         findServers()
@@ -1045,10 +1384,141 @@ sub chooseOverlay(id as String)
     end if
 end sub
 
-sub openOptions()
-    soundLabel = "SOUND: ON"
-    if not m.sound then soundLabel = "SOUND: OFF"
-    openOverlay("options", "— OPTIONS —", ["RELOAD MOVIES FROM PLEX", soundLabel, "SWITCH PLEX SERVER", "SIGN OUT OF PLEX", "CLOSE"], ["reload", "sound", "server", "signout", "close"])
+sub openOptions(focusId = "" as String)
+    labels = []
+    ids = []
+    if m.ui = "picked" then addTrackItems(labels, ids)
+    soundLabel = "VCR SOUNDS: ON"
+    if not m.sound then soundLabel = "VCR SOUNDS: OFF"
+    for each it in [["reload", "RELOAD MOVIES FROM PLEX"], ["sound", soundLabel], ["server", "SWITCH PLEX SERVER"], ["signout", "SIGN OUT OF PLEX"], ["close", "CLOSE"]]
+        ids.push(it[0])
+        labels.push(it[1])
+    end for
+    focus = 0
+    for i = 0 to ids.Count() - 1
+        if ids[i] = focusId then focus = i
+    end for
+    openOverlay("options", "— OPTIONS —", labels, ids, focus)
+end sub
+
+' ---------------------------------------------------------------- subtitles and sound tracks
+
+' What Plex says about the pick's file, if it has said yet
+function pickInfo() as Dynamic
+    if m.pick = invalid or m.pickInfo = invalid then return invalid
+    if m.pickInfo.key <> m.pick.k then return invalid
+    return m.pickInfo
+end function
+
+sub onPickInfo(e as Object)
+    r = e.getData()
+    if not r.ok or m.pick = invalid then return
+    if r.key = m.pick.k then m.pickInfo = r
+end sub
+
+function chosenTrack(list as Object, none as String) as String
+    for each t in list
+        if t.sel then return UCase(t.name)
+    end for
+    return none
+end function
+
+sub addTrackItems(labels as Object, ids as Object)
+    info = pickInfo()
+    if info = invalid then return
+    if info.subs.Count() > 0
+        labels.push("SUBTITLES: " + chosenTrack(info.subs, "OFF"))
+        ids.push("subs")
+    end if
+    if info.audio.Count() > 1
+        labels.push("SOUND TRACK: " + chosenTrack(info.audio, "?"))
+        ids.push("audio")
+    end if
+end sub
+
+' ✱ while watching: subtitles and sound track (the movie waits while you choose)
+sub openPlayerOptions()
+    labels = []
+    ids = []
+    addTrackItems(labels, ids)
+    if labels.Count() = 0
+        toast("NO SUBTITLES OR OTHER SOUND TRACKS ON THIS TAPE")
+        return
+    end if
+    labels.push("▶ KEEP WATCHING")
+    ids.push("keep")
+    m.video.control = "pause"
+    m.top.setFocus(true)
+    openOverlay("options", "— SUBTITLES & SOUND —", labels, ids)
+end sub
+
+sub openTrackList(which as String)
+    info = pickInfo()
+    if info = invalid then return
+    labels = []
+    ids = []
+    focus = 0
+    if which = "subs"
+        labels.push("OFF")
+        ids.push("sub:0")
+        list = info.subs
+        prefix = "sub:"
+        title = "— SUBTITLES —"
+    else
+        list = info.audio
+        prefix = "aud:"
+        title = "— SOUND TRACK —"
+    end if
+    for each t in list
+        if t.sel then focus = labels.Count()
+        labels.push(UCase(t.name))
+        ids.push(prefix + t.id)
+    end for
+    for i = 0 to labels.Count() - 1
+        if i = focus then labels[i] = "● " + labels[i]
+    end for
+    openOverlay("tracks", title, labels, ids, focus)
+end sub
+
+' Save the choice in Plex (so Plex's own apps share it), then, while watching, pick up with it
+sub chooseTrack(which as String, id as String)
+    info = pickInfo()
+    if info = invalid or info.partId = "" then return
+    if which = "subtitle" then list = info.subs else list = info.audio
+    same = false
+    for each t in list
+        if t.sel and t.id = id then same = true
+    end for
+    if which = "subtitle" and id = "0" and not info.subtitles then same = true
+    if same
+        if m.ui = "player" and m.video <> invalid then m.video.control = "resume"
+        return
+    end if
+    plexTask("setStream", serverParams({ partId: info.partId, which: which, id: id }), "onTrackSet")
+end sub
+
+sub onTrackSet(e as Object)
+    r = e.getData()
+    info = pickInfo()
+    playing = (m.ui = "player" and m.video <> invalid)
+    if not r.ok or info = invalid
+        if not r.ok then toast(UCase(r.error))
+        if playing then m.video.control = "resume"
+        return
+    end if
+    if r.which = "subtitle" then list = info.subs else list = info.audio
+    name = "OFF"
+    for each t in list
+        t.sel = (t.id = r.id)
+        if t.sel then name = UCase(t.name)
+    end for
+    if r.which = "subtitle"
+        info.subtitles = r.id <> "0"
+        toast("SUBTITLES: " + name)
+    else
+        toast("SOUND TRACK: " + name)
+    end if
+    if playing then restartPlayback()
 end sub
 
 sub toast(msg as String)
@@ -1060,12 +1530,14 @@ sub toast(msg as String)
     m.toastText.setFields({ text: msg, width: w, translation: [x, 0] })
     m.toastBox.translation = [0, 962]
     m.toastBox.visible = true
+    m.pickHint.visible = false ' the toast sits where the shortcuts are
     m.toastTimer.control = "stop"
     m.toastTimer.control = "start"
 end sub
 
 sub onToastTimer()
     m.toastBox.visible = false
+    m.pickHint.visible = true
 end sub
 
 ' ---------------------------------------------------------------- watching
@@ -1073,37 +1545,121 @@ end sub
 sub watchPick()
     mv = m.pick
     if mv = invalid then return
-    if mv.vo > 60000 and (mv.dur = 0 or mv.vo < mv.dur * 0.95)
-        openOverlay("resume", "— PICK UP WHERE YOU LEFT OFF? —", ["▶ RESUME AT " + rrTimecode(mv.vo), "▶ FROM THE BEGINNING"], ["resume", "start"])
+    if canResume(mv)
+        total = lengthMs(mv)
+        restEnds = ""
+        fullEnds = ""
+        if total > 0
+            restEnds = " · ENDS " + rrClockIn(Int((total - mv.vo) / 1000), true)
+            fullEnds = " · ENDS " + rrClockIn(Int(total / 1000), true)
+        end if
+        openOverlay("resume", "— PICK UP WHERE YOU LEFT OFF? —", ["▶ RESUME AT " + rrTimecode(mv.vo) + restEnds, "▶ FROM THE BEGINNING" + fullEnds], ["resume", "start"])
     else
         startPlayback(0)
     end if
 end sub
 
+' The tape goes in: the tray closes, the VCR says PLAY, and the screen fades to black while Plex gets
+' the movie ready (Back calls it off). Restarting with other subtitles, the screen is already black.
 sub startPlayback(offsetMs as Integer)
     if m.pick = invalid or m.server = invalid then return
-    m.ui = "busy"
-    renderFocus()
-    toast("LOADING THE TAPE…")
     m.playOffset = offsetMs
+    m.load = { faded: false, info: invalid }
+    m.ui = "loading"
+    renderFocus()
+    if m.restarting
+        m.restarting = false
+        m.blackTimer.control = "stop"
+        m.fromBlack.control = "stop"
+        m.blackout.opacity = 1
+        m.blackout.visible = true
+        m.load.faded = true
+    else
+        sfx("Key")
+        m.vcr.keyDown = true
+        m.vcr.trayUp = false
+        m.vcr.mode = "LOAD"
+        sfx("Load")
+        after(0.5, "loadFade")
+    end if
     plexTask("details", serverParams({ key: m.pick.k }), "onDetails")
+end sub
+
+sub loadFade()
+    if m.ui <> "loading" then return
+    m.vcr.mode = "PLAY ▶"
+    m.vcr.big = m.pick.t
+    m.blackTimer.control = "stop"
+    m.fromBlack.control = "stop"
+    m.blackout.opacity = 0
+    m.blackout.visible = true
+    m.toBlack.control = "start"
+    after(0.75, "loadFaded")
+end sub
+
+sub loadFaded()
+    if m.ui <> "loading" or m.load = invalid then return
+    m.load.faded = true
+    maybePlay()
 end sub
 
 sub onDetails(e as Object)
     r = e.getData()
+    if m.ui <> "loading" or m.load = invalid or m.pick = invalid then return
     if not r.ok
-        m.ui = "picked"
-        renderFocus()
-        toast(UCase(r.error))
+        abortLoad(UCase(r.error))
         return
     end if
-    m.playInfo = r
-    m.direct = canDirectPlay(r)
+    if r.key <> m.pick.k then return
+    m.pickInfo = r
+    m.load.info = r
+    maybePlay()
+end sub
+
+sub maybePlay()
+    if m.load = invalid then return
+    if not m.load.faded or m.load.info = invalid then return
+    m.playInfo = m.load.info
+    m.load = invalid
+    m.direct = canDirectPlay(m.playInfo)
     openPlayer(m.playOffset)
 end sub
 
+sub abortLoad(msg as String)
+    m.load = invalid
+    returnFromTape()
+    if msg <> "" then toast(msg)
+end sub
+
+' Out of the movie (or it didn't start): the black lifts, and the tape pops back up in the tray
+sub returnFromTape()
+    m.seqTimer.control = "stop"
+    m.toBlack.control = "stop"
+    if m.blackout.visible
+        m.fromBlackFade.keyValue = [m.blackout.opacity, 0.0] ' from however dark it got
+        m.fromBlack.control = "start"
+        m.blackTimer.control = "stop"
+        m.blackTimer.control = "start"
+    end if
+    m.vcr.keyDown = false
+    if not m.vcr.trayUp
+        m.vcr.trayUp = true
+        m.vcr.thunk = true
+        sfx("Eject")
+    end if
+    m.ui = "picked"
+    m.top.setFocus(true)
+    renderInfo()
+    renderFocus()
+    drawVcr()
+end sub
+
+sub onBlackTimer()
+    if m.ui <> "loading" and m.ui <> "player" then m.blackout.visible = false
+end sub
+
 ' Play the file as it is when this TV can; otherwise Plex converts it on the fly
-' (and it does whenever you picked subtitles in Plex, burning them into the picture).
+' (and it does whenever you picked subtitles, burning them into the picture).
 function canDirectPlay(i as Object) as Boolean
     if i.partKey = "" or i.subtitles then return false
     if i.container <> "mkv" and i.container <> "mp4" and i.container <> "mov" and i.container <> "m4v" then return false
@@ -1134,6 +1690,15 @@ function transcodeUrl() as String
     return m.server.uri + "/video/:/transcode/universal/start.m3u8?" + q
 end function
 
+' Where a node sits among the screen's layers
+function layerOf(node as Object) as Integer
+    kids = m.top.getChildren(-1, 0)
+    for i = 0 to kids.Count() - 1
+        if kids[i].isSameNode(node) then return i
+    end for
+    return kids.Count()
+end function
+
 sub openPlayer(offsetMs as Integer)
     closeVideoNode()
     c = CreateObject("roSGNode", "ContentNode")
@@ -1147,7 +1712,9 @@ sub openPlayer(offsetMs as Integer)
     end if
     if offsetMs > 0 then c.PlayStart = Int(offsetMs / 1000)
     m.toastBox.visible = false
-    v = m.top.createChild("Video")
+    ' over the black, under the pop-up lists and messages
+    v = CreateObject("roSGNode", "Video")
+    m.top.insertChild(v, layerOf(m.overlay))
     v.width = 1920
     v.height = 1080
     v.observeField("state", "onVideoState")
@@ -1167,6 +1734,13 @@ sub closeVideoNode()
     m.video.control = "stop"
     m.top.removeChild(m.video)
     m.video = invalid
+end sub
+
+sub stopTranscode()
+    if not m.direct and m.session <> ""
+        plexTask("ping", serverParams({ url: m.server.uri + "/video/:/transcode/universal/stop?session=" + m.session }), "")
+        m.session = ""
+    end if
 end sub
 
 sub onVideoState(e as Object)
@@ -1222,8 +1796,21 @@ sub sendTimelineAt(state as String, posMs as Integer)
     plexTask("ping", serverParams({ url: m.server.uri + "/:/timeline?" + q }), "")
 end sub
 
+' Other subtitles or sound: stop, and start again from here with Plex's new choice
+sub restartPlayback()
+    if m.video = invalid then return
+    posMs = Int(m.video.position * 1000)
+    m.timelineTimer.control = "stop"
+    closeVideoNode()
+    sendTimelineAt("stopped", posMs)
+    stopTranscode()
+    m.restarting = true
+    startPlayback(posMs)
+end sub
+
 sub closePlayer(finished as Boolean)
     if m.video = invalid then return
+    if m.overlay.visible then closeOverlay(false)
     m.timelineTimer.control = "stop"
     posMs = Int(m.video.position * 1000)
     durMs = m.playInfo.duration
@@ -1237,13 +1824,6 @@ sub closePlayer(finished as Boolean)
     else if posMs > 60000
         m.pick.vo = posMs
     end if
-    if not m.direct and m.session <> ""
-        plexTask("ping", serverParams({ url: m.server.uri + "/video/:/transcode/universal/stop?session=" + m.session }), "")
-        m.session = ""
-    end if
-    m.ui = "picked"
-    m.top.setFocus(true)
-    renderStage()
-    renderFocus()
-    drawVcr()
+    stopTranscode()
+    returnFromTape()
 end sub
