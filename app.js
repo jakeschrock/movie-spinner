@@ -1141,7 +1141,7 @@ function spineHtml(m) {
 // takes about a second, and dozens at once time out); a failed one is tried twice more.
 // The ones not yet seen trickle in behind them, two at a time, so in the end every tape has its logo;
 // the Vault header counts them and says when they're all set.
-const LOGO_STORE = 'flick-pick-logos'; // sw.js leaves this one alone when it updates
+const LOGO_STORE = 'rental-roulette-logos'; // old name kept on purpose (saved logos on phones); sw.js leaves this one alone when it updates
 const LOGO_AT_ONCE = 4;
 const logoKey = (m) => `${location.origin}/__logo/${encodeURIComponent(m.k)}?p=${encodeURIComponent(m.lg || 'clearLogo')}`;
 const logoBlobs = new Map(); // key -> object URL, so a redraw reuses them
