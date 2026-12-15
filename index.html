@@ -206,6 +206,7 @@
       <p class="footnote">Sign in with your Plex account. Rental Roulette only reads your movie list; it never changes anything on your server.</p>
       <button type="button" id="plexSignInBtn" class="primary wide" disabled>Sign in with Plex</button>
       <p id="plexSignInStatus" class="footnote center" role="status"></p>
+      <p class="footnote">Plex page signs you in as the wrong account? Sign out on that page first, then sign in with the right one.</p>
       <details class="advanced">
         <summary>Connect by address instead</summary>
         <form id="plexManualForm">
@@ -238,6 +239,11 @@
       <button type="button" id="plexRefresh" class="primary wide">↻ Refresh now</button>
       <button type="button" id="plexChange" class="secondary wide">Change server or libraries</button>
       <p class="footnote">The list updates by itself when you open the app, when you come back to it, and every few minutes while it’s open.</p>
+    </div>
+
+    <!-- Shown whenever you're signed in, so a wrong account can always be swapped -->
+    <div id="plexAccount" hidden>
+      <p id="plexAccountName" class="footnote center"></p>
       <button type="button" id="plexSignOut" class="danger wide">Sign out of Plex</button>
     </div>
 

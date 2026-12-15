@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 39; // keep in step with CACHE in sw.js
+const APP_VERSION = 40; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1731,6 +1731,20 @@ function renderPlexStep(step) {
   $('#plexSignIn').hidden = step !== 'signin';
   $('#plexPick').hidden = step !== 'pick';
   $('#plexOn').hidden = step !== 'on';
+  $('#plexAccount').hidden = step === 'signin' || !(plex.userToken || plex.server);
+  if (!$('#plexAccount').hidden) showAccountName();
+}
+// Which Plex account this phone is signed in as, so a wrong sign-in is easy to spot.
+let accountName = '';
+async function showAccountName() {
+  const el = $('#plexAccountName');
+  el.textContent = accountName ? `Signed in as ${accountName}` : '';
+  if (accountName || !plex.userToken) return;
+  try {
+    const u = await plexTv('user');
+    accountName = u.username || u.title || u.email || '';
+    if (accountName) el.textContent = `Signed in as ${accountName}`;
+  } catch (e) { /* the name is just a nicety */ }
 }
 function renderPlexOn() {
   if (!plex.server) return;
@@ -1763,6 +1777,7 @@ $('#plexChange').addEventListener('click', () => {
 $('#plexSignOut').addEventListener('click', () => {
   if (!confirm('Sign out of Plex on this phone? The VCR empties until you sign in again.')) return;
   plex.userToken = '';
+  accountName = '';
   plex.server = null;
   plex.sections = [];
   savePlex();
