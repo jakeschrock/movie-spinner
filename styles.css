@@ -439,6 +439,17 @@ a.btn.plex { background: #E5A00D; border-color: #E5A00D; color: #1F1F1F; }
   src: url('fonts/vt323.woff2') format('woff2');
   font-display: swap;
 }
+/* The "FLICK PICK" title: VHS/VCR OSD by sokXX (CC BY-SA 3.0, credits in fonts/vhs-vcr-osd-CREDITS.txt), as on
+   the Roku. Its file leaves a lot of room above and below the letters; these overrides make the capitals fill
+   a normal line so the title sits centered. */
+@font-face {
+  font-family: 'VHS OSD';
+  src: url('fonts/vhs-vcr-osd.woff') format('woff');
+  font-display: swap;
+  ascent-override: 87.5%;
+  descent-override: 12.5%;
+  line-gap-override: 0%;
+}
 body {
   font-family: VT323, "Courier New", monospace;
   font-size: 21px;
@@ -807,7 +818,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 /* ---------- Spin screen layout ---------- */
 /* Just the name across the top */
 .topbar { flex-direction: row; justify-content: center; align-items: center; gap: 0; padding: calc(env(safe-area-inset-top) + 12px) 16px 4px; }
-.topbar h1 { font-size: 40px; line-height: 1; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; }
+.topbar h1 { font-family: 'VHS OSD', VT323, monospace; font-size: 32px; line-height: 1; letter-spacing: 0; text-transform: uppercase; white-space: nowrap; }
 
 /* The VCR and its VHS box fill the first screen, centered; settings come after */
 .spin-stage {
