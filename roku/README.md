@@ -17,7 +17,10 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 - **Watch now**: the tape goes in, the VCR says PLAY, the screen fades to black and the movie starts. If you
   stopped partway before, it asks whether to resume (with when each would end). It tells Plex how far you got,
   so Plex can resume it later and mark it watched when you finish.
-- **Read the back** turns the box over: tagline, story, cast, specs and scores.
+- **Watch the trailer** plays the movie's trailer from Plex: a trailer file you keep beside the movie, or one
+  of Plex's online trailers (they come through your server; Plex Pass). Plex doesn't count it as watching the
+  movie. A movie Plex has no trailer for says so on the button.
+- **▶ (Right)** turns the box over to read the back: tagline, story, cast, specs and scores.
 - **Spin again** won't give you a tape you've already had out tonight (while there are others).
   **◀** brings back the tape before (round to the newest after the first). **Change setup** does what it says.
 - **✱ (Options)**: subtitles and sound track for the pick, reload movies, VCR sounds on/off, switch Plex server,
@@ -33,6 +36,7 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 | OK | All the row's choices / press PLAY | Press the button |
 | ▶‖ | Spin | Watch now |
 | ◀◀ | | Spin again |
+| ▶▶ | | Watch the trailer |
 | Back | Back to PLAY, then exit | Back to the setup |
 | ✱ | Options | Options |
 

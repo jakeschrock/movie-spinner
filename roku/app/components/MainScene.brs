@@ -82,7 +82,7 @@ sub init()
     m.rowIndex = 0
     m.area = "play"
     m.ui = "setup"
-    m.actionIds = ["watch", "again", "turn", "setup"]
+    m.actionIds = ["watch", "trailer", "again", "setup"]
     m.actionIndex = 0
     m.pick = invalid
     m.picks = [] ' tonight's tapes, oldest first
@@ -97,6 +97,7 @@ sub init()
     m.pending = ""
     m.load = invalid
     m.restarting = false
+    m.playingTrailer = false
     m.overlayIds = []
     m.overlayLabels = []
     m.overlayIndex = 0
@@ -120,7 +121,6 @@ sub init()
     m.refreshTimer.control = "start"
 
     m.playBtn.items = [{ label: "▶ PLAY" }]
-    m.actions.items = [{ label: "▶ WATCH NOW" }, { label: "◀◀ SPIN AGAIN" }, { label: "READ THE BACK" }, { label: "■ CHANGE SETUP" }]
     onClock()
     setStatus()
     renderSetup()
@@ -833,7 +833,13 @@ sub renderInfo()
         m.infoPlot.visible = false
     end if
 
-    keys = ["▶‖ WATCH", "◀◀ SPIN AGAIN", "▶ READ THE BACK"]
+    trailerLabel = "WATCH THE TRAILER"
+    if mv.tr = "" then trailerLabel = "NO TRAILER IN PLEX"
+    m.actions.items = [{ label: "▶ WATCH NOW" }, { label: trailerLabel }, { label: "◀◀ SPIN AGAIN" }, { label: "■ CHANGE SETUP" }]
+
+    keys = ["▶‖ WATCH"]
+    if mv.tr <> "" then keys.push("▶▶ TRAILER")
+    keys.append(["◀◀ SPIN AGAIN", "▶ READ THE BACK"])
     if m.picks.Count() > 1 then keys.push("◀ LAST TAPE")
     keys.push("✱ OPTIONS")
     m.pickHint.text = rrJoin(keys, "   ")
@@ -940,6 +946,9 @@ function pickedKey(key as String) as Boolean
     else if key = "rewind" or key = "replay"
         doAction("again")
         return true
+    else if key = "fastforward"
+        doAction("trailer")
+        return true
     else if key = "right"
         doAction("turn")
         return true
@@ -965,6 +974,7 @@ function playerKey(key as String) as Boolean
         closePlayer(false)
         return true
     else if key = "options"
+        if m.playingTrailer then return true
         openPlayerOptions()
         return true
     end if
@@ -974,6 +984,8 @@ end function
 sub doAction(id as String)
     if id = "watch"
         watchPick()
+    else if id = "trailer"
+        watchTrailer()
     else if id = "again"
         startSpin()
     else if id = "turn"
@@ -1564,7 +1576,8 @@ end sub
 sub startPlayback(offsetMs as Integer)
     if m.pick = invalid or m.server = invalid then return
     m.playOffset = offsetMs
-    m.load = { faded: false, info: invalid }
+    m.load = { faded: false, info: invalid, trailer: false }
+    m.playOsd.text = "PLAY ▶"
     m.ui = "loading"
     renderFocus()
     if m.restarting
@@ -1583,6 +1596,41 @@ sub startPlayback(offsetMs as Integer)
         after(0.5, "loadFade")
     end if
     plexTask("details", serverParams({ key: m.pick.k }), "onDetails")
+end sub
+
+' The trailer: the tape stays in the tray; the screen fades to black and the trailer plays.
+' Plex doesn't count it as watching the movie.
+sub watchTrailer()
+    mv = m.pick
+    if mv = invalid or m.server = invalid then return
+    if mv.tr = ""
+        toast("PLEX HAS NO TRAILER FOR THIS ONE")
+        return
+    end if
+    m.load = { faded: false, info: invalid, trailer: true }
+    m.ui = "loading"
+    renderFocus()
+    sfx("Key")
+    m.playOsd.text = "TRAILER ▶"
+    m.blackTimer.control = "stop"
+    m.fromBlack.control = "stop"
+    m.blackout.opacity = 0
+    m.blackout.visible = true
+    m.toBlack.control = "start"
+    after(0.75, "loadFaded")
+    plexTask("trailer", serverParams({ key: mv.tr }), "onTrailer")
+end sub
+
+sub onTrailer(e as Object)
+    r = e.getData()
+    if m.ui <> "loading" or m.load = invalid then return
+    if not rrIsTrue(m.load.trailer) then return
+    if not r.ok
+        abortLoad(UCase(r.error))
+        return
+    end if
+    m.load.info = r
+    maybePlay()
 end sub
 
 sub loadFade()
@@ -1619,6 +1667,12 @@ end sub
 sub maybePlay()
     if m.load = invalid then return
     if not m.load.faded or m.load.info = invalid then return
+    if rrIsTrue(m.load.trailer)
+        info = m.load.info
+        m.load = invalid
+        openTrailer(info)
+        return
+    end if
     m.playInfo = m.load.info
     m.load = invalid
     m.direct = canDirectPlay(m.playInfo)
@@ -1699,6 +1753,28 @@ function layerOf(node as Object) as Integer
     return kids.Count()
 end function
 
+sub openTrailer(info as Object)
+    closeVideoNode()
+    c = CreateObject("roSGNode", "ContentNode")
+    c.title = m.pick.t + " (trailer)"
+    sep = "?"
+    if Instr(1, info.partKey, "?") > 0 then sep = "&"
+    c.url = m.server.uri + info.partKey + sep + "X-Plex-Token=" + rrEscape(m.server.token) + "&X-Plex-Client-Identifier=" + rrEscape(m.clientId) + "&X-Plex-Product=Rental%20Roulette"
+    if info.container = "mkv" then c.streamFormat = "mkv" else c.streamFormat = "mp4"
+    m.toastBox.visible = false
+    v = CreateObject("roSGNode", "Video")
+    m.top.insertChild(v, layerOf(m.overlay))
+    v.width = 1920
+    v.height = 1080
+    v.observeField("state", "onVideoState")
+    v.content = c
+    v.control = "play"
+    v.setFocus(true)
+    m.video = v
+    m.playingTrailer = true
+    m.ui = "player"
+end sub
+
 sub openPlayer(offsetMs as Integer)
     closeVideoNode()
     c = CreateObject("roSGNode", "ContentNode")
@@ -1746,6 +1822,15 @@ end sub
 sub onVideoState(e as Object)
     st = e.getData()
     if m.video = invalid then return
+    if m.playingTrailer
+        if st = "finished"
+            closePlayer(true)
+        else if st = "error"
+            closePlayer(false)
+            toast("COULDN’T PLAY THE TRAILER")
+        end if
+        return
+    end if
     if st = "playing"
         if not m.audioPicked then pickAudioTrack()
         sendTimeline("playing")
@@ -1811,6 +1896,14 @@ end sub
 sub closePlayer(finished as Boolean)
     if m.video = invalid then return
     if m.overlay.visible then closeOverlay(false)
+    if m.playingTrailer
+        ' after the trailer, Watch now is ready
+        closeVideoNode()
+        m.playingTrailer = false
+        m.actionIndex = 0
+        returnFromTape()
+        return
+    end if
     m.timelineTimer.control = "stop"
     posMs = Int(m.video.position * 1000)
     durMs = m.playInfo.duration

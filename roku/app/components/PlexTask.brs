@@ -24,6 +24,8 @@ sub runTask()
         r = details(p)
     else if kind = "setStream"
         r = setStream(p)
+    else if kind = "trailer"
+        r = trailer(p)
     else if kind = "ping"
         r = ping(p)
     else
@@ -308,7 +310,8 @@ end function
 
 ' The same short fields as the web app: k id, t title, y year, d minutes, r rating, g genres,
 ' dr directors, c cast, w watched, a added, rt/ra Rotten Tomatoes critics/audience, s summary,
-' tl tagline, th poster, bg backdrop, vo where you stopped (ms), dur length (ms)
+' tl tagline, th poster, bg backdrop, vo where you stopped (ms), dur length (ms), tr its trailer (Plex's
+' main extra: a trailer file beside the movie, or one of Plex's online trailers)
 function toMovie(x as Object) as Object
     rt = 0
     ra = 0
@@ -352,6 +355,7 @@ function toMovie(x as Object) as Object
         bg: str0(x["art"])
         vo: Int(num0(x["viewOffset"]))
         dur: Int(dur)
+        tr: str0(x["primaryExtraKey"])
     }
 end function
 
@@ -429,6 +433,30 @@ function setStream(p as Object) as Object
     res = request("PUT", p.uri + "/library/parts/" + p.partId + "?" + q, plexHeaders(p, p.token), 15000)
     if res.code < 200 or res.code >= 300 then return failed(res, "Couldn’t change that in Plex")
     return { ok: true, which: p.which, id: p.id }
+end function
+
+' The trailer's video: Plex lists it in a few sizes, all MP4; take the sharpest
+function trailer(p as Object) as Object
+    res = request("GET", p.uri + p.key, plexHeaders(p, p.token), 20000)
+    if res.code <> 200 then return failed(res, "Couldn’t get the trailer from Plex")
+    mc = container(res.body)
+    if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+    list = arr0(mc["Metadata"])
+    if list.Count() = 0 then return { ok: false, error: "Plex has no trailer for this one" }
+    best = invalid
+    bestRate = -1
+    for each media in arr0(list[0]["Media"])
+        parts = arr0(media["Part"])
+        if parts.Count() > 0
+            rate = num0(media["bitrate"])
+            if str0(parts[0]["key"]) <> "" and rate > bestRate
+                best = { partKey: str0(parts[0]["key"]), container: LCase(str0(media["container"])) }
+                bestRate = rate
+            end if
+        end if
+    end for
+    if best = invalid then return { ok: false, error: "Plex has no trailer for this one" }
+    return { ok: true, key: p.key, partKey: best.partKey, container: best.container, duration: Int(num0(list[0]["duration"])) }
 end function
 
 ' Fire-and-forget calls: playback reports, marking watched, ending a conversion
