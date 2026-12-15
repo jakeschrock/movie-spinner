@@ -43,22 +43,27 @@ switches to Plex's conversion and picks up where it stopped.
    On the Developer Settings screen, choose to enable the installer, agree to Roku's terms, and **choose a
    password** (you'll need it below). The TV restarts. If it asks you to enroll first, sign up for free at
    developer.roku.com with the Roku account this TV uses, then try again.
-2. On the Mac, create `roku/.roku-dev` (it stays off git) with the TV's address and that password:
+2. On the Mac, add a line for the TV to `roku/.roku-dev` (it stays off git): a short name, the TV's address
+   (shown on the Developer Settings screen) and that password.
 
-       ROKU_IP=192.168.1.x   # shown on the Developer Settings screen
-       ROKU_PASS=your-password
+       living-room  192.168.1.178  its-password
+       bedroom      192.168.1.202  its-password
 
-3. Run `roku/tools/sideload.sh`. "Rental Roulette" opens on the TV and stays on the home screen.
+3. Run `roku/tools/sideload.sh bedroom` (the TV's name). "Rental Roulette" opens on the TV and stays on the
+   home screen.
 4. **Link Plex**: the app shows a 4-letter code. On your phone go to **plex.tv/link** and enter it.
 
-A Roku holds one app installed this way at a time, and turning developer mode off removes it.
+Do all four for each TV. The free developer sign-up is per Roku account, so a second TV on the same account
+doesn't ask again. A Roku holds one app installed this way at a time, and turning developer mode off removes it.
 
 ## Change it
 - The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex).
 - Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
-- Install the change: `roku/tools/sideload.sh`. Bump `build_version` in `app/manifest` too.
-- See it: `roku/tools/screenshot.sh` saves what the TV shows. The app's log is on the TV's port 8085
-  (`nc <your Roku’s address> 8085`).
+- Install the change: `roku/tools/sideload.sh` puts it on every TV in `.roku-dev`. Bump `build_version` in
+  `app/manifest` too. Installing opens the app, so a TV that's in another app (say, playing Netflix) is skipped;
+  install there later with `roku/tools/sideload.sh bedroom`.
+- See it: `roku/tools/screenshot.sh [tv-name]` saves what a TV shows (the first TV if you don't name one).
+  The app's log is on the TV's port 8085 (`nc <your Roku’s address> 8085`).
 
 ### Pictures, sounds and fonts
 They're made by `tools/build_assets.py`, with no image or sound files to download:
