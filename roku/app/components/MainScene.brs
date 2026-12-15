@@ -15,6 +15,9 @@ sub init()
     m.rows = m.top.findNode("rows")
     m.countLine = m.top.findNode("countLine")
     m.playBtn = m.top.findNode("playBtn")
+    m.vaultBtn = m.top.findNode("vaultBtn")
+    m.hint = m.top.findNode("hint")
+    m.vault = m.top.findNode("vault")
     m.vcr = m.top.findNode("vcr")
     m.stage = m.top.findNode("stage")
     m.stageMeta = m.top.findNode("stageMeta")
@@ -89,6 +92,7 @@ sub init()
     m.pickPos = -1
     m.pickInfo = invalid ' the pick's file, sound tracks and subtitles, from Plex
     m.aside = false ' the VCR has stepped aside for the pick
+    m.fromVault = false ' the pick was taken off the Vault's shelves
     m.tasks = []
     m.pin = invalid
     m.pinChecking = false
@@ -117,10 +121,12 @@ sub init()
     m.toastTimer.observeField("fire", "onToastTimer")
     m.timelineTimer.observeField("fire", "onTimeline")
     m.blackTimer.observeField("fire", "onBlackTimer")
+    m.vault.observeField("faded", "onVaultFaded")
     m.clockTimer.control = "start"
     m.refreshTimer.control = "start"
 
     m.playBtn.items = [{ label: "▶ PLAY" }]
+    m.vaultBtn.items = [{ label: "THE VAULT" }]
     onClock()
     setStatus()
     renderSetup()
@@ -273,6 +279,7 @@ sub onMovies(e as Object)
     validateFilters()
     setStatus()
     renderSetup()
+    if m.vault.visible then sendVault()
 end sub
 
 sub plexFailed(r as Object)
@@ -290,7 +297,7 @@ end sub
 ' Stay current: every few minutes, while you're choosing
 sub onRefresh()
     if m.server = invalid or m.loading then return
-    if m.ui <> "setup" and m.ui <> "picked" then return
+    if m.ui <> "setup" and m.ui <> "picked" and m.ui <> "vault" then return
     if m.loaded and m.loadError = "" then loadMovies() else connectServer()
 end sub
 
@@ -482,6 +489,8 @@ sub resetToSetup()
     m.vcr.scale = [1.0, 1.0]
     m.aside = false
     m.vcr.trayUp = false
+    m.vault.visible = false
+    m.fromVault = false
     m.ui = "setup"
     m.area = "play"
 end sub
@@ -835,7 +844,9 @@ sub renderInfo()
 
     trailerLabel = "WATCH THE TRAILER"
     if mv.tr = "" then trailerLabel = "NO TRAILER IN PLEX"
-    m.actions.items = [{ label: "▶ WATCH NOW" }, { label: trailerLabel }, { label: "◀◀ SPIN AGAIN" }, { label: "■ CHANGE SETUP" }]
+    backLabel = "■ CHANGE SETUP"
+    if m.fromVault then backLabel = "■ BACK TO THE VAULT"
+    m.actions.items = [{ label: "▶ WATCH NOW" }, { label: trailerLabel }, { label: "◀◀ SPIN AGAIN" }, { label: backLabel }]
 
     keys = ["▶‖ WATCH"]
     if mv.tr <> "" then keys.push("▶▶ TRAILER")
@@ -850,6 +861,8 @@ sub renderFocus()
     m.rows.active = (m.ui = "setup" and m.area = "rows")
     m.playBtn.focus = 0
     m.playBtn.active = (m.ui = "setup" and m.area = "play")
+    m.vaultBtn.focus = 0
+    m.vaultBtn.active = (m.ui = "setup" and m.area = "vault")
     m.actions.focus = m.actionIndex
     m.actions.active = (m.ui = "picked")
 end sub
@@ -893,6 +906,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if m.ui = "setup" then return setupKey(key)
     if m.ui = "picked" then return pickedKey(key)
     if m.ui = "reading" then return readingKey(key)
+    if m.ui = "vault" then return vaultKey(key)
     return false
 end function
 
@@ -909,9 +923,18 @@ function setupKey(key as String) as Boolean
         else if key = "up"
             m.area = "rows"
             m.rowIndex = last
+        else if key = "down"
+            m.area = "vault"
         else if key = "back"
             m.top.exitApp = true
             return true
+        end if
+    else if m.area = "vault"
+        if key = "OK"
+            openVault()
+            return true
+        else if key = "up" or key = "back"
+            m.area = "play"
         end if
     else
         if key = "up"
@@ -994,7 +1017,7 @@ sub doAction(id as String)
         m.vhs.side = "back"
         renderFocus()
     else if id = "setup"
-        backToSetup()
+        if m.fromVault then backToVault() else backToSetup()
     end if
 end sub
 
@@ -1067,8 +1090,16 @@ sub runStep(name as String)
         loadFade()
     else if name = "loadFaded"
         loadFaded()
+    else if name = "vaultLoad"
+        vaultLoad()
+    else if name = "vaultTick"
+        vaultTick()
+    else if name = "vaultEject"
+        vaultEject()
+    else if name = "vaultShow"
+        vaultShow()
     else if name = "hidePicked"
-        if m.ui = "setup"
+        if m.ui = "setup" or m.ui = "vault"
             m.picked.visible = false
             m.info.visible = false
         end if
@@ -1096,6 +1127,7 @@ sub startSpin()
         return
     end if
     m.ui = "busy"
+    m.fromVault = false
     m.spinPool = pool
     renderFocus()
     sfx("Key")
@@ -1275,6 +1307,168 @@ function logoUrl(mv as Object) as String
     q = "width=960&height=208&format=png&url=" + rrEscape(mv.lg)
     return m.server.uri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.server.token)
 end function
+
+' ---------------------------------------------------------------- the Vault: the library on video-store shelves
+
+sub openVault()
+    if m.movies.Count() = 0
+        if m.server = invalid
+            showSignIn()
+        else if not m.loaded
+            toast("STILL LOADING YOUR MOVIES…")
+        else
+            toast("NO MOVIES IN YOUR PLEX LIBRARY YET")
+        end if
+        return
+    end if
+    sendVault()
+    showVault()
+end sub
+
+sub showVault()
+    m.vault.visible = true
+    m.vault.fade = "in"
+    m.ui = "vault"
+    renderFocus()
+end sub
+
+' The Vault gets the short fields it needs (it rebuilds its shelves only when they've changed)
+sub sendVault()
+    list = []
+    for each mv in m.movies
+        list.push({ k: mv.k, t: mv.t, st: mv.st, y: mv.y, d: mv.d, r: mv.r, g: mv.g, w: mv.w, a: mv.a, rt: mv.rt, lg: mv.lg })
+    end for
+    m.vault.serverUri = m.server.uri
+    m.vault.token = m.server.token
+    m.vault.movies = list
+end sub
+
+function movieByKey(k as String) as Dynamic
+    for each mv in m.movies
+        if mv.k = k then return mv
+    end for
+    return invalid
+end function
+
+function vaultKey(key as String) as Boolean
+    r = m.vault.callFunc("key", key)
+    if r = "close"
+        closeVault()
+    else if r = "take"
+        cur = m.vault.callFunc("current", invalid)
+        if cur <> invalid
+            mv = movieByKey(cur.k)
+            if mv <> invalid then takeFromVault(mv)
+        end if
+    end if
+    return true
+end function
+
+' Back to the setup, on the Vault button
+sub closeVault()
+    m.ui = "setup"
+    m.area = "vault"
+    m.picked.visible = false
+    m.info.visible = false
+    m.setup.visible = true
+    m.setup.opacity = 1
+    m.stage.opacity = 1
+    renderStage()
+    m.vault.fade = "out"
+    renderSetup()
+end sub
+
+sub onVaultFaded()
+    if m.vault.faded = "out" and m.ui <> "vault" then m.vault.visible = false
+end sub
+
+' OK on a tape: it goes in the VCR, which rewinds it (be kind!) while its box is painted, and pops it up
+' as the pick
+sub takeFromVault(mv as Object)
+    m.ui = "busy"
+    m.fromVault = true
+    m.winner = mv
+    renderFocus()
+    loadBox(mv)
+    sfx("Key")
+    m.vcr.keyDown = true
+    m.setup.visible = false
+    m.stage.opacity = 1
+    m.stageMeta.text = "BE KIND, REWIND…"
+    m.vault.fade = "out"
+    after(0.3, "vaultLoad")
+end sub
+
+sub vaultLoad()
+    m.vcr.tapeTitle = m.winner.t
+    m.vcr.trayUp = false
+    m.vcr.mode = "LOAD"
+    m.vcr.big = m.winner.t
+    sfx("Load")
+    m.rewindStep = 0
+    m.rewindFrom = 1500 + Rnd(3500)
+    after(0.55, "vaultTick")
+end sub
+
+' The counter runs back to 0000, quickly at first, then easing in
+sub vaultTick()
+    steps = 18
+    i = m.rewindStep
+    if i = 0
+        m.vcr.mode = "REWIND ◀◀"
+        m.vcr.running = true
+    end if
+    if i >= steps
+        m.vcr.count = "0000"
+        m.vcr.running = false
+        m.vcr.keyDown = false
+        m.vcr.mode = "EJECT ⏏"
+        after(0.22, "vaultEject")
+        return
+    end if
+    rest = 1 - (i + 1) / steps
+    m.vcr.count = Right("0000" + Int(m.rewindFrom * rest * rest).ToStr(), 4)
+    m.vcr.chan = (steps - i) mod 12
+    m.rewindStep = i + 1
+    after(0.09, "vaultTick")
+end sub
+
+sub vaultEject()
+    m.vcr.trayUp = true
+    m.vcr.thunk = true
+    sfx("Eject")
+    after(0.45, "vaultShow")
+end sub
+
+sub vaultShow()
+    m.pick = m.winner
+    last = invalid
+    if m.picks.Count() > 0 then last = m.picks[m.picks.Count() - 1]
+    if last = invalid
+        m.picks.push(m.winner)
+    else if last.k <> m.winner.k
+        m.picks.push(m.winner)
+    end if
+    if m.picks.Count() > 20 then m.picks.Shift()
+    m.pickPos = m.picks.Count() - 1
+    presentPick()
+end sub
+
+' From the pick back to the Vault's shelves, on the same tape
+sub backToVault()
+    m.ui = "vault"
+    m.vhs.side = "front"
+    m.dim.visible = false
+    m.pickedOut.control = "start"
+    m.infoOut.control = "start"
+    after(0.3, "hidePicked")
+    if m.aside
+        m.vcrHome.control = "start"
+        m.aside = false
+    end if
+    drawVcr()
+    showVault()
+end sub
 
 ' ---------------------------------------------------------------- pop-up lists
 
@@ -1552,6 +1746,7 @@ sub toast(msg as String)
     m.toastBox.translation = [0, 962]
     m.toastBox.visible = true
     m.pickHint.visible = false ' the toast sits where the shortcuts are
+    m.hint.visible = false
     m.toastTimer.control = "stop"
     m.toastTimer.control = "start"
 end sub
@@ -1559,6 +1754,7 @@ end sub
 sub onToastTimer()
     m.toastBox.visible = false
     m.pickHint.visible = true
+    m.hint.visible = true
 end sub
 
 ' ---------------------------------------------------------------- watching

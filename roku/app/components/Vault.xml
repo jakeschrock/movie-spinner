@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Vault: the whole library as tapes on video-store shelves, one shelf per genre, A–Z along each
+     (like the phone's Vault tab). Two shelves show at a time; the focused tape slides up off its shelf and
+     its title and details show below. MainScene sends it the remote's keys with callFunc("key", key):
+     "take" means OK on a tape (current() says which), "close" means Back. -->
+<component name="Vault" extends="Group">
+  <interface>
+    <!-- short movie records (k t st y d r g w a rt lg), from MainScene -->
+    <field id="movies" type="array" onChange="onMovies"/>
+    <field id="serverUri" type="string"/>
+    <field id="token" type="string"/>
+    <!-- "in" or "out": the cover fades; done says when -->
+    <field id="fade" type="string" alwaysNotify="true" onChange="onFade"/>
+    <field id="faded" type="string" alwaysNotify="true"/>
+    <function name="key"/>
+    <function name="current"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/Vault.brs"/>
+  <children>
+    <Rectangle width="1920" height="1080" color="0x1A2BB4FF"/>
+    <!-- two shelves at a time; solid panels above and below keep the rest out of sight -->
+    <Group id="view" translation="[0,164]">
+      <Group id="stack"/>
+    </Group>
+    <Rectangle width="1920" height="164" color="0x1A2BB4FF"/>
+    <Rectangle translation="[0,916]" width="1920" height="164" color="0x1A2BB4FF"/>
+    <ShadowText translation="[96,44]" size="104" shadow="5" text="THE VAULT"/>
+    <ShadowText id="tally" translation="[1224,50]" width="600" horizAlign="right" size="64" shadow="4"/>
+    <ShadowText translation="[424,124]" width="1400" horizAlign="right" size="32" color="0xC9D0FFFF"
+      text="▲▼ SHELVES   ◀▶ BROWSE   ◀◀ ▶▶ JUMP   OK TAKE IT OUT   BACK TO SETUP"/>
+
+    <ShadowText id="empty" translation="[0,480]" width="1920" horizAlign="center" size="48" color="0xC9D0FFFF" visible="false"
+      text="NO TAPES ON THE SHELVES YET"/>
+
+    <!-- the focused tape -->
+    <ShadowText id="vTitle" translation="[96,930]" width="1728" size="64" shadow="4" color="0xFFE14DFF"/>
+    <RichLine id="vMeta" translation="[96,1002]" width="1728" size="40" color="0xC9D0FFFF"/>
+
+    <!-- fades the Vault in and out: one plain rectangle (fading the whole Vault blacks out the TV) -->
+    <Rectangle id="cover" width="1920" height="1080" color="0x1A2BB4FF" opacity="0"/>
+
+    <Timer id="later" repeat="false" duration="0.15"/>
+    <Animation id="coverFade" duration="0.25" easeFunction="linear">
+      <FloatFieldInterpolator id="coverFadeI" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="cover.opacity"/>
+    </Animation>
+    <Animation id="slideV" duration="0.22" easeFunction="outCubic">
+      <Vector2DFieldInterpolator id="slideVI" key="[0.0, 1.0]" keyValue="[[0,0],[0,0]]" fieldToInterp="stack.translation"/>
+    </Animation>
+  </children>
+</component>

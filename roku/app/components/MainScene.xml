@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Flick Pick's one screen, 1920 x 1080: the spin setup on the left, the VCR on the right.
      After a pick, the VHS box takes the left side at full size, the movie's details and buttons sit beside it,
-     and the VCR steps aside to the bottom right with the tape still in its tray. -->
+     and the VCR steps aside to the bottom right with the tape still in its tray.
+     The Vault (the library on video-store shelves) covers it all when it's open. -->
 <component name="MainScene" extends="Scene">
   <interface>
     <field id="exitApp" type="boolean" value="false"/>
@@ -21,7 +22,8 @@
       <OsdMenu id="rows" translation="[0,66]" style="rows" width="600" rowHeight="70" titleWidth="180" size="48" valueSize="42"/>
       <ShadowText id="countLine" translation="[16,428]" width="584" size="40" wrap="true" maxLines="2"/>
       <OsdMenu id="playBtn" translation="[0,530]" style="buttons" width="420" rowHeight="108" size="80"/>
-      <ShadowText id="hint" translation="[16,676]" width="600" size="34" color="0xC9D0FFFF" text="▲▼ CHOOSE   ◀▶ CHANGE   OK LIST   ✱ OPTIONS"/>
+      <OsdMenu id="vaultBtn" translation="[0,662]" style="buttons" width="420" rowHeight="72" size="48"/>
+      <ShadowText id="hint" translation="[16,768]" width="600" size="34" color="0xC9D0FFFF" text="▲▼ CHOOSE   ◀▶ CHANGE   OK LIST   ✱ OPTIONS"/>
     </Group>
 
     <!-- 1106 wide at full size; after a pick it shrinks to 0.62 and moves to the bottom right -->
@@ -47,6 +49,9 @@
     <Group id="picked" visible="false">
       <VhsBox id="vhs"/>
     </Group>
+
+    <!-- the whole library on video-store shelves -->
+    <Vault id="vault" visible="false"/>
 
     <!-- linking your Plex account -->
     <Group id="signin" visible="false">

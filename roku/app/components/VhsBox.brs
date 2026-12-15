@@ -100,19 +100,6 @@ sub onToFrontState()
     if m.toFront.state = "stopped" and m.top.side = "front" then m.backSide.visible = false
 end sub
 
-' The web app's hash of the movie's id (32-bit), so the sleeve colors match the phone
-function keyHash(k as String) as Dynamic
-    h = 7&
-    for i = 1 to Len(k)
-        h = (h * 31& + Asc(Mid(k, i, 1))) mod 4294967296&
-    end for
-    return h
-end function
-
-function longMod(h as Dynamic, n as Integer) as Integer
-    return (h mod n).ToStr().ToInt()
-end function
-
 ' Small seeded random numbers, so a movie's box looks the same every time
 function rnd01() as Float
     m.seed = (m.seed * 75 + 74) mod 65537
@@ -135,16 +122,16 @@ sub fill()
         ["★", "HOME VIDEO"], ["◆", "VIDEO CLASSICS"], ["▲", "FEATURE FILMS"],
         ["●", "HOME THEATRE"], ["✦", "MOVIE VAULT"], ["■", "PICTURES ON TAPE"]
     ]
-    h = keyHash(mv.k)
-    pair = sleeves[longMod(h, 9)]
+    h = rrKeyHash(mv.k)
+    pair = sleeves[rrLongMod(h, 9)]
     sleeve = rrColor(pair[0])
     ink = rrColor(pair[1])
-    m.seed = longMod(h, 65521) + 1
+    m.seed = rrLongMod(h, 65521) + 1
     studio = studios[Int(rnd01() * 6)]
     lum = Val(Mid(pair[0], 2, 2), 16) + Val(Mid(pair[0], 4, 2), 16) + Val(Mid(pair[0], 6, 2), 16)
     m.light = lum > 380
     if m.light then m.body = "0x1C1A17FF" else m.body = "0xEBE7DCFF"
-    catNo = (10000 + longMod(h, 89999)).ToStr()
+    catNo = (10000 + rrLongMod(h, 89999)).ToStr()
 
     ' the front is painted as a picture (see BoxPainter)
     wearLevels = [0.10, 0.10, 0.20]

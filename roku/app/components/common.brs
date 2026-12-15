@@ -154,3 +154,16 @@ function rrJoin(parts as Object, sep as String) as String
     end for
     return out
 end function
+
+' The web app's hash of a movie's id (32-bit), so its sleeve colors match the phone (VhsBox, Vault)
+function rrKeyHash(k as String) as Dynamic
+    h = 7&
+    for i = 1 to Len(k)
+        h = (h * 31& + Asc(Mid(k, i, 1))) mod 4294967296&
+    end for
+    return h
+end function
+
+function rrLongMod(h as Dynamic, n as Integer) as Integer
+    return (h mod n).ToStr().ToInt()
+end function

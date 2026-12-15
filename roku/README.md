@@ -28,6 +28,12 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 - **✱ (Options)**: subtitles and sound track for the pick, reload movies, VCR sounds on/off, switch Plex server,
   sign out. While a movie plays, ✱ pauses it and offers subtitles and sound track; choosing one saves it in
   Plex (Plex's own apps use the same choice) and picks up where you were.
+- **The Vault** (the button under PLAY): your whole library as tapes on video-store shelves, one shelf per
+  genre, A–Z along each, like the phone's Vault tab. A movie goes on its first genre that has at least 3 tapes;
+  the rest are on "Other". Each spine has the same sleeve colors and studio as the movie's VHS box, its title
+  logo from Plex (typed when Plex has none), and the store's stickers (NEW RELEASE on movies added in the last
+  two weeks). Seen tapes are a little faded. **OK** takes the tape out: the VCR rewinds it (be kind!) and it
+  pops up as the pick, with Watch now and the rest; **Back to the Vault** returns to the same spot.
 - The movie list reloads every 5 minutes while you're choosing, so new movies show up.
 
 ### Remote
@@ -41,6 +47,9 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 | ▶▶ | | Watch the trailer |
 | Back | Back to PLAY, then exit | Back to the setup |
 | ✱ | Options | Options |
+
+In the Vault: ▲ ▼ move between shelves, ◀ ▶ along one, ◀◀ ▶▶ jump 10 tapes, OK (or ▶‖) takes the tape out,
+Back returns to the setup.
 
 While a movie plays, the remote works as usual (pause, skip), ✱ offers subtitles and sound track, and Back
 stops it. While the tape loads, Back calls it off.
@@ -72,13 +81,19 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 
 ## Change it
 - The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex,
-  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches).
+  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches, `Vault.brs` draws the shelves).
+  Only the tapes on and near the screen are built, a few dozen at a time.
 - Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
 - Install the change: `roku/tools/sideload.sh` puts it on every TV in `.roku-dev`. Bump `build_version` in
   `app/manifest` too. Installing opens the app, so a TV that's in another app (say, playing Netflix) is skipped;
   install there later with `roku/tools/sideload.sh bedroom`.
 - See it: `roku/tools/screenshot.sh [tv-name]` saves what a TV shows (the first TV if you don't name one).
   The app's log is on the TV's port 8085 (`nc <your Roku’s address> 8085`).
+- Installing over a running copy leaves that copy's pictures in the TV's picture memory (about 25 MB each
+  time; even removing the app doesn't free it). After several installs the TV runs short and the screen goes
+  black. Restart the TV (Settings → System → Power → System restart) before judging how something looks or
+  performs. `r2d2_bitmaps` on the TV's port 8080 shows what's loaded. Removing the app also erases its Plex
+  sign-in.
 
 ### Pictures, sounds and fonts
 They're made by `tools/build_assets.py`, with no image or sound files to download:
