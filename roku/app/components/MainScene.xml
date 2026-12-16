@@ -114,7 +114,7 @@
     <Group id="intro" visible="false">
       <Rectangle id="introBg" width="1920" height="1080" color="0x1A2BB4FF"/>
       <Vcr id="introVcr" translation="[20,313]" scale="[1.7,1.7]"/>
-      <!-- a glint that sweeps once over the display's glass as FLICK PICK settles, from its F (in the VCR's own pixels,
+      <!-- a glint that sweeps once over the display's glass once FLICK PICK is whole (in the VCR's own pixels,
            clipped to the display's window) -->
       <Group translation="[20,313]" scale="[1.7,1.7]">
         <Group clippingRect="[429,27,638,128]">
@@ -140,7 +140,7 @@
     <Timer id="introDelay" repeat="false" duration="0.3"/>
     <Timer id="introPress" repeat="false" duration="0.4"/>
     <Timer id="introTick" repeat="true" duration="0.07"/>
-    <Timer id="introHold" repeat="false" duration="1.2"/>
+    <Timer id="introHold" repeat="false" duration="2.0"/>
     <Animation id="introZoom" duration="0.9" easeFunction="inOutCubic">
       <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[20,313],[162,420]]" fieldToInterp="introVcr.translation"/>
       <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1.7,1.7],[1.45,1.45]]" fieldToInterp="introVcr.scale"/>

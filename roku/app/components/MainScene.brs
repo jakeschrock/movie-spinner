@@ -1486,7 +1486,6 @@ sub setupIntro()
     m.introClock = CreateObject("roTimespan")
     m.introPolls = 0
     m.introStarted = false
-    m.introShined = false
     ' the display starts dark, as on the splash picture
     m.introVcr.mode = ""
     m.introVcr.count = ""
@@ -1544,14 +1543,10 @@ sub onIntroTick()
         if t >= lockAt then s = s + Mid(final, i + 1, 1) else s = s + Mid(letters, Rnd(Len(letters)), 1)
     end for
     m.introVcr.big = s
-    ' as the F settles, a glint starts its slow sweep over the display
-    if t >= INTRO_SETTLE_FROM() and not m.introShined
-        m.introShined = true
-        m.top.findNode("introShineAnim").control = "start"
-    end if
     if t >= INTRO_SETTLE_TO()
         m.introTick.control = "stop"
         m.introVcr.big = final
+        m.top.findNode("introShineAnim").control = "start" ' FLICK PICK is whole: a glint sweeps slowly over it
         m.introHold.control = "start"
     end if
 end sub
