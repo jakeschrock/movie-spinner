@@ -65,8 +65,8 @@ any episode would.
 - **What's on** is shuffled per channel and worked out from the clock, so every TV agrees on what's on now,
   and nothing is stored anywhere. When a channel has played everything once, it reshuffles and goes round
   again. Adding or removing a show changes that channel's whole schedule.
-- The app reads the channels from Plex once the movies are in, and again every half hour while the guide is
-  open, so new or changed collections show up by themselves.
+- The app reads the channels from Plex once the movies are in, again each time the guide opens and every half
+  hour while it's open, so new or changed collections show up by themselves. ✱ in the guide reads them now.
 - **The guide**: the highlighted program's picture, details and story on top; below, a row per channel and
   90 minutes across, with a gold mark at the time now. ▲ ▼ change channel, ◀ ▶ move through time (as far
   as 12 hours ahead), ▶▶ jumps 90 minutes later, ◀◀ back to now, OK (or ▶‖) watches that channel, Back

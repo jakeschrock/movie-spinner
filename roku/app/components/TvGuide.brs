@@ -3,7 +3,7 @@
 
 sub init()
     m.c = rrColors()
-    for each id in ["playerLayer", "guide", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "tick", "infoTimer", "bannerTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
+    for each id in ["playerLayer", "guide", "hint", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "tick", "infoTimer", "bannerTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
         m[id] = m.top.findNode(id)
     end for
     m.di = CreateObject("roDeviceInfo")
@@ -38,6 +38,7 @@ sub init()
     m.session = ""
     m.tuneTask = invalid
 
+    m.hint.text = guideHint()
     m.tick.observeField("fire", "onTick")
     m.infoTimer.observeField("fire", "onInfoTimer")
     m.bannerTimer.observeField("fire", "onBannerTimer")
@@ -78,6 +79,8 @@ function open(p as Dynamic) as Dynamic
     m.watch.visible = false
     m.winStart = tvHalfHour(tvNow())
     m.focusT = tvNow()
+    ' every time the guide opens, look again for new or changed channels (it shows what it has meanwhile)
+    if m.loaded and tvNow() - m.loadedAt > 60 then m.loadedAt = 0
     load(invalid)
     refocus()
     renderAll()
@@ -92,6 +95,7 @@ function load(p as Dynamic) as Dynamic
     if m.loaded and tvNow() - m.loadedAt < 1800 then return invalid
     m.loading = true
     m.top.status = "loading"
+    m.hint.text = "LOOKING FOR CHANNEL CHANGES IN PLEX…"
     tvTask("channels", {}, "onChannels")
     return invalid
 end function
@@ -157,6 +161,7 @@ end function
 sub onChannels(e as Object)
     r = e.getData()
     m.loading = false
+    m.hint.text = guideHint()
     if not r.ok
         m.loadError = r.error
         m.top.status = "error"
@@ -195,8 +200,20 @@ end function
 
 ' ---------------------------------------------------------------- the guide: the remote
 
+function guideHint() as String
+    return "▲▼ CHANNELS   ◀▶ TIME   ▶▶ LATER   ◀◀ NOW   OK WATCH   ✱ RELOAD   BACK TO THE VCR"
+end function
+
 function guideKey(k as String) as String
     if k = "back" then return "close"
+    if k = "options" ' ✱: look for new or changed channels now
+        if not m.loading
+            m.loadedAt = 0
+            load(invalid)
+            if m.channels.Count() = 0 then renderAll()
+        end if
+        return ""
+    end if
     n = m.channels.Count()
     if n = 0
         if (k = "OK" or k = "play") and not m.loading

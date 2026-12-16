@@ -54,8 +54,7 @@
         <Group id="gNow"/>
       </Group>
       <ShadowText id="gMsg" translation="[196,640]" width="1528" horizAlign="center" size="44" color="0xC9D0FFFF" wrap="true" maxLines="9" visible="false"/>
-      <ShadowText id="hint" translation="[96,1024]" width="1728" size="30" color="0xC9D0FFFF"
-        text="▲▼ CHANNELS   ◀▶ TIME   ▶▶ LATER   ◀◀ NOW   OK WATCH   BACK TO THE VCR"/>
+      <ShadowText id="hint" translation="[96,1024]" width="1728" size="30" color="0xC9D0FFFF"/>
     </Group>
 
     <!-- watching -->
