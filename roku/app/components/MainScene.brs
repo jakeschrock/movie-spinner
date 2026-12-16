@@ -1457,13 +1457,13 @@ end sub
 ' ---------------------------------------------------------------- the intro
 
 ' The display's letters settle one by one, left to right, between these times (seconds into the tune):
-' after its peak, with the last as it fades out
+' from its peak, so FLICK PICK is up while it rings out
 function INTRO_SETTLE_FROM() as Float
-    return 3.2
+    return 2.0
 end function
 
 function INTRO_SETTLE_TO() as Float
-    return 4.9
+    return 3.4
 end function
 
 sub setupIntro()
