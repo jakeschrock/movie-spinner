@@ -8,6 +8,8 @@
 <component name="MainScene" extends="Scene">
   <interface>
     <field id="exitApp" type="boolean" value="false"/>
+    <!-- set by main once the screen is up (the splash picture is the intro's first frame) -->
+    <field id="introGo" type="boolean" alwaysNotify="true" onChange="onIntroGo"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/common.brs"/>
   <script type="text/brightscript" uri="pkg:/components/MainScene.brs"/>
@@ -106,6 +108,14 @@
       <Group id="panel"/>
     </Group>
 
+    <!-- the intro, over everything as the app opens: the VCR up close (as on the splash picture) while
+         Jake's tune plays, its display shuffling letters until they settle on FLICK PICK; then it pulls
+         back to the home screen. Any key skips it. -->
+    <Group id="intro" visible="false">
+      <Rectangle id="introBg" width="1920" height="1080" color="0x1A2BB4FF"/>
+      <Vcr id="introVcr" translation="[20,313]" scale="[1.7,1.7]"/>
+    </Group>
+
     <Group id="toast" visible="false">
       <Rectangle id="toastBg" color="0x0A1260FF" height="76"/>
       <ShadowText id="toastText" size="42" height="76" vertAlign="center" horizAlign="center" shadow="0"/>
@@ -117,6 +127,19 @@
     <SoundEffect id="sfxLoad" uri="pkg:/sounds/load.wav" volume="70"/>
     <!-- the tape starting to play: the motor spinning up, a beep and the mechanism's clicks -->
     <SoundEffect id="sfxPlay" uri="pkg:/sounds/play.wav" volume="70"/>
+
+    <SoundEffect id="sfxIntro" uri="pkg:/sounds/title.wav" volume="40"/>
+    <Timer id="introDelay" repeat="false" duration="0.3"/>
+    <Timer id="introTick" repeat="true" duration="0.07"/>
+    <Timer id="introHold" repeat="false" duration="0.7"/>
+    <Animation id="introZoom" duration="0.9" easeFunction="inOutCubic">
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[20,313],[162,420]]" fieldToInterp="introVcr.translation"/>
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1.7,1.7],[1.45,1.45]]" fieldToInterp="introVcr.scale"/>
+      <FloatFieldInterpolator key="[0.0, 0.3, 1.0]" keyValue="[1.0, 1.0, 0.0]" fieldToInterp="introBg.opacity"/>
+    </Animation>
+    <Animation id="introFade" duration="0.6" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="intro.opacity"/>
+    </Animation>
 
     <Timer id="seqTimer" repeat="false" duration="0.1"/>
     <Timer id="clockTimer" repeat="true" duration="15"/>

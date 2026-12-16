@@ -150,6 +150,8 @@ sub init()
     m.clockTimer.control = "start"
     m.refreshTimer.control = "start"
 
+    setupIntro()
+
     onClock()
     setStatus()
     renderSetup()
@@ -970,6 +972,10 @@ end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
+    if m.introOn
+        skipIntro()
+        return true
+    end if
     if m.overlay.visible then return overlayKey(key)
     if m.ui = "player" then return playerKey(key)
     if m.ui = "loading"
@@ -1446,6 +1452,116 @@ sub backToSetup()
     renderStage()
     fadeStage(true)
     renderSetup()
+end sub
+
+' ---------------------------------------------------------------- the intro
+
+' The display's letters settle one by one, left to right, between these times (seconds into the tune):
+' after its peak, with the last as it fades out
+function INTRO_SETTLE_FROM() as Float
+    return 3.2
+end function
+
+function INTRO_SETTLE_TO() as Float
+    return 4.9
+end function
+
+sub setupIntro()
+    m.intro = m.top.findNode("intro")
+    m.introBg = m.top.findNode("introBg")
+    m.introVcr = m.top.findNode("introVcr")
+    m.introSfx = m.top.findNode("sfxIntro")
+    m.introDelay = m.top.findNode("introDelay")
+    m.introTick = m.top.findNode("introTick")
+    m.introHold = m.top.findNode("introHold")
+    m.introZoom = m.top.findNode("introZoom")
+    m.introFade = m.top.findNode("introFade")
+    m.introDelay.observeField("fire", "onIntroDelay")
+    m.introTick.observeField("fire", "onIntroTick")
+    m.introHold.observeField("fire", "onIntroHold")
+    m.introZoom.observeField("state", "onIntroAnim")
+    m.introFade.observeField("state", "onIntroAnim")
+    m.introClock = CreateObject("roTimespan")
+    m.introPolls = 0
+    m.introStarted = false
+    ' the display starts dark, as on the splash picture
+    m.introVcr.mode = ""
+    m.introVcr.count = ""
+    m.introVcr.chan = -1
+    m.introVcr.wide = true
+    m.introVcr.big = ""
+    m.intro.visible = true
+    m.vcr.visible = false
+    m.introOn = true
+end sub
+
+' The screen is up: a moment for its first frame to show, then the tune and the letters start together
+sub onIntroGo()
+    if m.introOn then m.introDelay.control = "start"
+end sub
+
+sub onIntroDelay()
+    if not m.introOn then return
+    ' wait (up to 1.5 s more) for the tune to load, so they start together
+    st = m.introSfx.loadStatus
+    if m.sound and st <> "ready" and st <> "failed" and m.introPolls < 15
+        m.introPolls = m.introPolls + 1
+        m.introDelay.duration = 0.1
+        m.introDelay.control = "start"
+        return
+    end if
+    if m.introStarted then return
+    m.introStarted = true
+    if m.sound then m.introSfx.control = "play"
+    m.introClock.Mark()
+    m.introTick.control = "start"
+    onIntroTick()
+end sub
+
+sub onIntroTick()
+    final = "FLICK PICK"
+    n = Len(final)
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    t = m.introClock.TotalMilliseconds() / 1000.0
+    s = ""
+    for i = 0 to n - 1
+        lockAt = INTRO_SETTLE_FROM() + (INTRO_SETTLE_TO() - INTRO_SETTLE_FROM()) * i / (n - 1)
+        if t >= lockAt then s = s + Mid(final, i + 1, 1) else s = s + Mid(letters, Rnd(Len(letters)), 1)
+    end for
+    m.introVcr.big = s
+    if t >= INTRO_SETTLE_TO()
+        m.introTick.control = "stop"
+        m.introVcr.big = final
+        m.introHold.control = "start"
+    end if
+end sub
+
+' FLICK PICK holds a moment, then the VCR pulls back into its place on the home screen
+' (or, while linking Plex, the intro just fades)
+sub onIntroHold()
+    if not m.introOn then return
+    if m.signin.visible then m.introFade.control = "start" else m.introZoom.control = "start"
+end sub
+
+sub onIntroAnim(e as Object)
+    if e.getData() = "stopped" then endIntro()
+end sub
+
+sub skipIntro()
+    m.introSfx.control = "stop"
+    endIntro()
+end sub
+
+sub endIntro()
+    if not m.introOn then return
+    m.introOn = false
+    for each n in [m.introDelay, m.introTick, m.introHold]
+        n.control = "stop"
+    end for
+    m.introZoom.control = "stop"
+    m.introFade.control = "stop"
+    m.intro.visible = false
+    m.vcr.visible = true
 end sub
 
 ' ---------------------------------------------------------------- the VCR picks a movie

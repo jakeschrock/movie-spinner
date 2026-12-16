@@ -7,6 +7,9 @@ It's a private app that you install on your own Roku (Roku calls this "sideloadi
 it talks only to plex.tv (to link your account) and to your Plex server on your home network.
 
 ## What it does
+- **The intro**: opening the app, the VCR fills the screen while Jake's tune plays, its display shuffles
+  letters and numbers that settle one by one on FLICK PICK as the tune fades, then it pulls back into the home
+  screen. Any key skips it; VCR SOUNDS: OFF keeps it silent.
 - **The home screen is the VCR**, large in the middle. Its keys are the menu, printed with what they do, and a
   yellow ring shows where the remote is; the bar under the VCR says what that key does.
   - **SPIN** (the green PLAY key) picks a movie. **LAST PICK** (REW) brings back tonight's last tape.
@@ -114,12 +117,12 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 They're made by `tools/build_assets.py`, with no image or sound files to download:
 - **Pictures**: the VCR (its shadow, top plate, tray and tape, front panel, and the glass over its display),
   the VHS logo, the light, grain and wear on the box's cardboard and its shadow, the home-screen tile and the
-  splash. It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
+  splash (the intro's first frame: the VCR up close with its display dark). It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
   The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
-  `app/sounds/title.wav`, the tune that plays with the splash picture as the app opens (from `source/main.brs`, at volume 40): Jake made it
+  `app/sounds/title.wav`, the intro's tune (at volume 40): Jake made it
   (`sounds/FlickPickIntro.mp3` in the project folder), converted with
   `ffmpeg -ss 0.03 -i sounds/FlickPickIntro.mp3 -ac 2 -ar 44100 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact roku/app/sounds/title.wav`.
   The builder doesn't touch it.
