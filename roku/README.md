@@ -122,7 +122,7 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
-  `app/sounds/title.wav`, the intro's tune (at volume 40): Jake made it
+  `app/sounds/title.wav`, the intro's tune (at full volume, 100): Jake made it
   (`sounds/FlickPickIntro.mp3` in the project folder), converted with
   `ffmpeg -ss 0.03 -i sounds/FlickPickIntro.mp3 -ac 2 -ar 44100 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact roku/app/sounds/title.wav`.
   `app/sounds/clicky.wav`, PLAY's click in the intro, is Jake's too (`sounds/Clicky.mp3`), made the same way
