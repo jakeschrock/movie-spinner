@@ -78,7 +78,7 @@
 
       <!-- the channel, in the TV's own on-screen green -->
       <ShadowText id="wChan" translation="[1024,60]" width="800" horizAlign="right" fontKind="osd" size="88" shadow="5" color="0x5CFFD0FF"/>
-      <!-- CC ON / CC OFF for a few seconds after ✱, like a TV's own caption button -->
+      <!-- CC ON / CC OFF for a few seconds after ◀ or ▶, like a TV's own caption button -->
       <ShadowText id="wCC" translation="[96,72]" width="1000" fontKind="osd" size="56" shadow="4" color="0x5CFFD0FF" visible="false"/>
 
       <!-- what's on, along the bottom -->
@@ -89,7 +89,8 @@
         <ShadowText id="bNum" translation="[0,18]" width="300" horizAlign="center" size="88" shadow="5" color="0xFFE14DFF"/>
         <ShadowText id="bName" translation="[16,112]" width="268" horizAlign="center" size="30" wrap="true" maxLines="2"/>
         <ShadowText id="bTitle" translation="[336,16]" width="1360" size="64" shadow="4" color="0xFFE14DFF"/>
-        <ShadowText id="bEp" translation="[336,88]" width="1360" size="40"/>
+        <ShadowText id="bEp" translation="[336,88]" width="900" size="40"/>
+        <ShadowText id="bCC" translation="[1276,98]" width="420" horizAlign="right" size="30" color="0xC9D0FFFF"/>
         <ShadowText id="bTime" translation="[336,136]" width="900" size="36" color="0xC9D0FFFF"/>
         <Rectangle translation="[1276,150]" width="420" height="14" color="0x0A1260FF"/>
         <Rectangle id="bBar" translation="[1276,150]" width="0" height="14" color="0xFFE14DFF"/>

@@ -75,8 +75,9 @@ any episode would.
   tunes in, the channel number in the TV's green in the corner and the program's banner along the bottom.
   ▲ ▼ change channel (round from the last to the first), OK shows what's on, ▶‖ pauses, Back returns to the
   guide on that channel. When a program ends, the next one starts. There's no skipping, as on real TV.
-  **✱ turns subtitles on or off** (CC ON / CC OFF shows in the corner) for every channel; the TV remembers
-  it, and they start off. It overrides each file's own default by saving the choice in Plex for that
+  **◀ or ▶ turns subtitles on or off** (CC ON / CC OFF shows in the corner, and the banner says which) for
+  every channel; the TV remembers it, and they start off. (Not ✱: a Roku TV keeps that for its own
+  picture settings while a video plays, and the app never hears it.) It overrides each file's own default by saving the choice in Plex for that
   episode, the same as choosing subtitles in Plex's apps. Off is also quicker to tune in: burning subtitles
   into the picture makes Plex convert the video.
 - Watching a channel tells Plex nothing: episodes don't go on Continue Watching or get marked watched.

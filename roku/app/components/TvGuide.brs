@@ -3,7 +3,7 @@
 
 sub init()
     m.c = rrColors()
-    for each id in ["playerLayer", "guide", "hint", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "wCC", "tick", "infoTimer", "bannerTimer", "ccTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
+    for each id in ["playerLayer", "guide", "hint", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "bCC", "wCC", "tick", "infoTimer", "bannerTimer", "ccTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
         m[id] = m.top.findNode(id)
     end for
     m.di = CreateObject("roDeviceInfo")
@@ -38,7 +38,7 @@ sub init()
     m.session = ""
     m.tuneTask = invalid
     m.reg = CreateObject("roRegistrySection", "RentalRoulette")
-    m.cc = (m.reg.Read("tvCC") = "1") ' subtitles on the channels: off until ✱ turns them on
+    m.cc = (m.reg.Read("tvCC") = "1") ' subtitles on the channels: off until ◀ or ▶ turns them on
 
     m.hint.text = guideHint()
     m.tick.observeField("fire", "onTick")
@@ -582,7 +582,7 @@ sub onTuneDetails(e as Object)
     playNow()
 end sub
 
-' Subtitles follow the CC switch (✱ while watching), not each file's own default. The choice is saved in
+' Subtitles follow the CC switch (◀ or ▶ while watching), not each file's own default. The choice is saved in
 ' Plex for that episode, as Plex's own apps do, and Plex then sends the picture with or without them.
 ' "" = it's already right.
 function subtitleWanted(i as Object) as String
@@ -615,8 +615,9 @@ sub playNow()
     openVideo()
 end sub
 
-' ✱ while watching: subtitles on or off, for every channel, remembered on this TV. What's on starts again
-' from where it is now, with or without them.
+' ◀ or ▶ while watching: subtitles on or off, for every channel, remembered on this TV. What's on starts
+' again from where it is now, with or without them. (Not ✱: Roku TVs keep it for their own picture settings
+' while a video plays, so the app never hears it; ✱ still works on Roku players.)
 sub toggleCC()
     m.cc = not m.cc
     v = "0"
@@ -642,7 +643,9 @@ sub toggleCC()
     if restart
         stopVideo()
         noise(true, "")
-        startProgram(tvNow())
+        startProgram(tvNow()) ' this shows the banner, with the new setting
+    else
+        showBanner()
     end if
 end sub
 
@@ -747,7 +750,7 @@ function watchKey(k as String) as String
         tune(m.watchRow + 1) ' channel up: the next number
     else if k = "down"
         tune(m.watchRow - 1)
-    else if k = "options"
+    else if k = "left" or k = "right" or k = "options"
         toggleCC()
     else if k = "play"
         if m.video <> invalid
@@ -758,7 +761,7 @@ function watchKey(k as String) as String
             end if
         end if
     else
-        showBanner() ' OK, ◀ ▶ and the rest: what's on
+        showBanner() ' OK and the rest: what's on
     end if
     return ""
 end function
@@ -779,6 +782,9 @@ sub showBanner()
     if m.watchRow >= m.channels.Count() then return
     ch = m.channels[m.watchRow]
     m.bNum.text = ch.num.ToStr()
+    cc = "OFF"
+    if m.cc then cc = "ON"
+    m.bCC.text = "◀ ▶ SUBTITLES " + cc
     m.bName.text = UCase(ch.name)
     p = m.playing
     if p = invalid
