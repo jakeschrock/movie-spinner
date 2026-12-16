@@ -1474,6 +1474,8 @@ sub setupIntro()
     m.introDelay = m.top.findNode("introDelay")
     m.introTick = m.top.findNode("introTick")
     m.introHold = m.top.findNode("introHold")
+    m.introPress = m.top.findNode("introPress")
+    m.introPress.observeField("fire", "onIntroPress")
     m.introZoom = m.top.findNode("introZoom")
     m.introFade = m.top.findNode("introFade")
     m.introDelay.observeField("fire", "onIntroDelay")
@@ -1502,9 +1504,11 @@ end sub
 
 sub onIntroDelay()
     if not m.introOn then return
-    ' wait (up to 1.5 s more) for the tune to load, so they start together
+    ' wait (up to 1.5 s more) for the click and the tune to load, so they play on time
     st = m.introSfx.loadStatus
-    if m.sound and st <> "ready" and st <> "failed" and m.introPolls < 15
+    kst = m.top.findNode("sfxKey").loadStatus
+    loading = (st <> "ready" and st <> "failed") or (kst <> "ready" and kst <> "failed")
+    if m.sound and loading and m.introPolls < 15
         m.introPolls = m.introPolls + 1
         m.introDelay.duration = 0.1
         m.introDelay.control = "start"
@@ -1512,6 +1516,22 @@ sub onIntroDelay()
     end if
     if m.introStarted then return
     m.introStarted = true
+    ' first a press of PLAY: the key goes down with a click, and comes back up
+    m.introVcr.keyDown = true
+    sfx("Key")
+    m.introPress.duration = 0.25
+    m.introPress.control = "start"
+end sub
+
+sub onIntroPress()
+    if not m.introOn then return
+    if m.introVcr.keyDown
+        m.introVcr.keyDown = false
+        m.introPress.duration = 0.12
+        m.introPress.control = "start"
+        return
+    end if
+    ' then the tune, and the display starts shuffling
     if m.sound then m.introSfx.control = "play"
     m.introClock.Mark()
     m.introTick.control = "start"
@@ -1555,7 +1575,8 @@ end sub
 sub endIntro()
     if not m.introOn then return
     m.introOn = false
-    for each n in [m.introDelay, m.introTick, m.introHold]
+    m.introVcr.keyDown = false
+    for each n in [m.introDelay, m.introPress, m.introTick, m.introHold]
         n.control = "stop"
     end for
     m.introZoom.control = "stop"

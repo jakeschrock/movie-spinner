@@ -7,7 +7,7 @@ It's a private app that you install on your own Roku (Roku calls this "sideloadi
 it talks only to plex.tv (to link your account) and to your Plex server on your home network.
 
 ## What it does
-- **The intro**: opening the app, the VCR fills the screen while Jake's tune plays, its display shuffles
+- **The intro**: opening the app, the VCR fills the screen, its PLAY key is pressed with a click, and as Jake's tune plays its display shuffles
   letters and numbers that settle one by one on FLICK PICK from the tune's peak, then it pulls back into the home
   screen. Any key skips it; VCR SOUNDS: OFF keeps it silent.
 - **The home screen is the VCR**, large in the middle. Its keys are the menu, printed with what they do, and a

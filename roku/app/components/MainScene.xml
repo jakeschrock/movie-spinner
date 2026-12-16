@@ -108,7 +108,7 @@
       <Group id="panel"/>
     </Group>
 
-    <!-- the intro, over everything as the app opens: the VCR up close (as on the splash picture) while
+    <!-- the intro, over everything as the app opens: the VCR up close (as on the splash picture), PLAY pressed with a click, then while
          Jake's tune plays, its display shuffling letters until they settle on FLICK PICK; then it pulls
          back to the home screen. Any key skips it. -->
     <Group id="intro" visible="false">
@@ -130,6 +130,7 @@
 
     <SoundEffect id="sfxIntro" uri="pkg:/sounds/title.wav" volume="40"/>
     <Timer id="introDelay" repeat="false" duration="0.3"/>
+    <Timer id="introPress" repeat="false" duration="0.25"/>
     <Timer id="introTick" repeat="true" duration="0.07"/>
     <Timer id="introHold" repeat="false" duration="1.2"/>
     <Animation id="introZoom" duration="0.9" easeFunction="inOutCubic">
