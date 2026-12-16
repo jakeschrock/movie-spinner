@@ -7,7 +7,7 @@ It's a private app that you install on your own Roku (Roku calls this "sideloadi
 it talks only to plex.tv (to link your account) and to your Plex server on your home network.
 
 ## What it does
-- **The intro**: opening the app, the VCR fills the screen, its PLAY key is pressed with a click, and as Jake's tune plays its display shuffles
+- **The intro**: opening the app, the VCR fills the screen, its PLAY key is pressed in with a click (and stays down), and as Jake's tune plays its display shuffles
   letters and numbers that settle one by one on FLICK PICK from the tune's peak, then it pulls back into the home
   screen. Any key skips it; VCR SOUNDS: OFF keeps it silent.
 - **The home screen is the VCR**, large in the middle. Its keys are the menu, printed with what they do, and a
@@ -125,7 +125,8 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   `app/sounds/title.wav`, the intro's tune (at volume 40): Jake made it
   (`sounds/FlickPickIntro.mp3` in the project folder), converted with
   `ffmpeg -ss 0.03 -i sounds/FlickPickIntro.mp3 -ac 2 -ar 44100 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact roku/app/sounds/title.wav`.
-  The builder doesn't touch it.
+  `app/sounds/clicky.wav`, PLAY's click in the intro, is Jake's too (`sounds/Clicky.mp3`), made the same way
+  but with `-ss 0.09`. The builder doesn't touch either.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
   They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`. The "FLICK PICK" title
   is VHS/VCR OSD by sokXX (CC BY-SA 3.0), kept in the project's `fonts/` folder and copied in unchanged as
