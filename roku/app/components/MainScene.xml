@@ -117,6 +117,7 @@
     <SoundEffect id="sfxLoad" uri="pkg:/sounds/load.wav" volume="70"/>
     <!-- the tape starting to play: the motor spinning up, a beep and the mechanism's clicks -->
     <SoundEffect id="sfxPlay" uri="pkg:/sounds/play.wav" volume="70"/>
+    <SoundEffect id="sfxTitle" uri="pkg:/sounds/title.wav" volume="70"/>
 
     <Timer id="seqTimer" repeat="false" duration="0.1"/>
     <Timer id="clockTimer" repeat="true" duration="15"/>

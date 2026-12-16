@@ -150,6 +150,10 @@ sub init()
     m.clockTimer.control = "start"
     m.refreshTimer.control = "start"
 
+    ' the title tune, once, as the app opens (it plays when it has loaded, if it hasn't yet)
+    m.titleSfx = m.top.findNode("sfxTitle")
+    if m.titleSfx.loadStatus = "ready" then playTitleSound() else m.titleSfx.observeField("loadStatus", "playTitleSound")
+
     onClock()
     setStatus()
     renderSetup()
@@ -1461,6 +1465,13 @@ end sub
 sub sfxStop(name as String)
     n = m.top.findNode("sfx" + name)
     if n <> invalid then n.control = "stop"
+end sub
+
+sub playTitleSound()
+    if m.titleSfx = invalid or m.titleSfx.loadStatus <> "ready" then return
+    m.titleSfx.unobserveField("loadStatus")
+    m.titleSfx = invalid
+    sfx("Title")
 end sub
 
 ' Runs one step of a sequence after a pause (one at a time, on one timer)
