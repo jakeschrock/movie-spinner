@@ -114,11 +114,11 @@
     <Group id="intro" visible="false">
       <Rectangle id="introBg" width="1920" height="1080" color="0x1A2BB4FF"/>
       <Vcr id="introVcr" translation="[20,313]" scale="[1.7,1.7]"/>
-      <!-- a glint that sweeps once over the display's glass as FLICK PICK settles (in the VCR's own pixels,
+      <!-- a glint that sweeps once over the display's glass as FLICK PICK settles, from its F (in the VCR's own pixels,
            clipped to the display's window) -->
       <Group translation="[20,313]" scale="[1.7,1.7]">
         <Group clippingRect="[429,27,638,128]">
-          <Poster id="introShine" uri="pkg:/images/vcr_shine.png" translation="[229,27]" width="200" height="128"/>
+          <Poster id="introShine" uri="pkg:/images/vcr_shine.png" translation="[129,27]" width="300" height="128"/>
         </Group>
       </Group>
     </Group>
@@ -146,8 +146,8 @@
       <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1.7,1.7],[1.45,1.45]]" fieldToInterp="introVcr.scale"/>
       <FloatFieldInterpolator key="[0.0, 0.3, 1.0]" keyValue="[1.0, 1.0, 0.0]" fieldToInterp="introBg.opacity"/>
     </Animation>
-    <Animation id="introShineAnim" duration="0.8" easeFunction="inOutQuad">
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[229,27],[1067,27]]" fieldToInterp="introShine.translation"/>
+    <Animation id="introShineAnim" duration="1.8" easeFunction="inOutQuad">
+      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[129,27],[1067,27]]" fieldToInterp="introShine.translation"/>
     </Animation>
     <Animation id="introFade" duration="0.6" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="intro.opacity"/>

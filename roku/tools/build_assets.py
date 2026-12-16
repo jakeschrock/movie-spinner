@@ -633,11 +633,11 @@ def vcr_glass():
 
 
 def vcr_shine():
-    """The glint that sweeps once across the display when the intro settles on FLICK PICK: a soft slanted band
-    of light, 200 x 128 (the display's height); the TV slides it over the glass, clipped to the window."""
-    c = Canvas(200, 128)
-    d = (c.X - 100) + (c.Y - 64) * .45
-    a = np.exp(-(d / 20) ** 2) * .38 + np.exp(-(d / 5) ** 2) * .28
+    """The glint that sweeps once across the display as the intro's letters settle on FLICK PICK: a soft slanted band
+    of light, 300 x 128 (the display's height); the TV slides it over the glass, clipped to the window."""
+    c = Canvas(300, 128)
+    d = (c.X - 150) + (c.Y - 64) * .45
+    a = np.exp(-(d / 32) ** 2) * .38 + np.exp(-(d / 8) ** 2) * .28
     c.paint((235, 255, 248), a)
     return c.image()
 

@@ -8,7 +8,7 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 
 ## What it does
 - **The intro**: opening the app, the VCR fills the screen, its PLAY key is pressed in with a click (and stays down), and as Jake's tune plays its display shuffles
-  letters and numbers that settle one by one on FLICK PICK from the tune's peak (a glint sweeps over the glass when they do), then it pulls back into the home
+  letters and numbers that settle one by one on FLICK PICK from the tune's peak (a glint sweeps slowly over the glass as they do), then it pulls back into the home
   screen. Any key skips it; VCR SOUNDS: OFF keeps it silent.
 - **The home screen is the VCR**, large in the middle. Its keys are the menu, printed with what they do, and a
   yellow ring shows where the remote is; the bar under the VCR says what that key does.
