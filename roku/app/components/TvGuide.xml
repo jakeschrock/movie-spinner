@@ -78,6 +78,8 @@
 
       <!-- the channel, in the TV's own on-screen green -->
       <ShadowText id="wChan" translation="[1024,60]" width="800" horizAlign="right" fontKind="osd" size="88" shadow="5" color="0x5CFFD0FF"/>
+      <!-- CC ON / CC OFF for a few seconds after ✱, like a TV's own caption button -->
+      <ShadowText id="wCC" translation="[96,72]" width="1000" fontKind="osd" size="56" shadow="4" color="0x5CFFD0FF" visible="false"/>
 
       <!-- what's on, along the bottom -->
       <Group id="banner" translation="[96,812]">
@@ -97,6 +99,7 @@
     <Timer id="tick" repeat="true" duration="15"/>
     <Timer id="infoTimer" repeat="false" duration="0.35"/>
     <Timer id="bannerTimer" repeat="false" duration="5"/>
+    <Timer id="ccTimer" repeat="false" duration="3"/>
 
     <Animation id="trackRoll" duration="2.6" repeat="true" easeFunction="linear">
       <Vector2DFieldInterpolator key="[0.0, 0.45, 1.0]" keyValue="[[0,1080],[0,520],[0,-192]]" fieldToInterp="trackA.translation"/>

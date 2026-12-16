@@ -3,7 +3,7 @@
 
 sub init()
     m.c = rrColors()
-    for each id in ["playerLayer", "guide", "hint", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "tick", "infoTimer", "bannerTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
+    for each id in ["playerLayer", "guide", "hint", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "wCC", "tick", "infoTimer", "bannerTimer", "ccTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
         m[id] = m.top.findNode(id)
     end for
     m.di = CreateObject("roDeviceInfo")
@@ -37,11 +37,14 @@ sub init()
     m.direct = false
     m.session = ""
     m.tuneTask = invalid
+    m.reg = CreateObject("roRegistrySection", "RentalRoulette")
+    m.cc = (m.reg.Read("tvCC") = "1") ' subtitles on the channels: off until ✱ turns them on
 
     m.hint.text = guideHint()
     m.tick.observeField("fire", "onTick")
     m.infoTimer.observeField("fire", "onInfoTimer")
     m.bannerTimer.observeField("fire", "onBannerTimer")
+    m.ccTimer.observeField("fire", "onCcTimer")
 end sub
 
 ' ---------------------------------------------------------------- sizes
@@ -571,8 +574,80 @@ sub onTuneDetails(e as Object)
         return
     end if
     m.playInfo = r
-    m.direct = canDirectPlay(r)
+    want = subtitleWanted(r)
+    if want <> ""
+        m.tuneTask = tvTask("setStream", { partId: r.partId, which: "subtitle", id: want }, "onTuneStream")
+        return
+    end if
+    playNow()
+end sub
+
+' Subtitles follow the CC switch (✱ while watching), not each file's own default. The choice is saved in
+' Plex for that episode, as Plex's own apps do, and Plex then sends the picture with or without them.
+' "" = it's already right.
+function subtitleWanted(i as Object) as String
+    if i.partId = "" then return ""
+    if not m.cc
+        if i.subtitles then return "0"
+        return ""
+    end if
+    if i.subtitles or i.subs.Count() = 0 then return ""
+    for each t in i.subs ' English, and not just the forced or commentary ones, if there is one
+        n = LCase(t.name)
+        if Left(n, 7) = "english" and Instr(1, n, "forced") = 0 and Instr(1, n, "commentary") = 0 then return t.id
+    end for
+    for each t in i.subs
+        if Left(LCase(t.name), 7) = "english" then return t.id
+    end for
+    return i.subs[0].id
+end function
+
+sub onTuneStream(e as Object)
+    r = e.getData()
+    if m.mode <> "watch" or m.playInfo = invalid or m.tuneTask = invalid then return
+    if not e.getRoSGNode().isSameNode(m.tuneTask) then return
+    if r.ok then m.playInfo.subtitles = (r.id <> "0") ' if Plex wouldn't change it, it plays as it was
+    playNow()
+end sub
+
+sub playNow()
+    m.direct = canDirectPlay(m.playInfo)
     openVideo()
+end sub
+
+' ✱ while watching: subtitles on or off, for every channel, remembered on this TV. What's on starts again
+' from where it is now, with or without them.
+sub toggleCC()
+    m.cc = not m.cc
+    v = "0"
+    if m.cc then v = "1"
+    m.reg.Write("tvCC", v)
+    m.reg.Flush()
+    note = "CC OFF"
+    if m.cc then note = "CC ON"
+    i = m.playInfo
+    restart = (i <> invalid and m.playing <> invalid)
+    if restart
+        if m.cc and i.subs.Count() = 0
+            note = "CC ON · NONE ON THIS SHOW"
+            restart = false
+        else if not m.cc and not i.subtitles
+            restart = false
+        end if
+    end if
+    m.wCC.text = note
+    m.wCC.visible = true
+    m.ccTimer.control = "stop"
+    m.ccTimer.control = "start"
+    if restart
+        stopVideo()
+        noise(true, "")
+        startProgram(tvNow())
+    end if
+end sub
+
+sub onCcTimer()
+    m.wCC.visible = false
 end sub
 
 ' Start the player where the program is now (the TV's clock says how far in)
@@ -656,6 +731,8 @@ function watchKey(k as String) as String
         stopVideo()
         noise(false, "")
         m.bannerTimer.control = "stop"
+        m.ccTimer.control = "stop"
+        m.wCC.visible = false
         m.mode = "guide"
         m.watch.visible = false
         m.guide.visible = true
@@ -670,6 +747,8 @@ function watchKey(k as String) as String
         tune(m.watchRow + 1) ' channel up: the next number
     else if k = "down"
         tune(m.watchRow - 1)
+    else if k = "options"
+        toggleCC()
     else if k = "play"
         if m.video <> invalid
             if m.video.state = "paused"
