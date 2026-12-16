@@ -34,6 +34,7 @@ sub init()
     m.actions = m.top.findNode("actions")
     m.blackout = m.top.findNode("blackout")
     m.playOsd = m.top.findNode("playOsd")
+    m.blueScreen = m.top.findNode("blueScreen")
     m.overlay = m.top.findNode("overlay")
     m.panel = m.top.findNode("panel")
     m.signin = m.top.findNode("signin")
@@ -1495,8 +1496,10 @@ sub runStep(name as String)
         playLoad()
     else if name = "playRun"
         playRun()
-    else if name = "loadFade"
-        loadFade()
+    else if name = "blueScreen"
+        blueScreen()
+    else if name = "blueOff"
+        blueOff()
     else if name = "loadFaded"
         loadFaded()
     else if name = "vaultLoad"
@@ -2248,8 +2251,9 @@ sub watchPick()
 end sub
 
 ' The tape goes in: the box and its details step off, the VCR comes forward and takes the tape, its PLAY
-' goes down and the heads run up, then the screen fades to black with the tape's tracking noise rolling
-' up it while Plex gets the movie ready, and lifts off the picture once it comes (Back calls it off).
+' goes down and the heads run up, then the TV cuts to the VCR's blue screen with PLAY, then to black with the
+' tape's tracking noise rolling up it while Plex gets the movie ready, and that lifts off the picture once it
+' comes (Back calls it off).
 ' Restarting with other subtitles, the screen is already black.
 sub startPlayback(offsetMs as Integer)
     if m.pick = invalid or m.server = invalid then return
@@ -2263,6 +2267,7 @@ sub startPlayback(offsetMs as Integer)
         m.restarting = false
         m.blackTimer.control = "stop"
         m.fromBlack.control = "stop"
+        m.blueScreen.visible = false
         m.blackout.opacity = 1
         m.blackout.visible = true
         trackingNoise(true)
@@ -2302,7 +2307,7 @@ sub playRun()
     m.vcr.wide = true
     m.vcr.big = m.pick.t
     m.vcr.count = "0000"
-    after(0.55, "loadFade")
+    after(0.6, "blueScreen")
 end sub
 
 ' The tape's tracking noise, rolling up the black
@@ -2334,12 +2339,13 @@ sub showPicture()
     m.blackTimer.control = "start"
 end sub
 
-' Leaving the movie: the screen goes black at once, with the VCR's STOP on it, and lifts off the pick
-sub coverWithBlack()
+' Leaving the movie: the TV cuts to the VCR's blue screen with STOP on it, which lifts off the pick
+sub coverWithBlue()
     m.toBlack.control = "stop"
     m.fromBlack.control = "stop"
     m.blackTimer.control = "stop"
     trackingNoise(false)
+    m.blueScreen.visible = true
     m.playOsd.text = "STOP ■"
     m.blackout.opacity = 1
     m.blackout.visible = true
@@ -2362,6 +2368,7 @@ sub watchTrailer()
     m.picture = false
     m.blackTimer.control = "stop"
     m.fromBlack.control = "stop"
+    m.blueScreen.visible = false
     m.blackout.opacity = 0
     m.blackout.visible = true
     trackingNoise(true)
@@ -2382,15 +2389,26 @@ sub onTrailer(e as Object)
     maybePlay()
 end sub
 
-sub loadFade()
+' The TV cuts to the VCR's blue screen, PLAY in its corner, as the tape starts (its beep comes just after)...
+sub blueScreen()
     if m.ui <> "loading" then return
     m.blackTimer.control = "stop"
     m.fromBlack.control = "stop"
-    m.blackout.opacity = 0
+    m.toBlack.control = "stop"
+    trackingNoise(false)
+    m.blueScreen.visible = true
+    m.blackout.opacity = 1
     m.blackout.visible = true
+    after(0.85, "blueOff")
+end sub
+
+' ...then the tape's signal: black, with its tracking noise rolling up it until the picture comes
+sub blueOff()
+    if m.ui <> "loading" or m.load = invalid then return
+    m.blueScreen.visible = false
     trackingNoise(true)
-    m.toBlack.control = "start"
-    after(0.75, "loadFaded")
+    m.load.faded = true
+    maybePlay()
 end sub
 
 sub loadFaded()
@@ -2492,6 +2510,7 @@ end sub
 sub onBlackTimer()
     if m.ui = "loading" or (m.ui = "player" and not m.picture) then return
     m.blackout.visible = false
+    m.blueScreen.visible = false
     trackingNoise(false)
 end sub
 
@@ -2685,7 +2704,7 @@ sub closePlayer(finished as Boolean)
     if m.overlay.visible then closeOverlay(false)
     if m.playingTrailer
         ' after the trailer, Watch now is ready
-        coverWithBlack()
+        coverWithBlue()
         closeVideoNode()
         m.playingTrailer = false
         m.actionIndex = 0
@@ -2696,7 +2715,7 @@ sub closePlayer(finished as Boolean)
     posMs = Int(m.video.position * 1000)
     durMs = m.playInfo.duration
     if finished and durMs > 0 then posMs = durMs
-    coverWithBlack()
+    coverWithBlue()
     closeVideoNode()
     sendTimelineAt("stopped", posMs)
     if durMs > 0 and posMs >= durMs * 0.9

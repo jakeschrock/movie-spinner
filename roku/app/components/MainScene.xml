@@ -78,10 +78,12 @@
       <ShadowText id="signinStatus" translation="[400,816]" width="1120" horizAlign="center" size="40" color="0xC9D0FFFF" wrap="true" maxLines="2"/>
     </Group>
 
-    <!-- the tape goes in: the screen fades to black with the VCR's PLAY on it while bands of tracking noise roll
-         up it, and once the picture comes the black lifts off the movie (the player is put in just under this) -->
+    <!-- the tape goes in: the TV cuts to the VCR's blue screen with PLAY on it, then to black with bands of
+         tracking noise rolling up it, and once the picture comes the black lifts off the movie (the player is put
+         in just under this). Stopping, it's the blue screen again, with STOP. -->
     <Group id="blackout" visible="false" opacity="0">
       <Rectangle width="1920" height="1080" color="0x000000FF"/>
+      <Rectangle id="blueScreen" width="1920" height="1080" color="0x0B1FE6FF" visible="false"/>
       <!-- each band shows one frame of the strip's 6 at a time, and flicks through them so the noise shimmers -->
       <Group id="tracking" visible="false">
         <Group id="trackA" translation="[0,1080]" opacity="0.8">

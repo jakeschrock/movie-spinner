@@ -28,9 +28,10 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
   title logo from Plex on the spine (typed when Plex has none). Each movie gets the same sleeve colors as on
   the phone.
 - **Watch now**: the box and its details step off, the VCR comes back to the middle and takes the tape down
-  into its slot, and its display says PLAY with the title. The screen fades to black with the VCR's PLAY on it
-  while bands of tape tracking noise roll up it, until the movie's picture comes and the black lifts off it.
-  Stopping, the screen says STOP and everything slides back. If you
+  into its slot, and its display says PLAY with the title while the tape starts. The TV cuts to the VCR's blue
+  screen with PLAY in the corner, then to black with bands of tape tracking noise rolling up it, until the
+  movie's picture comes and the black lifts off it. Stopping, it's the blue screen with STOP, and everything
+  slides back. If you
   stopped partway before, it asks whether to resume (with when each would end). It tells Plex how far you got,
   so Plex can resume it later and mark it watched when you finish.
 - **Watch the trailer** plays the movie's trailer from Plex: a trailer file you keep beside the movie, or one
