@@ -136,7 +136,7 @@
     <SoundEffect id="sfxPlay" uri="pkg:/sounds/play.wav" volume="70"/>
 
     <SoundEffect id="sfxClicky" uri="pkg:/sounds/clicky.wav" volume="70"/>
-    <SoundEffect id="sfxIntro" uri="pkg:/sounds/title.wav" volume="100"/>
+    <SoundEffect id="sfxIntro" uri="pkg:/sounds/title.wav" volume="75"/>
     <Timer id="introDelay" repeat="false" duration="0.3"/>
     <Timer id="introPress" repeat="false" duration="0.4"/>
     <Timer id="introTick" repeat="true" duration="0.07"/>
