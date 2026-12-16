@@ -443,6 +443,11 @@ def key_symbol(d, name, cx, cy, size, color):
     elif name == 'eject':
         d.polygon([(cx - s * .4, cy + s * .05), (cx + s * .4, cy + s * .05), (cx, cy - s * .4)], fill=color)
         d.rectangle([cx - s * .4, cy + s * .18, cx + s * .4, cy + s * .34], fill=color)
+    elif name == 'tv':  # a little TV set with rabbit ears
+        w = max(2, round(s * .09))
+        d.rounded_rectangle([cx - s * .42, cy - s * .2, cx + s * .42, cy + s * .4], radius=s * .08, outline=color, width=w)
+        d.line([cx - s * .22, cy - s * .48, cx, cy - s * .22], fill=color, width=w)
+        d.line([cx + s * .22, cy - s * .48, cx, cy - s * .22], fill=color, width=w)
     elif name == 'power':
         r = s * .32
         d.arc([cx - r, cy - r, cx + r, cy + r], start=-60, end=240, fill=color, width=max(2, round(s * .09)))
@@ -454,9 +459,9 @@ def key_symbol(d, name, cx, cy, size, color):
 VW, VH = 1100, 275
 KEY_X = [(33, 98.3), (108.2, 173.5), (183.4, 287.9), (297.8, 363.1)]
 KEY_ROWS = [(54, 85), (98, 129)]
-KEY_SYMBOLS = [['power', 'rew', 'play', 'ff'], ['eject', 'stop', 'pause', 'rec']]
+KEY_SYMBOLS = [['tv', 'rew', 'play', 'ff'], ['eject', 'stop', 'pause', 'rec']]
 # The keys are the app's menu, so they're printed with what they do (PLAY's green tag says SPIN)
-KEY_TAGS = [['EXIT', 'LAST PICK', 'SPIN', 'MOVIES'], ['VAULT', 'RESET', 'SOUND', 'WATCHLIST']]
+KEY_TAGS = [['TV GUIDE', 'LAST PICK', 'SPIN', 'MOVIES'], ['VAULT', 'RESET', 'SOUND', 'WATCHLIST']]
 WINDOW = (429, 27.5, 1067, 154)  # the display; its text is drawn live on the TV
 CHAN_Y = 170                     # the channel buttons, 44 x 28, every 54 from x 429
 TRAY_PAD = 20                    # room beside the tray picture for its shadow

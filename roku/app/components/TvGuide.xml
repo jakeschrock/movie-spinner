@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TV guide: your Plex channels (collections named like "Ch 4 Seinfeld") on a cable-box style grid, and
+     watching them. What's on comes from the clock (TvSchedule.brs), so every TV shows the same thing.
+     Top: the highlighted program's picture and details. Below: channels down the side, 90 minutes across.
+     Watching, the guide steps away: the channel's number shows in the corner and the program's banner along
+     the bottom, and the VCR's tracking noise rolls while a channel tunes in.
+     MainScene sends it the remote's keys with callFunc("key", key); "close" means Back out of the guide.
+     open({ uri, token, clientId }) shows it; load(…) reads the channels from Plex ahead of time; close() stops
+     the player; reset() forgets everything (another server, or signed out). -->
+<component name="TvGuide" extends="Group">
+  <interface>
+    <!-- how many channels there are (-1 until they've been read), and a word on loading, for the VCR's caption -->
+    <field id="channelCount" type="integer" value="-1"/>
+    <field id="status" type="string"/>
+    <function name="key"/>
+    <function name="open"/>
+    <function name="load"/>
+    <function name="close"/>
+    <function name="reset"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/TvSchedule.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/TvGuide.brs"/>
+  <children>
+    <!-- the player goes in here, under everything -->
+    <Group id="playerLayer"/>
+
+    <Group id="guide">
+      <Rectangle width="1920" height="1080" color="0x1A2BB4FF"/>
+      <ShadowText translation="[96,22]" fontKind="osd" size="88" shadow="5" text="TV GUIDE"/>
+      <ShadowText id="clock" translation="[1224,50]" width="600" horizAlign="right" size="76" shadow="4"/>
+
+      <!-- the highlighted program: its picture, with the blue drop shadow, and what it is -->
+      <Rectangle translation="[108,162]" width="560" height="315" color="0x0A1260FF"/>
+      <Rectangle translation="[96,150]" width="560" height="315" color="0x0B1FE6FF"/>
+      <Poster id="pic" translation="[96,150]" width="560" height="315" loadDisplayMode="scaleToZoom"/>
+      <Group id="picFrame"/>
+      <ShadowText id="iChan" translation="[704,146]" width="1120" size="44" color="0xFFB347FF"/>
+      <ShadowText id="iTitle" translation="[704,196]" width="1120" size="80" shadow="5" color="0xFFE14DFF"/>
+      <ShadowText id="iEp" translation="[704,286]" width="1120" size="44"/>
+      <ShadowText id="iTime" translation="[704,338]" width="1120" size="40" color="0xC9D0FFFF"/>
+      <Rectangle id="iBarBack" translation="[704,392]" width="420" height="14" color="0x0A1260FF"/>
+      <Rectangle id="iBar" translation="[704,392]" width="0" height="14" color="0xFFE14DFF"/>
+      <ShadowText id="iPlot" translation="[704,418]" width="1120" size="34" color="0xC9D0FFFF" wrap="true" maxLines="2"/>
+
+      <!-- the grid: the day and the half hours along the top, a row per channel -->
+      <Group id="grid" translation="[0,496]">
+        <Rectangle translation="[96,0]" width="1728" height="50" color="0x0A1260FF"/>
+        <ShadowText id="gDay" translation="[112,0]" width="280" height="50" vertAlign="center" size="36" color="0xFFB347FF"/>
+        <Group id="gTimes"/>
+        <Group id="gRows" translation="[0,58]"/>
+        <Group id="gNow"/>
+      </Group>
+      <ShadowText id="gMsg" translation="[196,640]" width="1528" horizAlign="center" size="44" color="0xC9D0FFFF" wrap="true" maxLines="5" visible="false"/>
+      <ShadowText id="hint" translation="[96,1024]" width="1728" size="30" color="0xC9D0FFFF"
+        text="▲▼ CHANNELS   ◀▶ TIME   ▶▶ LATER   ◀◀ NOW   OK WATCH   BACK TO THE VCR"/>
+    </Group>
+
+    <!-- watching -->
+    <Group id="watch" visible="false">
+      <!-- tuning in: black, with the VCR's tracking noise rolling up it (as MainScene's, two bands that flick
+           through the strip's 6 frames) -->
+      <Group id="noise" visible="false">
+        <Rectangle width="1920" height="1080" color="0x000000FF"/>
+        <Group id="trackA" translation="[0,1080]" opacity="0.8">
+          <Group clippingRect="[0,0,1920,192]">
+            <Poster id="trackAFrames" uri="pkg:/images/tracking_band.png" width="1920" height="1152"/>
+          </Group>
+        </Group>
+        <Group id="trackB" translation="[0,1080]" opacity="0.45">
+          <Group clippingRect="[0,0,1920,96]">
+            <Poster id="trackBFrames" uri="pkg:/images/tracking_band.png" width="1920" height="576"/>
+          </Group>
+        </Group>
+        <ShadowText id="wMsg" translation="[196,470]" width="1528" horizAlign="center" size="64" shadow="4" wrap="true" maxLines="3"/>
+      </Group>
+
+      <!-- the channel, in the TV's own on-screen green -->
+      <ShadowText id="wChan" translation="[1024,60]" width="800" horizAlign="right" fontKind="osd" size="88" shadow="5" color="0x5CFFD0FF"/>
+
+      <!-- what's on, along the bottom -->
+      <Group id="banner" translation="[96,812]">
+        <Rectangle translation="[12,12]" width="1728" height="200" color="0x0A1260FF"/>
+        <Rectangle width="1728" height="200" color="0x1A2BB4FF"/>
+        <Rectangle width="300" height="200" color="0x2234C2FF"/>
+        <ShadowText id="bNum" translation="[0,18]" width="300" horizAlign="center" size="88" shadow="5" color="0xFFE14DFF"/>
+        <ShadowText id="bName" translation="[16,112]" width="268" horizAlign="center" size="30" wrap="true" maxLines="2"/>
+        <ShadowText id="bTitle" translation="[336,16]" width="1360" size="64" shadow="4" color="0xFFE14DFF"/>
+        <ShadowText id="bEp" translation="[336,88]" width="1360" size="40"/>
+        <ShadowText id="bTime" translation="[336,136]" width="900" size="36" color="0xC9D0FFFF"/>
+        <Rectangle translation="[1276,150]" width="420" height="14" color="0x0A1260FF"/>
+        <Rectangle id="bBar" translation="[1276,150]" width="0" height="14" color="0xFFE14DFF"/>
+      </Group>
+    </Group>
+
+    <Timer id="tick" repeat="true" duration="15"/>
+    <Timer id="infoTimer" repeat="false" duration="0.35"/>
+    <Timer id="bannerTimer" repeat="false" duration="5"/>
+
+    <Animation id="trackRoll" duration="2.6" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.45, 1.0]" keyValue="[[0,1080],[0,520],[0,-192]]" fieldToInterp="trackA.translation"/>
+    </Animation>
+    <Animation id="trackRollB" duration="3.7" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.6, 1.0]" keyValue="[[0,700],[0,240],[0,-96]]" fieldToInterp="trackB.translation"/>
+    </Animation>
+    <Animation id="trackFlick" duration="0.5" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.166, 0.167, 0.332, 0.333, 0.499, 0.5, 0.666, 0.667, 0.832, 0.833, 1.0]" keyValue="[[0,0],[0,0],[0,-576],[0,-576],[0,-192],[0,-192],[0,-960],[0,-960],[0,-384],[0,-384],[0,-768],[0,-768]]" fieldToInterp="trackAFrames.translation"/>
+    </Animation>
+    <Animation id="trackFlickB" duration="0.42" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.166, 0.167, 0.332, 0.333, 0.499, 0.5, 0.666, 0.667, 0.832, 0.833, 1.0]" keyValue="[[0,-384],[0,-384],[0,-96],[0,-96],[0,-480],[0,-480],[0,0],[0,0],[0,-288],[0,-288],[0,-192],[0,-192]]" fieldToInterp="trackBFrames.translation"/>
+    </Animation>
+  </children>
+</component>

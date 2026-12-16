@@ -30,6 +30,8 @@ sub runTask()
         r = ping(p)
     else if kind = "watchlist"
         r = watchlist(p)
+    else if kind = "channels"
+        r = tvChannels(p)
     else
         r = { ok: false, error: "Unknown request" }
     end if
@@ -394,6 +396,7 @@ function details(p as Object) as Object
     out = {
         ok: true
         key: p.key
+        summary: str0(md["summary"])
         duration: Int(num0(md["duration"]))
         viewOffset: Int(num0(md["viewOffset"]))
         container: LCase(str0(part["container"]))
@@ -517,4 +520,128 @@ function watchlist(p as Object) as Object
         start = start + size
     end while
     return { ok: true, ids: ids, titles: titles }
+end function
+
+' ---------------------------------------------------------------- TV channels (the TV guide)
+' A channel is a Plex collection named like "Ch 4 Seinfeld" (also "Channel 12 - Law & Order", "ch 1: Comedy Mix"),
+' in any TV or movie library. It plays every episode of the shows in it (or the movies in it). Collections named
+' any other way are left alone.
+
+' "Ch 4 Seinfeld" -> { num: 4, name: "Seinfeld" }; a name that isn't a channel -> invalid
+function tvChannelName(title as String) as Dynamic
+    re = CreateObject("roRegex", "^\s*ch(?:annel)?\.?\s*(\d{1,4})\s*[-:|.]?\s*(.*)$", "i")
+    mt = re.Match(title)
+    if mt.Count() < 3 then return invalid
+    name = mt[2].Trim()
+    for each lead in ["–", "—", "·"] ' a dash or dot the pattern above can't take (they're not plain letters)
+        if Left(name, Len(lead)) = lead then name = Mid(name, Len(lead) + 1).Trim()
+    end for
+    if name = "" then name = "Channel " + mt[1]
+    return { num: mt[1].ToInt(), name: name }
+end function
+
+' One thing a channel can play, in short fields: k id, d length (whole seconds), s show ("" for a movie),
+' t title, se/ep season and episode numbers, y year, th its picture (the episode's still, or the movie's backdrop),
+' r rating. Anything under 30 seconds long is left out.
+function tvProgram(x as Object) as Dynamic
+    d = Int(num0(x["duration"]) / 1000)
+    if d < 30 then return invalid
+    if str0(x["type"]) = "movie"
+        th = str0(x["art"])
+        if th = "" then th = str0(x["thumb"])
+        return { k: str0(x["ratingKey"]), d: d, s: "", t: str0(x["title"]), se: 0, ep: 0, y: Int(num0(x["year"])), th: th, r: str0(x["contentRating"]) }
+    end if
+    th = str0(x["thumb"])
+    if th = "" then th = str0(x["grandparentArt"])
+    return {
+        k: str0(x["ratingKey"])
+        d: d
+        s: str0(x["grandparentTitle"])
+        t: str0(x["title"])
+        se: Int(num0(x["parentIndex"]))
+        ep: Int(num0(x["index"]))
+        y: Int(num0(x["year"]))
+        th: th
+        r: str0(x["contentRating"])
+    }
+end function
+
+' What's in a collection: each show's (or season's) episodes, and any episodes or movies in it directly
+function tvCollection(p as Object, h as Object, key as String) as Object
+    out = { eps: [], failed: 0 }
+    res = request("GET", p.uri + "/library/collections/" + key + "/children", h, 30000)
+    mc = invalid
+    if res.code = 200 then mc = container(res.body)
+    if mc = invalid
+        out.failed = 1
+        return out
+    end if
+    for each x in arr0(mc["Metadata"])
+        t = str0(x["type"])
+        if t = "show" or t = "season"
+            path = "/allLeaves"
+            if t = "season" then path = "/children"
+            r2 = request("GET", p.uri + "/library/metadata/" + str0(x["ratingKey"]) + path, h, 60000)
+            mc2 = invalid
+            if r2.code = 200 then mc2 = container(r2.body)
+            if mc2 = invalid
+                out.failed = out.failed + 1
+            else
+                for each e in arr0(mc2["Metadata"])
+                    pr = tvProgram(e)
+                    if pr <> invalid then out.eps.push(pr)
+                end for
+            end if
+        else if t = "episode" or t = "movie"
+            pr = tvProgram(x)
+            if pr <> invalid then out.eps.push(pr)
+        end if
+    end for
+    return out
+end function
+
+' Every channel, in channel-number order. A number used twice moves the second one up to the next free number.
+' oneShow: everything on it is the same show (the guide then names episodes, not the show, in its grid).
+function tvChannels(p as Object) as Object
+    h = plexHeaders(p, p.token)
+    res = request("GET", p.uri + "/library/sections", h, 20000)
+    if res.code <> 200 then return failed(res, "Couldn’t read your Plex libraries")
+    mc = container(res.body)
+    if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+    found = []
+    for each d in arr0(mc["Directory"])
+        t = str0(d["type"])
+        if t = "show" or t = "movie"
+            r2 = request("GET", p.uri + "/library/sections/" + str0(d["key"]) + "/collections", h, 20000)
+            mc2 = invalid
+            if r2.code = 200 then mc2 = container(r2.body)
+            if mc2 <> invalid
+                for each c in arr0(mc2["Metadata"])
+                    nm = tvChannelName(str0(c["title"]))
+                    if nm <> invalid then found.push({ key: str0(c["ratingKey"]), num: nm.num, name: nm.name })
+                end for
+            end if
+        end if
+    end for
+    found.SortBy("name", "i")
+    found.SortBy("num")
+    out = []
+    used = {}
+    failedParts = 0
+    for each ch in found
+        num = ch.num
+        while used.DoesExist(num.ToStr())
+            num = num + 1
+        end while
+        used[num.ToStr()] = true
+        got = tvCollection(p, h, ch.key)
+        failedParts = failedParts + got.failed
+        shows = {}
+        for each e in got.eps
+            shows[e.s] = true
+        end for
+        oneShow = shows.Count() = 1 and not shows.DoesExist("")
+        out.push({ key: ch.key, num: num, name: ch.name, eps: got.eps, oneShow: oneShow })
+    end for
+    return { ok: true, channels: out, failedParts: failedParts }
 end function

@@ -13,7 +13,7 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
     **MOVIES** (FF/CUE) lists every movie A–Z (◀ ▶ a page at a time); OK takes that tape out.
   - **VAULT** (EJECT) opens the Vault. **RESET** (STOP) clears the setup back to all movies. **SOUND** (PAUSE)
     turns the VCR sounds on or off. **WATCHLIST** (REC) spins only movies on your Plex watchlist (press again
-    for all movies). **EXIT** (POWER) leaves the app.
+    for all movies). **TV GUIDE** (the key with the little TV) opens the TV guide. Back on SPIN leaves the app.
   - **Channels 2–13** pick a genre: 2 is any genre, 3–13 your library's biggest genres. The lit channel is
     the genre you're spinning; landing on one shows its genre and how many movies it has.
   - The **SPIN SETUP** flap opens the spin setup over the VCR; the **PLEX** flap opens Options.
@@ -51,6 +51,31 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
   two weeks). Seen tapes are a little faded. **OK** takes the tape out: the VCR rewinds it (be kind!) and it
   pops up as the pick, with Watch now and the rest; **Back to the Vault** returns to the same spot.
 - The movie list reloads every 5 minutes while you're choosing, so new movies show up.
+
+## TV guide: your own channels
+Live-TV channels made from your Plex shows, with a cable-box style guide. They don't need Tunarr, a tuner or
+Plex's Live TV: each episode plays through Plex the same way a movie does, so a channel starts as quickly as
+any episode would.
+
+- **Make a channel** in Plex: make a **collection** named `Ch` + a number + a name, like **Ch 4 Seinfeld** or
+  **Ch 1 Comedy Mix** (also fine: "Channel 12 - Law & Order"), in your TV library, and put the shows for that
+  channel in it (whole shows, seasons or single episodes; a collection in a movie library makes a movie
+  channel). Every episode of every show in it is on the channel. Collections named any other way are left
+  alone. To keep them out of the way in Plex, set each one's Collection Mode to "Hide collection".
+- **What's on** is shuffled per channel and worked out from the clock, so every TV agrees on what's on now,
+  and nothing is stored anywhere. When a channel has played everything once, it reshuffles and goes round
+  again. Adding or removing a show changes that channel's whole schedule.
+- The app reads the channels from Plex once the movies are in, and again every half hour while the guide is
+  open, so new or changed collections show up by themselves.
+- **The guide**: the highlighted program's picture, details and story on top; below, a row per channel and
+  90 minutes across, with a gold mark at the time now. ▲ ▼ change channel, ◀ ▶ move through time (as far
+  as 12 hours ahead), ▶▶ jumps 90 minutes later, ◀◀ back to now, OK (or ▶‖) watches that channel, Back
+  returns to the VCR.
+- **Watching**: the channel starts where its program is right now, with the VCR's tracking noise while it
+  tunes in, the channel number in the TV's green in the corner and the program's banner along the bottom.
+  ▲ ▼ change channel (round from the last to the first), OK shows what's on, ▶‖ pauses, Back returns to the
+  guide on that channel. When a program ends, the next one starts. There's no skipping, as on real TV.
+- Watching a channel tells Plex nothing: episodes don't go on Continue Watching or get marked watched.
 
 ### Remote
 | Key | On the VCR | In the spin setup | With a pick |
@@ -96,7 +121,8 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 
 ## Change it
 - The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex,
-  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches, `Vault.brs` draws the shelves).
+  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches, `Vault.brs` draws the shelves,
+  `TvGuide.brs` is the TV guide and its player, `TvSchedule.brs` works out what's on each channel when).
   Only the tapes on and near the screen are built, a few dozen at a time.
 - Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
 - Install the change: `roku/tools/sideload.sh` puts it on every TV in `.roku-dev`. Bump `build_version` in
@@ -118,6 +144,8 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
   The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
+  Exception: the TV's VCR front says TV GUIDE on its first key, and the phone has no TV guide, so leave the
+  phone's `vcr_front.png` as it is unless the phone gets one too.
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
   They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`. The "FLICK PICK" title

@@ -19,6 +19,7 @@ sub init()
     m.capTitle = m.top.findNode("capTitle")
     m.capHint = m.top.findNode("capHint")
     m.vault = m.top.findNode("vault")
+    m.tv = m.top.findNode("tv")
     m.vcr = m.top.findNode("vcr")
     m.stage = m.top.findNode("stage")
     m.stageMeta = m.top.findNode("stageMeta")
@@ -147,6 +148,7 @@ sub init()
     m.timelineTimer.observeField("fire", "onTimeline")
     m.blackTimer.observeField("fire", "onBlackTimer")
     m.vault.observeField("faded", "onVaultFaded")
+    m.tv.observeField("channelCount", "onTvCount")
     m.clockTimer.control = "start"
     m.refreshTimer.control = "start"
 
@@ -300,6 +302,7 @@ sub onMovies(e as Object)
         toast(added.Count().ToStr() + " NEW MOVIES FROM PLEX")
     end if
     if m.filter.show = "watchlist" then loadWatchlist(false)
+    m.tv.callFunc("load", tvServer())
     validateFilters()
     setStatus()
     renderSetup()
@@ -459,6 +462,7 @@ sub chooseServer(s as Object)
     end if
     m.server = { id: s.id, name: s.name, token: s.token, conns: s.conns, uri: "" }
     if changed
+        m.tv.callFunc("reset", invalid)
         m.sections = invalid
         m.movies = []
         m.loaded = false
@@ -479,6 +483,7 @@ sub chooseServer(s as Object)
 end sub
 
 sub signOut()
+    m.tv.callFunc("reset", invalid)
     m.token = ""
     m.server = invalid
     m.sections = invalid
@@ -513,6 +518,7 @@ sub resetToSetup()
     m.aside = false
     m.vcr.trayUp = false
     m.vault.visible = false
+    m.tv.visible = false
     m.fromVault = false
     m.ui = "setup"
     m.area = "keys"
@@ -972,6 +978,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
     if m.overlay.visible then return overlayKey(key)
     if m.ui = "player" then return playerKey(key)
+    if m.ui = "tv" then return tvKey(key)
     if m.ui = "loading"
         if key = "back" then abortLoad("")
         return true
@@ -1033,7 +1040,7 @@ function setupKey(key as String) as Boolean
 end function
 
 ' ---------------------------------------------------------------- the VCR's front: the home screen's menu
-' Its keys by number: 0-3 the top row (EXIT, LAST PICK, SPIN, MOVIES), 4-7 the bottom row (VAULT, RESET, SOUND,
+' Its keys by number: 0-3 the top row (TV GUIDE, LAST PICK, SPIN, MOVIES), 4-7 the bottom row (VAULT, RESET, SOUND,
 ' WATCHLIST), 8-19 channels 2-13, 20 the SPIN SETUP flap, 21 the PLEX flap.
 
 function KEY_SPIN() as Integer
@@ -1049,7 +1056,7 @@ function KEY_SETUP() as Integer
 end function
 
 function keyId(i as Integer) as String
-    ids = ["exit", "last", "spin", "movies", "vault", "reset", "sound", "watchlist"]
+    ids = ["guide", "last", "spin", "movies", "vault", "reset", "sound", "watchlist"]
     if i < 8 then return ids[i]
     if i < 20 then return "ch"
     if i = 20 then return "setup"
@@ -1117,8 +1124,8 @@ sub pressKey()
     id = keyId(m.keyIndex)
     if id = "spin"
         startSpin()
-    else if id = "exit"
-        m.top.exitApp = true
+    else if id = "guide"
+        openGuide()
     else if id = "last"
         lastPick()
     else if id = "movies"
@@ -1209,9 +1216,19 @@ sub renderCaption()
         t = "▶ SPIN"
         d = m.countLine.text
         hint = "OK OR ▶‖ SPIN"
-    else if id = "exit"
-        t = "EXIT"
-        d = "LEAVE FLICK PICK"
+    else if id = "guide"
+        t = "TV GUIDE"
+        n = m.tv.channelCount
+        if m.server = invalid
+            d = "LINK PLEX FIRST"
+        else if n > 0
+            d = n.ToStr() + " CHANNELS, ON NOW"
+            if n = 1 then d = "1 CHANNEL, ON NOW"
+        else if n = 0
+            d = "NO CHANNELS YET: SEE HOW TO MAKE ONE"
+        else
+            d = "YOUR PLEX CHANNELS, ON NOW"
+        end if
     else if id = "last"
         t = "◀◀ LAST PICK"
         if m.picks.Count() > 0 then d = "BRING BACK TONIGHT’S LAST TAPE" else d = "NO TAPES OUT YET TONIGHT"
@@ -1769,6 +1786,53 @@ function logoUrl(mv as Object) as String
     q = "width=960&height=208&format=png&url=" + rrEscape(mv.lg)
     return m.server.uri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.server.token)
 end function
+
+' ---------------------------------------------------------------- the TV guide: your Plex channels (TvGuide.xml)
+
+' What the guide needs to reach Plex
+function tvServer() as Dynamic
+    if m.server = invalid then return invalid
+    return { uri: m.server.uri, token: m.server.token, clientId: m.clientId }
+end function
+
+sub openGuide()
+    if m.server = invalid
+        showSignIn()
+        return
+    end if
+    if m.server.uri = ""
+        toast("STILL LOOKING FOR YOUR PLEX SERVER…")
+        return
+    end if
+    sfx("Key")
+    m.tv.visible = true
+    m.tv.callFunc("open", tvServer())
+    m.ui = "tv"
+    renderFocus()
+end sub
+
+' The channels have been read: the TV GUIDE key's caption says how many
+sub onTvCount()
+    if m.ui = "setup" then renderCaption()
+end sub
+
+function tvKey(key as String) as Boolean
+    if m.tv.callFunc("key", key) = "close" then closeGuide()
+    return true
+end function
+
+' Back to the VCR, on the TV GUIDE key
+sub closeGuide()
+    m.tv.callFunc("close", invalid)
+    m.tv.visible = false
+    m.ui = "setup"
+    m.area = "keys"
+    m.keyIndex = 0
+    m.stage.opacity = 1
+    renderStage()
+    renderSetup()
+    renderFocus()
+end sub
 
 ' ---------------------------------------------------------------- the Vault: the library on video-store shelves
 
