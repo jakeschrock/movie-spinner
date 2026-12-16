@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The top-loading VCR, 1100 x 275 (plus its base), like the web app's.
+<!-- The top-loading VCR, 1100 x 275 (plus its base), like the web app's. Its front is the home screen's menu:
+     the keys are printed with what they do, and a yellow ring shows where the remote is (focusRect).
      Picture layers drawn by roku/tools/build_assets.py: its soft shadow, the top plate behind, the tray that
      rises out of the slot with the tape, the front panel, and the display's glass over its live text. -->
 <component name="Vcr" extends="Group">
@@ -11,10 +12,14 @@
     <field id="chan" type="integer" value="0" onChange="onChan"/>
     <field id="rec" type="boolean" value="false" onChange="onRec"/>
     <field id="running" type="boolean" value="false" onChange="onRunning"/>
+    <!-- a tape's title on the display: the clock gives it its room, and a long one gets smaller letters -->
+    <field id="wide" type="boolean" value="false" onChange="onRunning"/>
     <field id="keyDown" type="boolean" value="false" onChange="onKey"/>
     <field id="tapeTitle" type="string" onChange="onTapeTitle"/>
     <field id="trayUp" type="boolean" value="false" onChange="onTray"/>
     <field id="thunk" type="boolean" alwaysNotify="true" onChange="onThunk"/>
+    <!-- the remote's place on the front: [x, y, w, h] in the VCR's own pixels; [] hides it -->
+    <field id="focusRect" type="array" onChange="onFocusRect"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/common.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Vcr.brs"/>
@@ -34,13 +39,14 @@
       <Poster id="recLight" uri="pkg:/images/vcr_led.png" translation="[440,54]" width="31" height="31" opacity="0.25"/>
       <Label id="vfdMode" translation="[490,42]" color="0x5CFFD0FF"/>
       <Label id="vfdCount" translation="[640,42]" color="0x5CFFD059"/>
-      <Label id="vfdBig" translation="[490,72]" width="390" height="64" color="0x5CFFD0FF"/>
+      <Label id="vfdBig" translation="[490,72]" width="390" height="64" vertAlign="center" color="0x5CFFD0FF"/>
       <Label id="vfdClock" translation="[880,72]" width="170" height="64" horizAlign="right" color="0x5CFFD0FF"/>
       <Poster uri="pkg:/images/vcr_glass.png" translation="[429,27]" width="638" height="128"/>
       <Group id="chanLit" translation="[429,170]">
         <Poster uri="pkg:/images/vcr_chan_lit.png" width="44" height="28"/>
         <Label id="chanLitText" width="44" height="28" horizAlign="center" vertAlign="center" color="0x5CFFD0FF"/>
       </Group>
+      <Group id="ring"/>
     </Group>
 
     <Animation id="trayUpAnim" duration="0.55" easeFunction="linear">

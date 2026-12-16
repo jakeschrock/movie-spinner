@@ -5,11 +5,14 @@ Everything is made here from code, locally and for free:
   - fonts: free Google Fonts (SIL Open Font License), downloaded once into roku/tools/.cache.
     The VCR symbols (play, stop, eject...) are drawn into a copy of VT323 as pixels on its own grid,
     the studio marks into a copy of Anton, and Lato is cut down to Western European letters.
-    The changed copies are renamed, as the license asks.
+    The changed copies are renamed, as the license asks. The title's font, VHS/VCR OSD (CC BY-SA), is kept in
+    the project's fonts/ folder and copied in unchanged as RR-OSD.ttf, with its credits.
   - pictures: the VCR, its tray and tape, the VHS logo, the light, grain, wear and shadow of the box's
-    cardboard, the tomato for Rotten Tomatoes scores, the home-screen tile and splash; and the camera the TV
+    cardboard, the tape's tracking noise, the tomato for Rotten Tomatoes scores, the home-screen tile and splash; and the camera the TV
     paints the VHS box with (app/components/BoxGeometry.brs).
-  - sounds: the same VCR noises the web app makes with Web Audio, written out as WAV files.
+  - sounds: the VCR noises the web app makes with Web Audio, written out as WAV files, except the tray's:
+    those, and the tape starting to play, are real recordings (Pixabay), kept in the project's sounds/ folder
+    with their credits and fitted to the VCR's animation.
 
     python3 -m venv roku/.venv
     roku/.venv/bin/pip install fonttools pillow numpy
@@ -215,9 +218,17 @@ def build_lato():
         f.save(APP / 'fonts' / out)
 
 
+def build_osd():
+    """The "FLICK PICK" title's font, copied unchanged from the project's fonts/ folder with its credits."""
+    fonts = ROKU.parent / 'fonts'
+    (APP / 'fonts' / 'RR-OSD.ttf').write_bytes((fonts / 'vhs-vcr-osd.ttf').read_bytes())
+    (APP / 'fonts' / 'VHS-VCR-OSD-CREDITS.txt').write_bytes((fonts / 'vhs-vcr-osd-CREDITS.txt').read_bytes())
+
+
 def build_fonts():
     (APP / 'fonts').mkdir(parents=True, exist_ok=True)
     build_vt323()
+    build_osd()
     build_anton()
     build_lato()
     note = ('\n\nFlick Pick changes: {}. The changed font is renamed "{}" as this license asks.\n')
@@ -374,9 +385,10 @@ class Canvas:
         cols = [np.interp(t, [p for p, _ in stops], [hexrgb(c)[i] for _, c in stops]) for i in range(3)]
         return np.repeat(np.stack(cols, -1)[:, None, :], self.w, axis=1).astype(np.float32)
 
-    def image(self):
+    def image(self, full=False):
         arr = np.dstack([np.clip(self.rgb, 0, 255), np.clip(self.a, 0, 1) * 255]).astype(np.uint8)
-        return shrink(Image.fromarray(arr))
+        img = Image.fromarray(arr)
+        return img if full else shrink(img)
 
 
 def brushed(c, stops, seed, streak=5.0, grain=3.0, y0=None, y1=None):
@@ -443,7 +455,8 @@ VW, VH = 1100, 275
 KEY_X = [(33, 98.3), (108.2, 173.5), (183.4, 287.9), (297.8, 363.1)]
 KEY_ROWS = [(54, 85), (98, 129)]
 KEY_SYMBOLS = [['power', 'rew', 'play', 'ff'], ['eject', 'stop', 'pause', 'rec']]
-KEY_TAGS = [['POWER', 'REW', 'PLAY', 'FF / CUE'], ['EJECT', 'STOP', 'PAUSE / STILL', 'REC']]
+# The keys are the app's menu, so they're printed with what they do (PLAY's green tag says SPIN)
+KEY_TAGS = [['EXIT', 'LAST PICK', 'SPIN', 'MOVIES'], ['VAULT', 'RESET', 'SOUND', 'WATCHLIST']]
 WINDOW = (429, 27.5, 1067, 154)  # the display; its text is drawn live on the TV
 CHAN_Y = 170                     # the channel buttons, 44 x 28, every 54 from x 429
 TRAY_PAD = 20                    # room beside the tray picture for its shadow
@@ -490,8 +503,9 @@ def draw_vcr_key(c, x0, x1, y0, y1, symbol, state, seed):
 
 
 @functools.lru_cache(maxsize=None)
-def vcr_front(play_down=False, chan_blank=None):
-    """The front panel, with its plinth. play_down presses PLAY in; chan_blank leaves one channel unnumbered."""
+def vcr_front(play_down=False, chan_blank=None, full=False):
+    """The front panel, with its plinth. play_down presses PLAY in; chan_blank leaves one channel unnumbered;
+    full keeps it at S times its size (the TV shows the VCR large on the home screen)."""
     c = Canvas(VW + 6, VH + 31)
     Y, X = c.Y, c.X
 
@@ -533,7 +547,7 @@ def vcr_front(play_down=False, chan_blank=None):
         if k == 2:  # PLAY, on a green tag
             pm = c.rect(x0, 35, x1, 47.5, 1)
             c.paint(plastic(c, [(0, '#46b650'), (1, '#37a041')], 9, 2), pm)
-            c.paint('#ffffff', c.text_mask((cx, 41.5), 'PLAY', font('bold', 10.5), 'mm', 1.2) * .95)
+            c.paint('#ffffff', c.text_mask((cx, 41.5), KEY_TAGS[0][2], font('bold', 10.5), 'mm', 1.2) * .95)
         elif k == 0:
             c.paint(ink, c.text_mask((x0, 41.5), KEY_TAGS[0][k], tag, 'lm', 1.2) * .9)
         else:
@@ -585,14 +599,14 @@ def vcr_front(play_down=False, chan_blank=None):
                                     anchor='mm') for i in range(12) if i != chan_blank])
     c.paint('#5f6864', nums * .9)
 
-    # two flaps that hide the clock and tracking controls
-    for fx0, fx1, words in ((x0, 748, 'CLOCK  ·  TIMER  ·  PROGRAM'), (748, x1, 'TRACKING  ·  COUNTER RESET')):
+    # two flaps: the spin setup's filters, and Plex
+    for fx0, fx1, words in ((x0, 748, 'SPIN SETUP  ·  FILTERS'), (748, x1, 'PLEX  ·  RELOAD LIBRARY')):
         groove(c, (fx0, 212, fx1, 258), 2, face)
         cx = (fx0 + fx1) / 2
         notch = c.ellipse(cx - 20, 206, cx + 20, 220) * (Y >= 212)
         recess(c, notch, .8, 1.2, face)
         c.paint(ink2, c.text_mask((cx, 240), words, tag, 'mm', 1.2) * .85)
-    return c.image()
+    return c.image(full)
 
 
 def vcr_key_down():
@@ -999,6 +1013,56 @@ def tomato(size=128):
     return img, shape
 
 
+# A tape starting: the band of noise that rolls up the screen while the heads find the tracking. A strip of
+# FRAMES different frames of it, one under another, that the TV flicks through so it shimmers like real tape.
+# Drawn at half the TV's size (the TV doubles it), see-through: a soft haze smeared along each line, white
+# dashes of all lengths where the signal drops out, thickest in the middle and ragged at the edges.
+TRACK_FRAMES = 6
+
+
+def tracking_frame(w, h, rng):
+    y = (np.arange(h) + .5) / h
+    center = .5 + rng.normal(0, .03)
+    env = np.exp(-((y - center) / (.2 + rng.normal(0, .015))) ** 2)
+    env = np.clip((env - .04) / .96, 0, 1) * (.6 + .4 * rng.random(h))  # ragged, line by line
+    # the haze: noise smeared along each line (signal, not pixels)
+    haze = rng.random((h, w)).astype(np.float32)
+    k = np.exp(-.5 * (np.arange(-9, 10) / 3.5) ** 2)
+    k /= k.sum()
+    haze = np.apply_along_axis(lambda r: np.convolve(r, k, mode='same'), 1, haze)
+    haze = (haze - haze.mean()) * 3 + .5
+    lum = np.clip(.35 + .4 * haze, 0, 1)
+    alpha = env[:, None] * np.clip(.18 + .35 * haze, 0, 1)
+    # dropouts: white dashes, mostly short, a few long, soft at their ends
+    for r in range(h):
+        n = rng.poisson(1 + 19 * env[r] ** 2)
+        for _ in range(n):
+            length = int(min(w * .6, 4 + rng.exponential(28 if env[r] < .7 else 70)))
+            x0 = rng.integers(-length // 2, w)
+            xs = np.arange(max(0, x0), min(w, x0 + length))
+            if len(xs) == 0:
+                continue
+            t = (xs - x0) / max(1, length)
+            shape = np.minimum(1, np.minimum(t, 1 - t) * 6)  # soft ends
+            v = (.45 + .55 * rng.random()) * shape
+            alpha[r, xs] = np.maximum(alpha[r, xs], v * (.55 + .45 * env[r]))
+            lum[r, xs] = np.maximum(lum[r, xs], .75 + .25 * v)
+    # a touch of blur across lines, so it reads as a picture on a TV and not as pixels
+    alpha = (alpha + .35 * (np.roll(alpha, 1, 0) + np.roll(alpha, -1, 0))) / 1.7
+    alpha *= np.minimum(1, np.minimum(y, 1 - y)[:, None] * 12)  # nothing at the strip's very edges
+    alpha = np.clip(alpha, 0, .85)
+    # a little colour fringing, as on a worn tape: a faint blue ghost a few pixels ahead
+    rgb = np.dstack([lum * .97, lum * .98, np.clip(.8 * lum + .25 * np.roll(lum, -3, axis=1), 0, 1)])
+    return np.dstack([rgb, alpha])
+
+
+def tracking_band(w=960, h=96, seed=29):
+    rng = np.random.default_rng(seed)
+    frames = [tracking_frame(w, h, rng) for _ in range(TRACK_FRAMES)]
+    rgba = np.concatenate(frames, axis=0) * 255
+    return Image.fromarray(rgba.round().astype(np.uint8), 'RGBA')
+
+
 def build_pictures():
     write_box_geometry()
     out = APP / 'images'
@@ -1006,7 +1070,7 @@ def build_pictures():
     t_img, t_shape = tomato()
     t_img.save(out / 'icon_tomato.png', optimize=True)
     t_shape.save(out / 'icon_tomato_shape.png', optimize=True)
-    for name, pic in [('vcr_front', vcr_front()), ('vcr_top', vcr_top()), ('vcr_tray', vcr_tray()),
+    for name, pic in [('vcr_front', vcr_front(full=True)), ('vcr_top', vcr_top()), ('vcr_tray', vcr_tray()),
                       ('vcr_key_down', vcr_key_down()), ('vcr_chan_lit', vcr_chan_lit()), ('vcr_glass', vcr_glass()),
                       ('vcr_led', vcr_led()), ('vcr_shadow', vcr_shadow()),
                       ('box_front_light', box_front_light()), ('box_spine_light', box_spine_light()),
@@ -1014,6 +1078,7 @@ def build_pictures():
                       ('box_shadow_front', box_shadow_front()), ('box_shadow_back', box_shadow_back())]:
         pic.save(out / f'{name}.png', optimize=True)
     vhs_logo().save(out / 'vhs_logo.png', optimize=True)
+    tracking_band().save(out / 'tracking_band.png', optimize=True)
     wear(420, 700, 7).save(out / 'wear_front.png', optimize=True)
     wear(600, 900, 11).save(out / 'wear_back.png', optimize=True)
     t = tile()
@@ -1093,22 +1158,7 @@ def key_sound():
     return b
 
 
-def eject_sound():
-    b = blank(.55)
-    click(b, 0, .2, 3000)
-    click(b, .05, .08, 1200)
-    thud(b, .12, .4)
-    click(b, .2, .06, 2000)
-    click(b, .27, .04, 2600)
-    return b
-
-
-def load_sound():
-    b = blank(.7)
-    click(b, 0, .1, 1500)
-    thud(b, .38, .25, 120, 60)
-    click(b, .4, .12, 2200)
-    return b
+# The tray's noises are real recordings (see RECORDINGS below).
 
 
 # The VCR searches in 24 steps that slow down: 40 ms + i² × 0.6 ms each (as in app.js and MainScene.brs).
@@ -1162,13 +1212,61 @@ def save_wav(path, samples, gain):
         w.writeframes(pcm.tobytes())
 
 
+# The tray's noises, and the tape starting to play, are real recordings, kept in the project's sounds/ folder
+# with their credits. Each is moved (offset: later, or with a minus, earlier, cutting its start) so its moment
+# lands with the VCR's (Vcr.xml's animations), set to the others' level, and faded out after `until` seconds.
+#   eject: the clack comes 237 ms in and the tray hits the top 272 ms after it starts up, so 35 ms late (its
+#          settling click at 338 ms then lands near the tray's own settle)
+#   load:  the clack comes 120 ms in and the tray lands 450 ms after it starts down, so 330 ms late; the
+#          recording is very loud, so it's turned well down
+#   play:  1.25 s of silence first, cut off; then the motor spinning up, a beep, and the mechanism's clicks.
+#          The app starts it as the tape lands, and stops it when the movie's picture comes.
+RECORDINGS = {
+    'eject': {'file': 'vhs-tape-ejected-from-vcr', 'offset': .035, 'gain': 1.4, 'until': .435},
+    'load': {'file': 'closing-tape-cassette', 'offset': .33, 'gain': .4, 'until': .73},
+    'play': {'file': 'tape-start', 'offset': -1.25, 'gain': 1.0, 'until': 2.75},
+}
+
+
+def recording(file, offset, gain, until):
+    import subprocess
+    import tempfile
+    src = ROKU.parent / 'sounds' / f'{file}.mp3'
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / 'out.wav'
+        subprocess.run(['afconvert', '-f', 'WAVE', '-d', 'LEI16@44100', str(src), str(wav)], check=True)  # macOS's
+        with wave.open(str(wav)) as w:
+            sr, ch = w.getframerate(), w.getnchannels()
+            x = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float32).reshape(-1, ch) / 32768
+    x = x.mean(axis=1) * gain
+    if offset >= 0:
+        x = np.concatenate([np.zeros(int(offset * sr), np.float32), x])
+    else:
+        x = x[int(-offset * sr):].copy()
+    fade = int(until * sr)  # it's all over by then; fade the room tone after
+    if len(x) > fade:
+        x[fade:] *= np.linspace(1, 0, len(x) - fade)
+    return np.clip(x, -1, 1), sr
+
+
 def build_sounds():
     out = APP / 'sounds'
     out.mkdir(parents=True, exist_ok=True)
-    sounds = {'key': key_sound(), 'eject': eject_sound(), 'load': load_sound(), 'search': search_sound()}
-    gain = .9 / max(np.abs(s).max() for s in sounds.values())  # one gain for all, so they keep their balance
+    sounds = {'key': key_sound(), 'search': search_sound()}
+    gain = .9 / .374  # the level they were balanced at
     for name, s in sounds.items():
         save_wav(out / f'{name}.wav', s, gain)
+    credits = []
+    for name, rec in RECORDINGS.items():
+        x, sr = recording(**rec)
+        with wave.open(str(out / f'{name}.wav'), 'wb') as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes((x * 32767).astype('<i2').tobytes())
+        credits.append((ROKU.parent / 'sounds' / f"{rec['file']}-CREDITS.txt").read_text())
+    (out / 'CREDITS.txt').write_text('\n\n'.join(c.strip() for c in credits) + '\n')
+    (out / 'EJECT-CREDITS.txt').unlink(missing_ok=True)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,12 @@
+VHS/VCR OSD (fonts/vhs-vcr-osd.ttf)
+
+"vhs/vcr osd" by sokXX, 2024
+https://fontstruct.com/fontstructions/show/2418515/tracking-18-4-1
+based on "VCR OSD MONO" by AFK AFK (https://fontstruct.com/fontstructors/show/2305473/mason-is-here),
+which is based on "Tracking" by Jesse Burgheimer (https://fontstruct.com/fontstructors/show/7464/down10).
+Built with FontStruct (https://fontstruct.com).
+
+Licensed under Creative Commons Attribution-ShareAlike 3.0:
+http://creativecommons.org/licenses/by-sa/3.0/
+
+Flick Pick uses it unchanged for the "FLICK PICK" title (the Roku app's copy is roku/app/fonts/RR-OSD.ttf).

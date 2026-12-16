@@ -12,9 +12,11 @@ sub init()
     m.trayUpAnim = m.top.findNode("trayUpAnim")
     m.trayDownAnim = m.top.findNode("trayDownAnim")
     m.thunkAnim = m.top.findNode("thunkAnim")
+    m.ring = m.top.findNode("ring")
     rrSetFont(m.vfdMode, "vt", 30)
     rrSetFont(m.vfdCount, "vt", 30)
     rrSetFont(m.vfdBig, "vt", 64)
+    m.bigSize = 64
     rrSetFont(m.vfdClock, "vt", 64)
     rrSetFont(m.chanLitText, "vt", 25)
     onDisplay()
@@ -24,6 +26,17 @@ end sub
 sub onDisplay()
     m.vfdMode.text = m.top.mode
     m.vfdCount.text = m.top.count
+    ' 64 fits 21 letters across the wide display, 48 fits 29, 40 fits 35 (the font gives every letter 0.4 of its size)
+    size = 64
+    if m.top.wide and not m.top.running
+        n = Len(m.top.big)
+        if n > 21 then size = 48
+        if n > 29 then size = 40
+    end if
+    if size <> m.bigSize
+        m.bigSize = size
+        rrSetFont(m.vfdBig, "vt", size)
+    end if
     m.vfdBig.text = UCase(m.top.big)
     m.vfdClock.text = m.top.clock
 end sub
@@ -47,10 +60,12 @@ sub onRec()
     end if
 end sub
 
-' While it searches, the clock gives its room to the titles
+' While it searches, or shows a tape's title, the clock gives its room to the titles
 sub onRunning()
-    m.vfdClock.visible = not m.top.running
-    if m.top.running then m.vfdBig.width = 560 else m.vfdBig.width = 390
+    wide = m.top.running or m.top.wide
+    m.vfdClock.visible = not wide
+    if wide then m.vfdBig.width = 560 else m.vfdBig.width = 390
+    onDisplay()
 end sub
 
 sub onKey()
@@ -90,4 +105,14 @@ end sub
 
 sub onThunk()
     m.thunkAnim.control = "start"
+end sub
+
+' The yellow ring round the key the remote is on, with a dark edge so it shows on the silver
+sub onFocusRect()
+    m.ring.removeChildren(m.ring.getChildren(-1, 0))
+    r = m.top.focusRect
+    if r = invalid then return
+    if r.Count() < 4 then return
+    rrFrame(m.ring, "0x0A126099", r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, 8)
+    rrFrame(m.ring, "0xFFE14DFF", r[0], r[1], r[2], r[3], 4)
 end sub

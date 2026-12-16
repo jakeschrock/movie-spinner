@@ -16,11 +16,13 @@ function rrColors() as Object
 end function
 
 ' Fonts bundled in the app (see roku/tools/build_assets.py):
-'   vt = the VCR pixel font (VT323 plus the VCR symbols), spine = Anton (printed titles),
+'   vt = the VCR pixel font (VT323 plus the VCR symbols), osd = VHS/VCR OSD (the "FLICK PICK" title),
+'   spine = Anton (printed titles),
 '   text / bold / italic / black = Lato, for the box's printing and the tape label.
 function rrFont(kind as String, size as Integer) as Object
     files = {
         vt: "RR-VCR.ttf"
+        osd: "RR-OSD.ttf"
         spine: "RR-Spine.ttf"
         text: "RR-Text.ttf"
         bold: "RR-Text-Bold.ttf"
@@ -40,6 +42,7 @@ end function
 ' capital letters from the top of the line, capH = capital height, space = width of a space.
 function rrFontMetrics(kind as String) as Object
     if kind = "vt" then return { line: 1.0, capMid: 0.52, capH: 0.56, space: 0.4 }
+    if kind = "osd" then return { line: 2.8125, capMid: 0.875, capH: 0.875, space: 0.75 }
     if kind = "spine" then return { line: 1.505, capMid: 0.747, capH: 0.859, space: 0.234 }
     return { line: 1.2, capMid: 0.627, capH: 0.72, space: 0.25 }
 end function

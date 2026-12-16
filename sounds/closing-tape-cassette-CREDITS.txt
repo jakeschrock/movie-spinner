@@ -1,0 +1,12 @@
+Closing tape cassette (sounds/closing-tape-cassette.mp3)
+
+"Closing Tape Cassette" by SoundReality, from Pixabay, sound 172756
+(downloaded as soundreality-closing-tape-cassette-172756.mp3).
+https://pixabay.com/
+
+Licensed under the Pixabay Content License (free to use, credit not required):
+https://pixabay.com/service/license-summary/
+
+Flick Pick's Roku app plays it when the VCR's tray goes down with the tape (roku/app/sounds/load.wav), made by
+roku/tools/build_assets.py: started 330 ms later so its clack lands as the tray does, much quieter (the
+recording is very loud), and faded out at the end.

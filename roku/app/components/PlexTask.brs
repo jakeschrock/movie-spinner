@@ -28,6 +28,8 @@ sub runTask()
         r = trailer(p)
     else if kind = "ping"
         r = ping(p)
+    else if kind = "watchlist"
+        r = watchlist(p)
     else
         r = { ok: false, error: "Unknown request" }
     end if
@@ -310,7 +312,7 @@ end function
 
 ' The same short fields as the web app: k id, t title, y year, d minutes, r rating, g genres,
 ' dr directors, c cast, w watched, a added, rt/ra Rotten Tomatoes critics/audience, s summary,
-' tl tagline, th poster, bg backdrop, vo where you stopped (ms), dur length (ms), tr its trailer (Plex's
+' tl tagline, th poster, bg backdrop, gu Plex's guid (plex://movie/… matches your watchlist), vo where you stopped (ms), dur length (ms), tr its trailer (Plex's
 ' main extra: a trailer file beside the movie, or one of Plex's online trailers), lg its title logo
 function toMovie(x as Object) as Object
     rt = 0
@@ -337,6 +339,7 @@ function toMovie(x as Object) as Object
     if dur > 0 then mins = Int(dur / 60000 + 0.5)
     return {
         k: str0(x["ratingKey"])
+        gu: str0(x["guid"])
         t: str0(x["title"])
         st: str0(x["titleSort"])
         y: Int(num0(x["year"]))
@@ -475,4 +478,43 @@ end function
 function ping(p as Object) as Object
     res = request("GET", p.url, plexHeaders(p, p.token), 10000)
     return { ok: res.code >= 200 and res.code < 300 }
+end function
+
+' ---------------------------------------------------------------- your watchlist
+' It lives on Plex's Discover service, under your plex.tv account (the token from linking), not on your server.
+' Returns the movies on it as Plex ids and as "title|year" (lower case, letters and digits only), like app.js.
+
+function watchlist(p as Object) as Object
+    ids = []
+    titles = []
+    nonWord = CreateObject("roRegex", "[^a-z0-9]", "")
+    plexId = CreateObject("roRegex", "^plex://movie/([0-9a-f]+)", "i")
+    size = 100
+    start = 0
+    while start < 5000
+        url = "https://discover.provider.plex.tv/library/sections/watchlist/all?includeGuids=1"
+        url = url + "&X-Plex-Container-Start=" + start.ToStr() + "&X-Plex-Container-Size=" + size.ToStr()
+        res = request("GET", url, plexHeaders(p, p.token), 20000)
+        if res.code <> 200 then return failed(res, "Couldn’t read your watchlist")
+        mc = container(res.body)
+        if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+        items = arr0(mc["Metadata"])
+        for each x in items
+            t = str0(x["type"])
+            if t = "" or t = "movie"
+                g = plexId.Match(str0(x["guid"]))
+                if g.Count() > 1
+                    ids.push(LCase(g[1]))
+                else
+                    k = str0(x["ratingKey"])
+                    if k <> "" then ids.push(LCase(k))
+                end if
+                titles.push(nonWord.ReplaceAll(LCase(str0(x["title"])), "") + "|" + Int(num0(x["year"])).ToStr())
+            end if
+        end for
+        total = num0(mc["totalSize"])
+        if items.Count() < size or (total > 0 and start + size >= total) then exit while
+        start = start + size
+    end while
+    return { ok: true, ids: ids, titles: titles }
 end function

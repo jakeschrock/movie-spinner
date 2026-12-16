@@ -1,0 +1,12 @@
+Tape start (sounds/tape-start.mp3)
+
+"Tape Start" by freesound_community, from Pixabay, sound 85778
+(downloaded as freesound_community-tape-start-85778.mp3).
+https://pixabay.com/
+
+Licensed under the Pixabay Content License (free to use, credit not required):
+https://pixabay.com/service/license-summary/
+
+Flick Pick's Roku app plays it after Watch now, as the tape lands in the VCR and it starts to play
+(roku/app/sounds/play.wav), made by roku/tools/build_assets.py: the 1.25 s of silence at its start cut off,
+and faded out at the end. The app stops it once the movie's picture comes.

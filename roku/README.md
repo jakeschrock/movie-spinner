@@ -1,22 +1,36 @@
 # Flick Pick for Roku
 
-The TV version of Flick Pick. Press PLAY on the VCR, it searches through your Plex movies, the tray pops up
+The TV version of Flick Pick. Press SPIN on the VCR, it searches through your Plex movies, the tray pops up
 with tonight's tape, and **Watch now** plays it right there on the TV from your Plex server.
 
 It's a private app that you install on your own Roku (Roku calls this "sideloading"). Nothing to pay for, no AI:
 it talks only to plex.tv (to link your account) and to your Plex server on your home network.
 
 ## What it does
-- **Spin setup** (left side): Show (All movies / Haven't seen), Genre, Length, Decade and Rotten Tomatoes score.
+- **The home screen is the VCR**, large in the middle. Its keys are the menu, printed with what they do, and a
+  yellow ring shows where the remote is; the bar under the VCR says what that key does.
+  - **SPIN** (the green PLAY key) picks a movie. **LAST PICK** (REW) brings back tonight's last tape.
+    **MOVIES** (FF/CUE) lists every movie A–Z (◀ ▶ a page at a time); OK takes that tape out.
+  - **VAULT** (EJECT) opens the Vault. **RESET** (STOP) clears the setup back to all movies. **SOUND** (PAUSE)
+    turns the VCR sounds on or off. **WATCHLIST** (REC) spins only movies on your Plex watchlist (press again
+    for all movies). **EXIT** (POWER) leaves the app.
+  - **Channels 2–13** pick a genre: 2 is any genre, 3–13 your library's biggest genres. The lit channel is
+    the genre you're spinning; landing on one shows its genre and how many movies it has.
+  - The **SPIN SETUP** flap opens the spin setup over the VCR; the **PLEX** flap opens Options.
+- **Spin setup**: Show (All movies / Haven't seen / Watchlist), Genre, Length, Decade and Rotten Tomatoes score.
   Each choice says how many movies it has ("HORROR · 42"), and only choices that some movie has are offered,
   same as the phone. OK on a row opens all its choices in a list. Each TV remembers its Show choice.
-- **PLAY**: the VCR searches through titles on its green display, slows down, and pops up the pick's tape.
+  The watchlist comes from your plex.tv account (Plex's Discover service), matched to your library like the phone.
+- **SPIN**: the VCR searches through titles on its green display, slows down, and pops up the pick's tape.
   Its VHS box slides in at full size, with the title, details, when it would end ("ENDS AROUND 9:02 PM") and
   the story beside it, and the VCR steps aside with the tape still in its tray. The box is a real 3D sleeve in
   perspective, painted on the TV while the VCR searches: the poster in a printed frame, and the movie's own
   title logo from Plex on the spine (typed when Plex has none). Each movie gets the same sleeve colors as on
   the phone.
-- **Watch now**: the tape goes in, the VCR says PLAY, the screen fades to black and the movie starts. If you
+- **Watch now**: the box and its details step off, the VCR comes back to the middle and takes the tape down
+  into its slot, and its display says PLAY with the title. The screen fades to black with the VCR's PLAY on it
+  while bands of tape tracking noise roll up it, until the movie's picture comes and the black lifts off it.
+  Stopping, the screen says STOP and everything slides back. If you
   stopped partway before, it asks whether to resume (with when each would end). It tells Plex how far you got,
   so Plex can resume it later and mark it watched when you finish.
 - **Watch the trailer** plays the movie's trailer from Plex: a trailer file you keep beside the movie, or one
@@ -24,11 +38,12 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
   movie. A movie Plex has no trailer for says so on the button.
 - **▶ (Right)** turns the box over to read the back: tagline, story, cast, specs and scores.
 - **Spin again** won't give you a tape you've already had out tonight (while there are others).
-  **◀** brings back the tape before (round to the newest after the first). **Change setup** does what it says.
+  **◀** brings back the tape before (round to the newest after the first). **Back to the VCR** (or the
+  remote's Back) returns to the VCR's keys. While a tape is out, the VCR's display shows its title.
 - **✱ (Options)**: subtitles and sound track for the pick, reload movies, VCR sounds on/off, switch Plex server,
   sign out. While a movie plays, ✱ pauses it and offers subtitles and sound track; choosing one saves it in
   Plex (Plex's own apps use the same choice) and picks up where you were.
-- **The Vault** (the button under PLAY): your whole library as tapes on video-store shelves, one shelf per
+- **The Vault** (the VAULT key): your whole library as tapes on video-store shelves, one shelf per
   genre, A–Z along each, like the phone's Vault tab. A movie goes on its first genre that has at least 3 tapes;
   the rest are on "Other". Each spine has the same sleeve colors and studio as the movie's VHS box, its title
   logo from Plex (typed when Plex has none), and the store's stickers (NEW RELEASE on movies added in the last
@@ -37,19 +52,18 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
 - The movie list reloads every 5 minutes while you're choosing, so new movies show up.
 
 ### Remote
-| Key | On the setup | With a pick |
-| --- | --- | --- |
-| ▲ ▼ | Move between rows and PLAY | Move between buttons |
-| ◀ ▶ | Change the row's choice | ▶ reads the back, ◀ the tape before |
-| OK | All the row's choices / press PLAY | Press the button |
-| ▶‖ | Spin | Watch now |
-| ◀◀ | | Spin again |
-| ▶▶ | | Watch the trailer |
-| Back | Back to PLAY, then exit | Back to the setup |
-| ✱ | Options | Options |
+| Key | On the VCR | In the spin setup | With a pick |
+| --- | --- | --- | --- |
+| ▲ ▼ ◀ ▶ | Move between the VCR's keys, channels and flaps | ▲ ▼ rows, ◀ ▶ change the choice | ▲ ▼ buttons; ▶ reads the back, ◀ the tape before |
+| OK | Press the key | All the row's choices | Press the button |
+| ▶‖ | Spin | Spin | Watch now |
+| ◀◀ | Last pick | | Spin again |
+| ▶▶ | Movies A–Z | | Watch the trailer |
+| Back | Back to SPIN, then exit | Closes the flap | Back to the VCR |
+| ✱ | Options | Options | Options |
 
 In the Vault: ▲ ▼ move between shelves, ◀ ▶ along one, ◀◀ ▶▶ jump 10 tapes, OK (or ▶‖) takes the tape out,
-Back returns to the setup.
+Back returns to the VCR, on VAULT.
 
 While a movie plays, the remote works as usual (pause, skip), ✱ offers subtitles and sound track, and Back
 stops it. While the tape loads, Back calls it off.
@@ -105,7 +119,9 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
-  They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`.
+  They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`. The "FLICK PICK" title
+  is VHS/VCR OSD by sokXX (CC BY-SA 3.0), kept in the project's `fonts/` folder and copied in unchanged as
+  `RR-OSD.ttf`; its credits go with it.
 
     python3 -m venv roku/.venv
     roku/.venv/bin/pip install fonttools pillow numpy

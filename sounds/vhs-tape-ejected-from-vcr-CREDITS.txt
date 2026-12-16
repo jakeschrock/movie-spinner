@@ -1,0 +1,12 @@
+VHS tape ejected from VCR (sounds/vhs-tape-ejected-from-vcr.mp3)
+
+"VHS Tape Ejected From VCR" by Nicholas Judy (DesignersChoice.com), from Pixabay, sound 493292
+(downloaded as designerschoice-comav_vhs-tape-ejected-from-vcr_nicholas-judy_tdc-493292.mp3).
+https://pixabay.com/
+
+Licensed under the Pixabay Content License (free to use, credit not required):
+https://pixabay.com/service/license-summary/
+
+Flick Pick's Roku app plays it when the VCR's tray pops up (roku/app/sounds/eject.wav), made by
+roku/tools/build_assets.py: mixed to mono, started 35 ms later so its clack lands as the tray hits the top,
+a little louder, and faded out at the end.

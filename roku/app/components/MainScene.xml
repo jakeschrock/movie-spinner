@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Flick Pick's one screen, 1920 x 1080: the spin setup on the left, the VCR on the right.
+<!-- Flick Pick's one screen, 1920 x 1080: the VCR, large in the middle, is the menu. Its keys are printed with
+     what they do (SPIN, LAST PICK, MOVIES, VAULT, RESET, SOUND, WATCHLIST, EXIT), channels 2-13 pick a genre, and
+     its two flaps open the spin setup and Plex. The bar under it says what the key the remote is on does.
      After a pick, the VHS box takes the left side at full size, the movie's details and buttons sit beside it,
      and the VCR steps aside to the bottom right with the tape still in its tray.
      The Vault (the library on video-store shelves) covers it all when it's open. -->
@@ -12,24 +14,32 @@
   <children>
     <Rectangle id="bg" width="1920" height="1080" color="0x1A2BB4FF"/>
 
-    <ShadowText id="appTitle" translation="[96,44]" size="104" shadow="5" text="FLICK PICK"/>
+    <!-- the title, in VHS/VCR OSD at 88 (its pixels land on 11-pixel steps, so they stay sharp) -->
+    <ShadowText id="appTitle" translation="[96,22]" fontKind="osd" size="88" shadow="5" text="FLICK PICK"/>
     <ShadowText id="clock" translation="[1224,50]" width="600" horizAlign="right" size="76" shadow="4"/>
     <ShadowText id="status" translation="[824,132]" width="1000" horizAlign="right" size="38" color="0xC9D0FFFF"/>
 
-    <!-- the spin setup -->
-    <Group id="setup" translation="[96,196]">
-      <ShadowText size="46" color="0xFFB347FF" text="— SPIN SETUP —"/>
-      <OsdMenu id="rows" translation="[0,66]" style="rows" width="600" rowHeight="70" titleWidth="180" size="48" valueSize="42"/>
-      <ShadowText id="countLine" translation="[16,428]" width="584" size="40" wrap="true" maxLines="2"/>
-      <OsdMenu id="playBtn" translation="[0,530]" style="buttons" width="420" rowHeight="108" size="80"/>
-      <OsdMenu id="vaultBtn" translation="[0,662]" style="buttons" width="420" rowHeight="72" size="48"/>
-      <ShadowText id="hint" translation="[16,768]" width="600" size="34" color="0xC9D0FFFF" text="▲▼ CHOOSE   ◀▶ CHANGE   OK LIST   ✱ OPTIONS"/>
+    <!-- 1106 wide at 1.45 (its front is drawn at twice that, so it stays sharp); after a pick it shrinks to 0.62
+         and moves to the bottom right -->
+    <Vcr id="vcr" translation="[162,420]" scale="[1.45,1.45]"/>
+    <!-- what the key the remote is on does -->
+    <Group id="stage">
+      <Rectangle translation="[159,897]" width="1601" height="126" color="0x6A78E0FF"/>
+      <Rectangle translation="[162,900]" width="1595" height="120" color="0x0A1260FF"/>
+      <ShadowText id="capTitle" translation="[200,900]" width="470" height="120" vertAlign="center" size="64" color="0xFFE14DFF"/>
+      <RichLine id="stageMeta" translation="[690,900]" width="760" height="120" size="40" color="0xFFFFFFFF"/>
+      <ShadowText id="capHint" translation="[1450,900]" width="270" height="120" vertAlign="center" horizAlign="right" size="34" color="0xC9D0FFFF" text="OK PRESS"/>
     </Group>
 
-    <!-- 1106 wide at full size; after a pick it shrinks to 0.62 and moves to the bottom right -->
-    <Vcr id="vcr" translation="[720,520]"/>
-    <Group id="stage">
-      <RichLine id="stageMeta" translation="[720,948]" width="1100" horizAlign="center" size="40" color="0xC9D0FFFF"/>
+    <!-- the spin setup, behind the SPIN SETUP flap: it opens over the VCR -->
+    <Rectangle id="setupDim" width="1920" height="1080" color="0x000000FF" opacity="0.55" visible="false"/>
+    <Group id="setup" translation="[610,200]" visible="false">
+      <Rectangle translation="[-38,-28]" width="776" height="660" color="0x0A1260FF"/>
+      <Rectangle translation="[-50,-40]" width="776" height="660" color="0x2234C2FF"/>
+      <ShadowText size="46" color="0xFFB347FF" text="— SPIN SETUP —"/>
+      <OsdMenu id="rows" translation="[0,66]" style="rows" width="676" rowHeight="70" titleWidth="200" size="48" valueSize="42"/>
+      <ShadowText id="countLine" translation="[16,428]" width="660" size="40" wrap="true" maxLines="2"/>
+      <ShadowText id="hint" translation="[16,540]" width="660" size="34" color="0xC9D0FFFF" text="◀▶ CHANGE   OK LIST   BACK CLOSE"/>
     </Group>
 
     <!-- the pick: its title, details, story and what to do with it, beside the box -->
@@ -56,7 +66,7 @@
     <!-- linking your Plex account -->
     <Group id="signin" visible="false">
       <Rectangle width="1920" height="1080" color="0x1A2BB4FF"/>
-      <ShadowText translation="[96,44]" size="104" shadow="5" text="FLICK PICK"/>
+      <ShadowText translation="[96,22]" fontKind="osd" size="88" shadow="5" text="FLICK PICK"/>
       <Rectangle translation="[372,236]" width="1200" height="700" color="0x0A1260FF"/>
       <Rectangle translation="[360,224]" width="1200" height="700" color="0x2234C2FF"/>
       <Group id="signinFrame"/>
@@ -68,10 +78,23 @@
       <ShadowText id="signinStatus" translation="[400,816]" width="1120" horizAlign="center" size="40" color="0xC9D0FFFF" wrap="true" maxLines="2"/>
     </Group>
 
-    <!-- the tape goes in: the screen fades to black with the VCR's PLAY on it, and the movie starts over it
-         (the player is put in just above this) -->
+    <!-- the tape goes in: the screen fades to black with the VCR's PLAY on it while bands of tracking noise roll
+         up it, and once the picture comes the black lifts off the movie (the player is put in just under this) -->
     <Group id="blackout" visible="false" opacity="0">
       <Rectangle width="1920" height="1080" color="0x000000FF"/>
+      <!-- each band shows one frame of the strip's 6 at a time, and flicks through them so the noise shimmers -->
+      <Group id="tracking" visible="false">
+        <Group id="trackA" translation="[0,1080]" opacity="0.8">
+          <Group clippingRect="[0,0,1920,192]">
+            <Poster id="trackAFrames" uri="pkg:/images/tracking_band.png" width="1920" height="1152"/>
+          </Group>
+        </Group>
+        <Group id="trackB" translation="[0,1080]" opacity="0.45">
+          <Group clippingRect="[0,0,1920,96]">
+            <Poster id="trackBFrames" uri="pkg:/images/tracking_band.png" width="1920" height="576"/>
+          </Group>
+        </Group>
+      </Group>
       <ShadowText id="playOsd" translation="[96,60]" size="80" shadow="4" text="PLAY ▶"/>
     </Group>
 
@@ -90,6 +113,8 @@
     <SoundEffect id="sfxSearch" uri="pkg:/sounds/search.wav" volume="70"/>
     <SoundEffect id="sfxEject" uri="pkg:/sounds/eject.wav" volume="70"/>
     <SoundEffect id="sfxLoad" uri="pkg:/sounds/load.wav" volume="70"/>
+    <!-- the tape starting to play: the motor spinning up, a beep and the mechanism's clicks -->
+    <SoundEffect id="sfxPlay" uri="pkg:/sounds/play.wav" volume="70"/>
 
     <Timer id="seqTimer" repeat="false" duration="0.1"/>
     <Timer id="clockTimer" repeat="true" duration="15"/>
@@ -100,39 +125,53 @@
     <Timer id="blackTimer" repeat="false" duration="0.6"/>
 
     <Animation id="pickedIn" duration="0.5" easeFunction="outCubic">
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[-680,0],[0,0]]" fieldToInterp="picked.translation"/>
+      <Vector2DFieldInterpolator id="pickedInMove" key="[0.0, 1.0]" keyValue="[[-680,0],[0,0]]" fieldToInterp="picked.translation"/>
     </Animation>
     <Animation id="pickedOut" duration="0.3" easeFunction="inQuad">
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[0,0],[-680,0]]" fieldToInterp="picked.translation"/>
+      <Vector2DFieldInterpolator id="pickedOutMove" key="[0.0, 1.0]" keyValue="[[0,0],[-680,0]]" fieldToInterp="picked.translation"/>
     </Animation>
     <Animation id="setupIn" duration="0.35" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="setup.opacity"/>
     </Animation>
     <Animation id="infoIn" duration="0.4" easeFunction="linear">
-      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="info.opacity"/>
+      <FloatFieldInterpolator id="infoInFade" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="info.opacity"/>
     </Animation>
     <Animation id="infoOut" duration="0.25" easeFunction="linear">
-      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="info.opacity"/>
+      <FloatFieldInterpolator id="infoOutFade" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="info.opacity"/>
     </Animation>
     <Animation id="stageIn" duration="0.35" easeFunction="linear">
-      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="stage.opacity"/>
+      <FloatFieldInterpolator id="stageInFade" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="stage.opacity"/>
     </Animation>
     <Animation id="stageOut" duration="0.25" easeFunction="linear">
-      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="stage.opacity"/>
+      <FloatFieldInterpolator id="stageOutFade" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="stage.opacity"/>
     </Animation>
     <Animation id="vcrAside" duration="0.5" easeFunction="outCubic">
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[720,520],[1138,728]]" fieldToInterp="vcr.translation"/>
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1.0,1.0],[0.62,0.62]]" fieldToInterp="vcr.scale"/>
+      <Vector2DFieldInterpolator id="vcrAsideMove" key="[0.0, 1.0]" keyValue="[[162,420],[1138,728]]" fieldToInterp="vcr.translation"/>
+      <Vector2DFieldInterpolator id="vcrAsideScale" key="[0.0, 1.0]" keyValue="[[1.45,1.45],[0.62,0.62]]" fieldToInterp="vcr.scale"/>
     </Animation>
     <Animation id="vcrHome" duration="0.45" easeFunction="inOutCubic">
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[1138,728],[720,520]]" fieldToInterp="vcr.translation"/>
-      <Vector2DFieldInterpolator key="[0.0, 1.0]" keyValue="[[0.62,0.62],[1.0,1.0]]" fieldToInterp="vcr.scale"/>
+      <Vector2DFieldInterpolator id="vcrHomeMove" key="[0.0, 1.0]" keyValue="[[1138,728],[162,420]]" fieldToInterp="vcr.translation"/>
+      <Vector2DFieldInterpolator id="vcrHomeScale" key="[0.0, 1.0]" keyValue="[[0.62,0.62],[1.45,1.45]]" fieldToInterp="vcr.scale"/>
     </Animation>
     <Animation id="toBlack" duration="0.7" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="blackout.opacity"/>
     </Animation>
     <Animation id="fromBlack" duration="0.5" easeFunction="linear">
       <FloatFieldInterpolator id="fromBlackFade" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="blackout.opacity"/>
+    </Animation>
+    <!-- the tape's tracking noise: two bands roll smoothly up the black at their own speeds, easing a little as
+         they go, while their frames flick by about 12 times a second -->
+    <Animation id="trackRoll" duration="2.6" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.45, 1.0]" keyValue="[[0,1080],[0,520],[0,-192]]" fieldToInterp="trackA.translation"/>
+    </Animation>
+    <Animation id="trackRollB" duration="3.7" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.6, 1.0]" keyValue="[[0,700],[0,240],[0,-96]]" fieldToInterp="trackB.translation"/>
+    </Animation>
+    <Animation id="trackFlick" duration="0.5" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.166, 0.167, 0.332, 0.333, 0.499, 0.5, 0.666, 0.667, 0.832, 0.833, 1.0]" keyValue="[[0,0],[0,0],[0,-576],[0,-576],[0,-192],[0,-192],[0,-960],[0,-960],[0,-384],[0,-384],[0,-768],[0,-768]]" fieldToInterp="trackAFrames.translation"/>
+    </Animation>
+    <Animation id="trackFlickB" duration="0.42" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator key="[0.0, 0.166, 0.167, 0.332, 0.333, 0.499, 0.5, 0.666, 0.667, 0.832, 0.833, 1.0]" keyValue="[[0,-384],[0,-384],[0,-96],[0,-96],[0,-480],[0,-480],[0,0],[0,0],[0,-288],[0,-288],[0,-192],[0,-192]]" fieldToInterp="trackBFrames.translation"/>
     </Animation>
   </children>
 </component>
