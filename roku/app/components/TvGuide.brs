@@ -3,7 +3,7 @@
 
 sub init()
     m.c = rrColors()
-    for each id in ["playerLayer", "guide", "clock", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "tick", "infoTimer", "bannerTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
+    for each id in ["playerLayer", "guide", "clock", "picBox", "pic", "picFrame", "iChan", "iTitle", "iEp", "iTime", "iBarBack", "iBar", "iPlot", "gDay", "gTimes", "gRows", "gNow", "gMsg", "watch", "noise", "wMsg", "wChan", "banner", "bNum", "bName", "bTitle", "bEp", "bTime", "bBar", "tick", "infoTimer", "bannerTimer", "trackRoll", "trackRollB", "trackFlick", "trackFlickB"]
         m[id] = m.top.findNode(id)
     end for
     m.di = CreateObject("roDeviceInfo")
@@ -459,7 +459,7 @@ end function
 sub renderInfo()
     p = m.focus
     show = p <> invalid
-    for each node in [m.pic, m.iChan, m.iTitle, m.iEp, m.iTime, m.iPlot, m.iBar, m.iBarBack]
+    for each node in [m.picBox, m.iChan, m.iTitle, m.iEp, m.iTime, m.iPlot, m.iBar, m.iBarBack]
         node.visible = show
     end for
     if not show then return

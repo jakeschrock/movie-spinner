@@ -31,10 +31,12 @@
       <ShadowText id="clock" translation="[1224,50]" width="600" horizAlign="right" size="76" shadow="4"/>
 
       <!-- the highlighted program: its picture, with the blue drop shadow, and what it is -->
-      <Rectangle translation="[108,162]" width="560" height="315" color="0x0A1260FF"/>
-      <Rectangle translation="[96,150]" width="560" height="315" color="0x0B1FE6FF"/>
-      <Poster id="pic" translation="[96,150]" width="560" height="315" loadDisplayMode="scaleToZoom"/>
-      <Group id="picFrame"/>
+      <Group id="picBox">
+        <Rectangle translation="[108,162]" width="560" height="315" color="0x0A1260FF"/>
+        <Rectangle translation="[96,150]" width="560" height="315" color="0x0B1FE6FF"/>
+        <Poster id="pic" translation="[96,150]" width="560" height="315" loadDisplayMode="scaleToZoom"/>
+        <Group id="picFrame"/>
+      </Group>
       <ShadowText id="iChan" translation="[704,146]" width="1120" size="44" color="0xFFB347FF"/>
       <ShadowText id="iTitle" translation="[704,196]" width="1120" size="80" shadow="5" color="0xFFE14DFF"/>
       <ShadowText id="iEp" translation="[704,286]" width="1120" size="44"/>
@@ -51,7 +53,7 @@
         <Group id="gRows" translation="[0,58]"/>
         <Group id="gNow"/>
       </Group>
-      <ShadowText id="gMsg" translation="[196,640]" width="1528" horizAlign="center" size="44" color="0xC9D0FFFF" wrap="true" maxLines="5" visible="false"/>
+      <ShadowText id="gMsg" translation="[196,640]" width="1528" horizAlign="center" size="44" color="0xC9D0FFFF" wrap="true" maxLines="9" visible="false"/>
       <ShadowText id="hint" translation="[96,1024]" width="1728" size="30" color="0xC9D0FFFF"
         text="▲▼ CHANNELS   ◀▶ TIME   ▶▶ LATER   ◀◀ NOW   OK WATCH   BACK TO THE VCR"/>
     </Group>
