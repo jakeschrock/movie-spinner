@@ -119,7 +119,7 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
-  `app/sounds/title.wav`, the tune that plays as the app opens: Jake made it
+  `app/sounds/title.wav`, the tune that plays with the splash picture as the app opens (from `source/main.brs`, at volume 40): Jake made it
   (`tools/sources/FlickPick1.aif`), and it's converted with `afconvert -f WAVE -d LEI16@44100`, then re-saved as plain PCM
   (the Roku wants a plain WAV header). The builder doesn't touch it.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.

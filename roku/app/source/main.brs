@@ -2,6 +2,13 @@
 ' Plain BrightScript; it talks only to plex.tv and your own Plex server. No AI, nothing to pay for.
 
 sub Main(args as Dynamic)
+    ' The title tune, first thing, so it starts with the splash picture (VCR SOUNDS: OFF keeps it quiet).
+    ' Kept in a variable here so it plays on to the end.
+    tune = invalid
+    if CreateObject("roRegistrySection", "RentalRoulette").Read("sound") <> "off"
+        tune = CreateObject("roAudioResource", "pkg:/sounds/title.wav")
+        if tune <> invalid then tune.Trigger(40)
+    end if
     screen = CreateObject("roSGScreen")
     port = CreateObject("roMessagePort")
     screen.SetMessagePort(port)
