@@ -632,6 +632,16 @@ def vcr_glass():
     return c.image()
 
 
+def vcr_shine():
+    """The glint that sweeps once across the display when the intro settles on FLICK PICK: a soft slanted band
+    of light, 200 x 128 (the display's height); the TV slides it over the glass, clipped to the window."""
+    c = Canvas(200, 128)
+    d = (c.X - 100) + (c.Y - 64) * .45
+    a = np.exp(-(d / 20) ** 2) * .38 + np.exp(-(d / 5) ** 2) * .28
+    c.paint((235, 255, 248), a)
+    return c.image()
+
+
 def vcr_led():
     """The orange REC light, 15 x 15 with its glow around it (31 x 31)."""
     c = Canvas(31, 31)
@@ -1085,7 +1095,7 @@ def build_pictures():
     t_shape.save(out / 'icon_tomato_shape.png', optimize=True)
     for name, pic in [('vcr_front', vcr_front(full=True)), ('vcr_top', vcr_top()), ('vcr_tray', vcr_tray()),
                       ('vcr_key_down', vcr_key_down()), ('vcr_chan_lit', vcr_chan_lit()), ('vcr_glass', vcr_glass()),
-                      ('vcr_led', vcr_led()), ('vcr_shadow', vcr_shadow()),
+                      ('vcr_led', vcr_led()), ('vcr_shine', vcr_shine()), ('vcr_shadow', vcr_shadow()),
                       ('box_front_light', box_front_light()), ('box_spine_light', box_spine_light()),
                       ('box_back_light', box_back_light()),
                       ('box_shadow_front', box_shadow_front()), ('box_shadow_back', box_shadow_back())]:

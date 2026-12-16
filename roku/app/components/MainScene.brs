@@ -1546,6 +1546,7 @@ sub onIntroTick()
     if t >= INTRO_SETTLE_TO()
         m.introTick.control = "stop"
         m.introVcr.big = final
+        m.top.findNode("introShineAnim").control = "start" ' a glint sweeps over the display
         m.introHold.control = "start"
     end if
 end sub
@@ -1575,6 +1576,7 @@ sub endIntro()
     end for
     m.introZoom.control = "stop"
     m.introFade.control = "stop"
+    m.top.findNode("introShineAnim").control = "stop"
     m.intro.visible = false
     m.vcr.visible = true
 end sub
