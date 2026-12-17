@@ -8,7 +8,7 @@ Everything is made here from code, locally and for free:
     The changed copies are renamed, as the license asks. The title's font, VHS/VCR OSD (CC BY-SA), is kept in
     the project's fonts/ folder and copied in unchanged as RR-OSD.ttf, with its credits.
   - pictures: the VCR, its tray and tape, the VHS logo, the light, grain, wear and shadow of the box's
-    cardboard, the tape's tracking noise, the tomato for Rotten Tomatoes scores, the home-screen tile and splash; and the camera the TV
+    cardboard, the tape's tracking noise, the tomato for Rotten Tomatoes scores, the home-screen tile and splash (the intro's first frame); and the camera the TV
     paints the VHS box with (app/components/BoxGeometry.brs).
   - sounds: the VCR noises the web app makes with Web Audio, written out as WAV files, except the tray's:
     those, and the tape starting to play, are real recordings (Pixabay), kept in the project's sounds/ folder
@@ -637,6 +637,16 @@ def vcr_glass():
     return c.image()
 
 
+def vcr_shine():
+    """The glint that sweeps once across the display as the intro's letters settle on FLICK PICK: a soft slanted band
+    of light, 300 x 128 (the display's height); the TV slides it over the glass, clipped to the window."""
+    c = Canvas(300, 128)
+    d = (c.X - 150) + (c.Y - 64) * .45
+    a = np.exp(-(d / 32) ** 2) * .38 + np.exp(-(d / 8) ** 2) * .28
+    c.paint((235, 255, 248), a)
+    return c.image()
+
+
 def vcr_led():
     """The orange REC light, 15 x 15 with its glow around it (31 x 31)."""
     c = Canvas(31, 31)
@@ -979,12 +989,25 @@ def tile():
 
 
 def splash():
-    w, h = 1920, 1080
-    img = Image.new('RGBA', (w, h), BLUE + (255,))
-    osd_title(img, (w / 2, 250), 'FLICK PICK', 170, shadow=8)
-    vcr = vcr_composite('Tonight')
-    img.alpha_composite(vcr, ((w - vcr.width) // 2, 400))
-    return img
+    """The intro's first frame: the VCR up close with its display dark, drawn from the same pictures and at the
+    same place as the Roku draws the intro (introVcr in MainScene.xml: at [20, 313], 1.7 times its size), so the
+    splash turns into the intro without a jump."""
+    w, h, k, x0, y0, m = 1920, 1080, 1.7, 20, 313, 400
+    img = Image.new('RGBA', (w + 2 * m, h + 2 * m), BLUE + (255,))
+    pics = APP / 'images'
+
+    def put(name, x, y, pw, ph, opacity=1.0):
+        pic = Image.open(pics / name).convert('RGBA').resize((round(pw * k), round(ph * k)), Image.LANCZOS)
+        if opacity < 1:
+            pic.putalpha(pic.getchannel('A').point(lambda v: int(v * opacity)))
+        img.alpha_composite(pic, (round(m + x0 + x * k), round(m + y0 + y * k)))
+
+    put('vcr_shadow.png', -40, -79, 1200, 445)
+    put('vcr_top.png', 33, -39, 1034, 45)
+    put('vcr_front.png', 0, 0, 1106, 306)
+    put('vcr_led.png', 440, 54, 31, 31, opacity=.25)
+    put('vcr_glass.png', 429, 27, 638, 128)
+    return img.crop((m, m, m + w, m + h))
 
 
 def tomato(size=128):
@@ -1077,7 +1100,7 @@ def build_pictures():
     t_shape.save(out / 'icon_tomato_shape.png', optimize=True)
     for name, pic in [('vcr_front', vcr_front(full=True)), ('vcr_top', vcr_top()), ('vcr_tray', vcr_tray()),
                       ('vcr_key_down', vcr_key_down()), ('vcr_chan_lit', vcr_chan_lit()), ('vcr_glass', vcr_glass()),
-                      ('vcr_led', vcr_led()), ('vcr_shadow', vcr_shadow()),
+                      ('vcr_led', vcr_led()), ('vcr_shine', vcr_shine()), ('vcr_shadow', vcr_shadow()),
                       ('box_front_light', box_front_light()), ('box_spine_light', box_spine_light()),
                       ('box_back_light', box_back_light()),
                       ('box_shadow_front', box_shadow_front()), ('box_shadow_back', box_shadow_back())]:

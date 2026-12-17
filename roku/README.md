@@ -7,6 +7,9 @@ It's a private app that you install on your own Roku (Roku calls this "sideloadi
 it talks only to plex.tv (to link your account) and to your Plex server on your home network.
 
 ## What it does
+- **The intro**: opening the app, the VCR fills the screen, its PLAY key is pressed in with a click (and stays down), and as Jake's tune plays its display shuffles
+  letters and numbers that settle one by one on FLICK PICK from the tune's peak (then a glint sweeps slowly over the glass), then it pulls back into the home
+  screen. Any key skips it; VCR SOUNDS: OFF keeps it silent.
 - **The home screen is the VCR**, large in the middle. Its keys are the menu, printed with what they do, and a
   yellow ring shows where the remote is; the bar under the VCR says what that key does.
   - **SPIN** (the green PLAY key) picks a movie. **LAST PICK** (REW) brings back tonight's last tape.
@@ -145,13 +148,18 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 They're made by `tools/build_assets.py`, with no image or sound files to download:
 - **Pictures**: the VCR (its shadow, top plate, tray and tape, front panel, and the glass over its display),
   the VHS logo, the light, grain and wear on the box's cardboard and its shadow, the home-screen tile and the
-  splash. It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
+  splash (the intro's first frame: the VCR up close with its display dark). It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
   The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
   Exception: the TV's VCR front says TV GUIDE on its first key, and the phone has no TV guide, so leave the
   phone's `vcr_front.png` as it is unless the phone gets one too.
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
+  `app/sounds/title.wav`, the intro's tune (at volume 75): Jake made it
+  (`sounds/FlickPickIntro.mp3` in the project folder), converted with
+  `ffmpeg -ss 0.03 -i sounds/FlickPickIntro.mp3 -ac 2 -ar 44100 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact roku/app/sounds/title.wav`.
+  `app/sounds/clicky.wav`, PLAY's click in the intro, is Jake's too (`sounds/Clicky.mp3`), made the same way
+  but with `-ss 0.09`. The builder doesn't touch either.
 - **Fonts**: VT323 with the VCR symbols added as pixels, Anton for spines, and Lato for the box's printing.
   They're free Google Fonts (SIL Open Font License); their licenses are in `app/fonts`. The "FLICK PICK" title
   is VHS/VCR OSD by sokXX (CC BY-SA 3.0), kept in the project's `fonts/` folder and copied in unchanged as

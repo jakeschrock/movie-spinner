@@ -7,6 +7,7 @@ sub Main(args as Dynamic)
     screen.SetMessagePort(port)
     scene = screen.CreateScene("MainScene")
     screen.Show()
+    scene.introGo = true ' the intro (the tune, the VCR's display settling on FLICK PICK) starts now
     scene.observeField("exitApp", port)
     while true
         msg = wait(0, port)
