@@ -964,9 +964,13 @@ dialog label { font-weight: 400; font-size: 19px; }
 
 /* ---------- TV channels sheet ---------- */
 .tvch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-.tvch-row { display: grid; grid-template-columns: 74px 1fr; gap: 8px; align-items: center; }
+.tvch-row { display: grid; grid-template-columns: 34px 74px 1fr; gap: 8px; align-items: center; position: relative; background: var(--bg); }
+.tvch-grip { display: grid; place-items: center; height: 44px; font-size: 22px; color: var(--muted); touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+.tvch-row.dragging { z-index: 2; opacity: .92; box-shadow: 0 6px 18px var(--shadow); }
+.tvch-row.dragging .tvch-grip { color: var(--accent); cursor: grabbing; }
+.tvch-row.drop-target { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .tvch-row input { padding: 8px 10px; }
 .tvch-num { text-align: center; color: #5CFFD0; text-shadow: 0 0 6px #5CFFD0; }
-.tvch-row small { grid-column: 2; color: var(--muted); font-size: 15px; margin-top: -4px; }
+.tvch-row small { grid-column: 3; color: var(--muted); font-size: 15px; margin-top: -4px; }
 .tvch-row.changed input { border-color: var(--gold); }
 .tvch-row.clash .tvch-num { border-color: #ff6f6f; }

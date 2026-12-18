@@ -27,8 +27,9 @@ or renaming a TV channel (below) renames that collection in Plex.
 The Roku's TV guide channels are Plex collections named like **Ch 4 Seinfeld** (see roku/README.md). The
 **TV CH** button (next to PLEX and SOUND, once you're connected) lists them with a number box and a name box
 for each. Change any of them and tap **Save**: the app renames each changed collection in Plex to
-`Ch <number> <name>`, and the TVs pick it up the next time the guide opens. Two channels on the same number
-are flagged (the TV moves the second one up to the next free number). Renaming needs the server owner's account.
+`Ch <number> <name>`, and the TVs pick it up the next time the guide opens. Numbers never double up: drag a
+row by its ☰ onto another to swap the two, and typing a number another channel has swaps them too. (Two
+collections named onto one number by hand in Plex are flagged.) Renaming needs the server owner's account.
 
 ## Relay (`relay/`)
 Plex servers only let Plex's own website (and `localhost`) read from them in a browser, so the live app

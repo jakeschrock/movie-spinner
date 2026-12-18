@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 45; // keep in step with CACHE in sw.js
+const APP_VERSION = 46; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1795,14 +1795,17 @@ $('#plexSignOut').addEventListener('click', () => {
 // A channel is a Plex collection named "Ch 4 Seinfeld" in a TV (or movie) library; the Roku reads the
 // number and name from it (tvChannelName in roku/app/components/PlexTask.brs: keep the two patterns alike).
 // Renumbering here renames the collection in Plex, so every TV agrees and nothing else is stored.
+// Numbers never double up: dragging a row onto another, or typing a number that's taken, swaps the two.
 function tvChannelName(title) {
   const mt = /^\s*ch(?:annel)?\.?\s*(\d{1,4})\s*[-:|.]?\s*(.*)$/i.exec(title || '');
   if (!mt) return null;
   const name = mt[2].trim().replace(/^[–—·]\s*/, '');
   return { num: parseInt(mt[1], 10), name };
 }
-let tvChans = [];   // { key, section, lib, num, name, title }
+let tvChans = [];   // as Plex has them: { key, section, lib, num, name, title }
+let tvEdit = [];    // what the screen says now, same order: { num, name }
 let tvChLoading = false;
+const tvChErr = (e) => (e.message === 'Failed to fetch' ? 'Can’t reach your Plex server' : e.message);
 
 async function loadTvChannels() {
   tvChLoading = true;
@@ -1820,56 +1823,144 @@ async function loadTvChannels() {
         if (nm) found.push({ key: String(x.ratingKey), section: String(d.key), lib: d.title, title: x.title, ...nm });
       }
     }));
-    found.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
+    found.sort((x, y) => x.num - y.num || x.name.localeCompare(y.name));
     tvChans = found;
+    tvEdit = found.map((c) => ({ num: c.num, name: c.name }));
+    tvChLoading = false;
     renderTvChannels();
   } catch (e) {
-    $('#tvChList').innerHTML = `<p class="footnote center">${esc(e.message === 'Failed to fetch' ? 'Can’t reach your Plex server' : e.message)}.</p>`;
+    $('#tvChList').innerHTML = `<p class="footnote center">${esc(tvChErr(e))}.</p>`;
   } finally {
     tvChLoading = false;
   }
 }
 
+// Rows in channel-number order, each with a grip to drag it by.
 function renderTvChannels() {
   if (!tvChans.length) {
     $('#tvChList').innerHTML = '<p class="footnote center">No channels yet. See below for how to make one.</p>';
+    checkTvChannels();
     return;
   }
-  $('#tvChList').innerHTML = tvChans.map((c, i) => `<div class="tvch-row" data-i="${i}">
-      <input class="tvch-num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c.num}" aria-label="Channel number">
-      <input class="tvch-name" type="text" value="${esc(c.name)}" placeholder="Channel ${c.num}" aria-label="Channel name" autocomplete="off">
-      ${new Set(tvChans.map((x) => x.lib)).size > 1 ? `<small>${esc(c.lib)}</small>` : ''}
-    </div>`).join('');
+  const manyLibs = new Set(tvChans.map((x) => x.lib)).size > 1;
+  const order = tvEdit.map((_, i) => i).sort((x, y) => tvEdit[x].num - tvEdit[y].num || tvEdit[x].name.localeCompare(tvEdit[y].name));
+  $('#tvChList').innerHTML = order.map((i) => {
+    const e = tvEdit[i];
+    const c = tvChans[i];
+    return `<div class="tvch-row${e.num !== c.num || e.name !== c.name ? ' changed' : ''}" data-i="${i}">
+      <span class="tvch-grip" aria-label="Drag to swap">☰</span>
+      <input class="tvch-num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${e.num}" aria-label="Channel number" enterkeyhint="done">
+      <input class="tvch-name" type="text" value="${esc(e.name)}" placeholder="Channel ${e.num}" aria-label="Channel name" autocomplete="off" enterkeyhint="done">
+      ${manyLibs ? `<small>${esc(c.lib)}</small>` : ''}
+    </div>`;
+  }).join('');
   checkTvChannels();
 }
 
-// What each row says now, whether it changed, and whether two channels share a number.
-function tvChEdits() {
-  return $$('#tvChList .tvch-row').map((row) => {
-    const c = tvChans[+row.dataset.i];
-    const numText = $('.tvch-num', row).value.trim();
-    const num = /^\d{1,4}$/.test(numText) ? parseInt(numText, 10) : NaN;
-    const name = $('.tvch-name', row).value.trim();
-    return { row, c, num, name, changed: num !== c.num || name !== c.name };
-  });
-}
 function checkTvChannels() {
-  const edits = tvChEdits();
   const count = {};
-  edits.forEach((e) => { if (e.num) count[e.num] = (count[e.num] || 0) + 1; });
-  const bad = edits.filter((e) => !(e.num >= 1));
-  const clashes = [...new Set(edits.filter((e) => count[e.num] > 1).map((e) => e.num))];
-  edits.forEach((e) => {
-    e.row.classList.toggle('changed', e.changed);
-    e.row.classList.toggle('clash', !(e.num >= 1) || count[e.num] > 1);
-  });
-  const changed = edits.filter((e) => e.changed).length;
-  $('#tvChSave').disabled = tvChLoading || !changed || bad.length > 0;
+  tvEdit.forEach((e) => { count[e.num] = (count[e.num] || 0) + 1; });
+  const clashes = Object.keys(count).filter((n) => count[n] > 1);
+  $$('#tvChList .tvch-row').forEach((row) => row.classList.toggle('clash', count[tvEdit[+row.dataset.i].num] > 1));
+  const changed = tvEdit.filter((e, i) => e.num !== tvChans[i].num || e.name !== tvChans[i].name).length;
+  $('#tvChSave').disabled = tvChLoading || !changed;
   $('#tvChSave').textContent = changed ? `Save ${changed} change${changed > 1 ? 's' : ''}` : 'Save';
-  $('#tvChStatus').textContent = bad.length ? 'Each channel needs a number from 1 to 9999.'
-    : clashes.length ? `Two channels on ${clashes.join(', ')}: the TV moves the second one up to the next free number.`
-      : '';
+  // Only Plex itself can have two on one number (named that way by hand); give one a free number to fix it.
+  $('#tvChStatus').textContent = clashes.length
+    ? `Two channels on ${clashes.join(', ')} in Plex: give one of them a free number.` : '';
 }
+
+// Swap two channels' numbers, and say so.
+function swapTvNums(i, j) {
+  if (i === j) return;
+  [tvEdit[i].num, tvEdit[j].num] = [tvEdit[j].num, tvEdit[i].num];
+  renderTvChannels();
+  const label = (k) => tvEdit[k].name || `Channel ${tvChans[k].num}`;
+  toast(`${label(i)} is on ${tvEdit[i].num}, ${label(j)} on ${tvEdit[j].num}`);
+}
+
+// A number typed in: taken by another channel means the two swap; nothing (or 0) puts the old one back.
+$('#tvChList').addEventListener('change', (e) => {
+  const row = e.target.closest('.tvch-row');
+  if (!row) return;
+  const i = +row.dataset.i;
+  if (e.target.classList.contains('tvch-name')) return;
+  const n = parseInt(e.target.value, 10);
+  if (!(n >= 1) || n === tvEdit[i].num) { e.target.value = tvEdit[i].num; return; }
+  const j = tvEdit.findIndex((x, k) => k !== i && x.num === n);
+  if (j >= 0) { swapTvNums(i, j); return; }
+  tvEdit[i].num = n;
+  renderTvChannels();
+});
+$('#tvChList').addEventListener('input', (e) => {
+  const row = e.target.closest('.tvch-row');
+  if (!row) return;
+  const i = +row.dataset.i;
+  if (e.target.classList.contains('tvch-num')) { e.target.value = e.target.value.replace(/\D/g, ''); return; }
+  tvEdit[i].name = e.target.value.trim();
+  row.classList.toggle('changed', tvEdit[i].num !== tvChans[i].num || tvEdit[i].name !== tvChans[i].name);
+  checkTvChannels();
+});
+$('#tvChList').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('input')) e.target.blur();
+});
+
+// Dragging by the grip: the row follows the finger, the row under it lights up, and letting go swaps them.
+// (Pointer events, since iPhone Safari doesn't do HTML drag and drop with a finger.)
+let tvDrag = null;
+$('#tvChList').addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.tvch-grip');
+  if (!grip || tvDrag) return;
+  e.preventDefault();
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  const row = grip.closest('.tvch-row');
+  grip.setPointerCapture(e.pointerId);
+  tvDrag = { row, grip, id: e.pointerId, y0: e.clientY, y: e.clientY, scroll0: $('#tvChDialog').scrollTop, target: null, raf: 0 };
+  row.classList.add('dragging');
+  const tick = () => {
+    if (!tvDrag) return;
+    // near the top or bottom of the sheet: scroll it along
+    const dlg = $('#tvChDialog');
+    const r = dlg.getBoundingClientRect();
+    if (tvDrag.y < r.top + 60) dlg.scrollTop -= 8;
+    else if (tvDrag.y > r.bottom - 60) dlg.scrollTop += 8;
+    moveTvDrag();
+    tvDrag.raf = requestAnimationFrame(tick);
+  };
+  tvDrag.raf = requestAnimationFrame(tick);
+});
+function moveTvDrag() {
+  const d = tvDrag;
+  const dy = d.y - d.y0 + ($('#tvChDialog').scrollTop - d.scroll0);
+  d.row.style.transform = `translateY(${dy}px)`;
+  let target = null;
+  for (const r of $$('#tvChList .tvch-row')) {
+    if (r === d.row) continue;
+    const b = r.getBoundingClientRect();
+    if (d.y >= b.top && d.y <= b.bottom) { target = r; break; }
+  }
+  if (target !== d.target) {
+    if (d.target) d.target.classList.remove('drop-target');
+    if (target) target.classList.add('drop-target');
+    d.target = target;
+  }
+}
+$('#tvChList').addEventListener('pointermove', (e) => {
+  if (!tvDrag || e.pointerId !== tvDrag.id) return;
+  tvDrag.y = e.clientY;
+});
+function endTvDrag(e, drop) {
+  if (!tvDrag || e.pointerId !== tvDrag.id) return;
+  const d = tvDrag;
+  tvDrag = null;
+  cancelAnimationFrame(d.raf);
+  d.row.classList.remove('dragging');
+  d.row.style.transform = '';
+  if (d.target) d.target.classList.remove('drop-target');
+  if (drop && d.target) swapTvNums(+d.row.dataset.i, +d.target.dataset.i);
+}
+$('#tvChList').addEventListener('pointerup', (e) => endTvDrag(e, true));
+$('#tvChList').addEventListener('pointercancel', (e) => endTvDrag(e, false));
 
 // Rename one collection: PUT …/library/sections/N/all?type=18&id=…&title.value=… (the relay allows only this write)
 async function renameCollection(section, key, title) {
@@ -1881,19 +1972,19 @@ async function renameCollection(section, key, title) {
 }
 
 async function saveTvChannels() {
-  const edits = tvChEdits().filter((e) => e.changed);
-  if (!edits.length) return;
+  const todo = tvEdit.map((e, i) => ({ ...e, c: tvChans[i] })).filter((e) => e.num !== e.c.num || e.name !== e.c.name);
+  if (!todo.length) return;
   $('#tvChSave').disabled = true;
   $('#tvChStatus').textContent = 'Saving to Plex…';
   let done = 0;
   try {
-    for (const e of edits) {
+    for (const e of todo) {
       await renameCollection(e.c.section, e.c.key, e.name ? `Ch ${e.num} ${e.name}` : `Ch ${e.num}`);
       done++;
     }
     toast(done === 1 ? 'Channel saved in Plex' : `${done} channels saved in Plex`);
   } catch (err) {
-    toast(`${done ? `Saved ${done}, then: ` : ''}${err.message === 'Failed to fetch' ? 'Can’t reach your Plex server' : err.message}`);
+    toast(`${done ? `Saved ${done}, then: ` : ''}${tvChErr(err)}`);
   }
   await loadTvChannels();
 }
@@ -1907,10 +1998,6 @@ function openTvChannels() {
 $('#tvChBtn').addEventListener('click', openTvChannels);
 $('#tvChReload').addEventListener('click', () => { if (!tvChLoading) loadTvChannels(); });
 $('#tvChSave').addEventListener('click', saveTvChannels);
-$('#tvChList').addEventListener('input', (e) => {
-  if (e.target.classList.contains('tvch-num')) e.target.value = e.target.value.replace(/\D/g, '');
-  checkTvChannels();
-});
 
 /* ================= VCR on-screen display ================= */
 // The VCR's display shows the time while it's stopped.
