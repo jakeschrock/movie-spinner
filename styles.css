@@ -961,3 +961,12 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vlt-peek-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .vlt-btn { border: 2px solid var(--line); background: transparent; color: #fff; padding: 2px 8px; font-size: 19px; text-transform: uppercase; text-decoration: none; border-radius: 0; }
 .vlt-btn.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+/* ---------- TV channels sheet ---------- */
+.tvch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.tvch-row { display: grid; grid-template-columns: 74px 1fr; gap: 8px; align-items: center; }
+.tvch-row input { padding: 8px 10px; }
+.tvch-num { text-align: center; color: #5CFFD0; text-shadow: 0 0 6px #5CFFD0; }
+.tvch-row small { grid-column: 2; color: var(--muted); font-size: 15px; margin-top: -4px; }
+.tvch-row.changed input { border-color: var(--gold); }
+.tvch-row.clash .tvch-num { border-color: #ff6f6f; }

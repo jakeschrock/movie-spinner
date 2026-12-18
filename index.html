@@ -118,6 +118,7 @@
       <div class="settings-row">
         <button id="plexBtn" class="osd-btn" aria-label="Plex connection">PLEX ○</button>
         <button id="soundBtn" class="osd-btn" aria-label="Toggle sound">SOUND ON</button>
+        <button id="tvChBtn" class="osd-btn" aria-label="TV channels" hidden>TV CH</button>
       </div>
     </section>
 
@@ -191,7 +192,7 @@
 
     <!-- Step 1: sign in -->
     <div id="plexSignIn">
-      <p class="footnote">Sign in with your Plex account. Flick Pick only reads your movie list; it never changes anything on your server.</p>
+      <p class="footnote">Sign in with your Plex account. Flick Pick reads your movie list. The only thing it ever changes is a TV channel’s collection name, when you renumber one.</p>
       <button type="button" id="plexSignInBtn" class="primary wide" disabled>Sign in with Plex</button>
       <p id="plexSignInStatus" class="footnote center" role="status"></p>
       <p class="footnote">Plex page signs you in as the wrong account? Sign out on that page first, then sign in with the right one.</p>
@@ -236,6 +237,21 @@
     </div>
 
     <div class="row">
+      <span class="spacer"></span>
+      <button type="button" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <!-- TV channels: the Roku guide's channels are Plex collections named "Ch 4 Seinfeld". Renumber or rename them here. -->
+  <dialog id="tvChDialog" class="sheet">
+    <h3>📺 TV channels</h3>
+    <p class="footnote">The channels on the Roku’s TV guide. Change a number or a name and tap Save: Flick Pick renames the collection in Plex, and the TVs pick it up the next time the guide opens.</p>
+    <div id="tvChList" class="tvch-list"></div>
+    <p id="tvChStatus" class="footnote center" role="status"></p>
+    <button type="button" id="tvChSave" class="primary wide" disabled>Save</button>
+    <p class="footnote">New channel: in Plex, make a collection in your TV library named Ch, a number and a name (like “Ch 4 Seinfeld”) and put shows in it.</p>
+    <div class="row">
+      <button type="button" id="tvChReload" class="link-btn">↻ Reload</button>
       <span class="spacer"></span>
       <button type="button" data-close>Done</button>
     </div>

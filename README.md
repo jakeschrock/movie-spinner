@@ -20,14 +20,23 @@ Plex server. You install it on your own Roku in developer mode. See [roku/README
 
 ## Plex connection (🔌 button)
 **Sign in with Plex** opens Plex's own sign-in page; approve Flick Pick and come back. Then choose your
-server and which movie libraries to spin. The app only reads your library (it never changes anything).
+server and which movie libraries to spin. The app only reads your library, with one exception: renumbering
+or renaming a TV channel (below) renames that collection in Plex.
+
+## TV channels (TV CH button)
+The Roku's TV guide channels are Plex collections named like **Ch 4 Seinfeld** (see roku/README.md). The
+**TV CH** button (next to PLEX and SOUND, once you're connected) lists them with a number box and a name box
+for each. Change any of them and tap **Save**: the app renames each changed collection in Plex to
+`Ch <number> <name>`, and the TVs pick it up the next time the guide opens. Two channels on the same number
+are flagged (the TV moves the second one up to the next free number). Renaming needs the server owner's account.
 
 ## Relay (`relay/`)
 Plex servers only let Plex's own website (and `localhost`) read from them in a browser, so the live app
 can't talk to your server directly. Calls to your server go through a tiny Cloudflare Worker on the free plan,
 https://movie-spinner-relay.dinnerspinner.workers.dev, which passes them along. It only answers the app's own
 address (`ALLOWED_ORIGINS` in `relay/worker.js`), only for Plex `*.plex.direct` servers, and only for the
-read-only paths the app uses (movie list, library list, posters). Nothing is stored. Sign-in (plex.tv) goes direct.
+read-only paths the app uses (movie list, library list, collections, posters), plus one write: renaming a
+collection (`PUT /library/sections/N/all?type=18`, nothing else in the query). Nothing is stored. Sign-in (plex.tv) goes direct.
 
 Because the relay is on the internet, your server needs **Remote Access** on, or **Enable Relay** on
 (Plex settings → Network; it's on by default). When the app runs on `localhost` it skips the relay.

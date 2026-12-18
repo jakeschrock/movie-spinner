@@ -63,7 +63,8 @@ any episode would.
 - **Make a channel** in Plex: make a **collection** named `Ch` + a number + a name, like **Ch 4 Seinfeld** or
   **Ch 1 Comedy Mix** (also fine: "Channel 12 - Law & Order"), in your TV library, and put the shows for that
   channel in it (whole shows, seasons or single episodes; a collection in a movie library makes a movie
-  channel). Every episode of every show in it is on the channel. Collections named any other way are left
+  channel). To change a channel's number or name later, use **TV CH** in the phone app instead of renaming it
+  in Plex by hand. Every episode of every show in it is on the channel. Collections named any other way are left
   alone. To keep them out of the way in Plex, set each one's Collection Mode to "Hide collection".
 - **What's on** is shuffled per channel and worked out from the clock, so every TV agrees on what's on now,
   and nothing is stored anywhere. When a channel has played everything once, it reshuffles and goes round

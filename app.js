@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 44; // keep in step with CACHE in sw.js
+const APP_VERSION = 45; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1756,6 +1756,7 @@ function renderPlexOn() {
 function renderPlexBtn() {
   $('#plexBtn').classList.toggle('on', isConnected());
   $('#plexBtn').textContent = isConnected() ? 'PLEX ●' : 'PLEX ○';
+  $('#tvChBtn').hidden = !isConnected();
 }
 
 function openPlex() {
@@ -1788,6 +1789,127 @@ $('#plexSignOut').addEventListener('click', () => {
   renderPlexStep('signin');
   preparePin();
   refreshViews();
+});
+
+/* ================= TV channels (the Roku guide) ================= */
+// A channel is a Plex collection named "Ch 4 Seinfeld" in a TV (or movie) library; the Roku reads the
+// number and name from it (tvChannelName in roku/app/components/PlexTask.brs: keep the two patterns alike).
+// Renumbering here renames the collection in Plex, so every TV agrees and nothing else is stored.
+function tvChannelName(title) {
+  const mt = /^\s*ch(?:annel)?\.?\s*(\d{1,4})\s*[-:|.]?\s*(.*)$/i.exec(title || '');
+  if (!mt) return null;
+  const name = mt[2].trim().replace(/^[–—·]\s*/, '');
+  return { num: parseInt(mt[1], 10), name };
+}
+let tvChans = [];   // { key, section, lib, num, name, title }
+let tvChLoading = false;
+
+async function loadTvChannels() {
+  tvChLoading = true;
+  $('#tvChSave').disabled = true;
+  $('#tvChList').innerHTML = '<p class="footnote center">Reading your channels from Plex…</p>';
+  $('#tvChStatus').textContent = '';
+  try {
+    const j = await pms('/library/sections');
+    const libs = ((j.MediaContainer && j.MediaContainer.Directory) || []).filter((d) => d.type === 'show' || d.type === 'movie');
+    const found = [];
+    await Promise.all(libs.map(async (d) => {
+      const c = await pms(`/library/sections/${d.key}/collections`);
+      for (const x of (c.MediaContainer && c.MediaContainer.Metadata) || []) {
+        const nm = tvChannelName(x.title);
+        if (nm) found.push({ key: String(x.ratingKey), section: String(d.key), lib: d.title, title: x.title, ...nm });
+      }
+    }));
+    found.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
+    tvChans = found;
+    renderTvChannels();
+  } catch (e) {
+    $('#tvChList').innerHTML = `<p class="footnote center">${esc(e.message === 'Failed to fetch' ? 'Can’t reach your Plex server' : e.message)}.</p>`;
+  } finally {
+    tvChLoading = false;
+  }
+}
+
+function renderTvChannels() {
+  if (!tvChans.length) {
+    $('#tvChList').innerHTML = '<p class="footnote center">No channels yet. See below for how to make one.</p>';
+    return;
+  }
+  $('#tvChList').innerHTML = tvChans.map((c, i) => `<div class="tvch-row" data-i="${i}">
+      <input class="tvch-num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c.num}" aria-label="Channel number">
+      <input class="tvch-name" type="text" value="${esc(c.name)}" placeholder="Channel ${c.num}" aria-label="Channel name" autocomplete="off">
+      ${new Set(tvChans.map((x) => x.lib)).size > 1 ? `<small>${esc(c.lib)}</small>` : ''}
+    </div>`).join('');
+  checkTvChannels();
+}
+
+// What each row says now, whether it changed, and whether two channels share a number.
+function tvChEdits() {
+  return $$('#tvChList .tvch-row').map((row) => {
+    const c = tvChans[+row.dataset.i];
+    const numText = $('.tvch-num', row).value.trim();
+    const num = /^\d{1,4}$/.test(numText) ? parseInt(numText, 10) : NaN;
+    const name = $('.tvch-name', row).value.trim();
+    return { row, c, num, name, changed: num !== c.num || name !== c.name };
+  });
+}
+function checkTvChannels() {
+  const edits = tvChEdits();
+  const count = {};
+  edits.forEach((e) => { if (e.num) count[e.num] = (count[e.num] || 0) + 1; });
+  const bad = edits.filter((e) => !(e.num >= 1));
+  const clashes = [...new Set(edits.filter((e) => count[e.num] > 1).map((e) => e.num))];
+  edits.forEach((e) => {
+    e.row.classList.toggle('changed', e.changed);
+    e.row.classList.toggle('clash', !(e.num >= 1) || count[e.num] > 1);
+  });
+  const changed = edits.filter((e) => e.changed).length;
+  $('#tvChSave').disabled = tvChLoading || !changed || bad.length > 0;
+  $('#tvChSave').textContent = changed ? `Save ${changed} change${changed > 1 ? 's' : ''}` : 'Save';
+  $('#tvChStatus').textContent = bad.length ? 'Each channel needs a number from 1 to 9999.'
+    : clashes.length ? `Two channels on ${clashes.join(', ')}: the TV moves the second one up to the next free number.`
+      : '';
+}
+
+// Rename one collection: PUT …/library/sections/N/all?type=18&id=…&title.value=… (the relay allows only this write)
+async function renameCollection(section, key, title) {
+  const q = new URLSearchParams({ type: '18', id: key, 'title.value': title, 'title.locked': '1', 'X-Plex-Token': plex.server.token });
+  const res = await fetch(via(`${await serverUri()}/library/sections/${section}/all?${q}`), { method: 'PUT' });
+  if (res.status === 401) throw new Error('Plex said no (signed out?)');
+  if (res.status === 403) throw new Error('Only the server’s owner can rename collections');
+  if (!res.ok) throw new Error(`Plex answered ${res.status}`);
+}
+
+async function saveTvChannels() {
+  const edits = tvChEdits().filter((e) => e.changed);
+  if (!edits.length) return;
+  $('#tvChSave').disabled = true;
+  $('#tvChStatus').textContent = 'Saving to Plex…';
+  let done = 0;
+  try {
+    for (const e of edits) {
+      await renameCollection(e.c.section, e.c.key, e.name ? `Ch ${e.num} ${e.name}` : `Ch ${e.num}`);
+      done++;
+    }
+    toast(done === 1 ? 'Channel saved in Plex' : `${done} channels saved in Plex`);
+  } catch (err) {
+    toast(`${done ? `Saved ${done}, then: ` : ''}${err.message === 'Failed to fetch' ? 'Can’t reach your Plex server' : err.message}`);
+  }
+  await loadTvChannels();
+}
+
+function openTvChannels() {
+  if (!isConnected()) return;
+  const dlg = $('#tvChDialog');
+  if (!dlg.open) dlg.showModal();
+  loadTvChannels();
+}
+$('#tvChBtn').addEventListener('click', openTvChannels);
+$('#tvChReload').addEventListener('click', () => { if (!tvChLoading) loadTvChannels(); });
+$('#tvChSave').addEventListener('click', saveTvChannels);
+$('#tvChList').addEventListener('input', (e) => {
+  if (e.target.classList.contains('tvch-num')) e.target.value = e.target.value.replace(/\D/g, '');
+  checkTvChannels();
 });
 
 /* ================= VCR on-screen display ================= */
