@@ -362,6 +362,8 @@ function toMovie(x as Object) as Object
         dur: Int(dur)
         tr: str0(x["primaryExtraKey"])
         lg: logoPath(x)
+        xm: isChristmas(str0(x["title"]), str0(x["tagline"]) + " " + str0(x["summary"]))
+        hw: isHalloween(str0(x["title"]) + " " + str0(x["tagline"]) + " " + str0(x["summary"]))
     }
 end function
 
@@ -644,4 +646,20 @@ function tvChannels(p as Object) as Object
         out.push({ key: ch.key, num: num, name: ch.name, eps: got.eps, oneShow: oneShow })
     end for
     return { ok: true, channels: out, failedParts: failedParts }
+end function
+
+' Plex has no Christmas genre, so spot them by the words in the title, tagline and summary
+' (the same words as the web app)
+function isChristmas(title as String, text as String) as Boolean
+    if m.xmasRe = invalid
+        m.xmasRe = CreateObject("roRegex", "christmas|xmas|santa claus|\bsanta\b|north pole|scrooge|grinch|krampus|nutcracker|polar express|\bnoel\b|yuletide|\bsleigh\b", "i")
+    end if
+    if title = "Elf" then return true
+    return m.xmasRe.IsMatch(title + " " + text)
+end function
+
+' The same for Halloween movies
+function isHalloween(text as String) as Boolean
+    if m.hwRe = invalid then m.hwRe = CreateObject("roRegex", "halloween|trick[- ]or[- ]treat|jack[- ]o[’'-]?[- ]?lantern|all hallows|samhain|hocus pocus|great pumpkin|nightmare before christmas", "i")
+    return m.hwRe.IsMatch(text)
 end function

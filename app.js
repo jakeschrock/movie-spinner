@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 47; // keep in step with CACHE in sw.js
+const APP_VERSION = 48; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -234,6 +234,13 @@ const isChristmas = (m) => {
   if (!xmasCache.has(m)) xmasCache.set(m, XMAS_RE.test(`${m.t} ${m.tl || ''} ${m.s || ''}`) || m.t === 'Elf');
   return xmasCache.get(m);
 };
+const HALLOWEEN_RE = /halloween|trick[- ]or[- ]treat|jack[- ]o[’'-]?[- ]?lantern|all hallows|samhain|hocus pocus|great pumpkin|nightmare before christmas/i;
+const hwCache = new WeakMap();
+const isHalloween = (m) => {
+  if (!hwCache.has(m)) hwCache.set(m, HALLOWEEN_RE.test(`${m.t} ${m.tl || ''} ${m.s || ''}`));
+  return hwCache.get(m);
+};
+const HOLIDAYS = { xmas: ['🎄 Christmas', isChristmas], halloween: ['🎃 Halloween', isHalloween] };
 const decadeOf = (m) => (m.y ? `${Math.floor(m.y / 10) * 10}` : '');
 
 // Every movie the current mode allows (before the chips).
@@ -244,7 +251,7 @@ const modeMovies = () => lib.movies.filter((m) => !state.offWheel.includes(m.k)
 
 function passes(m, f = spinFilter) {
   return (!f.genre || m.g.includes(f.genre))
-    && (!f.holiday || isChristmas(m))
+    && (!f.holiday || HOLIDAYS[f.holiday][1](m))
     && (!f.length || (m.d && m.d <= Number(f.length)))
     && (!f.decade || decadeOf(m) === f.decade)
     && (!f.rt || (m.rt || 0) >= Number(f.rt));
@@ -263,7 +270,7 @@ function renderSpinFilters() {
   const decades = count('decade', decadeOf);
   const groups = [
     ['genre', 'Genre', [...genres.keys()].sort((a, b) => genres.get(b) - genres.get(a) || a.localeCompare(b)).map((g) => [g, g])],
-    ['holiday', 'Holiday', pool.some(isChristmas) ? [['xmas', '🎄 Christmas']] : []],
+    ['holiday', 'Holiday', Object.entries(HOLIDAYS).filter(([, [, fn]]) => pool.some(fn)).map(([id, [label]]) => [id, label])],
     ['length', 'Length', Object.entries(LENGTHS).filter(([n]) => pool.some((m) => m.d && m.d <= Number(n)))],
     ['decade', 'Decade', [...decades.keys()].sort().reverse().map((d) => [d, `${d}s`])],
     ['rt', 'Rotten Tomatoes', Object.entries(RT_MINS).filter(([n]) => pool.some((m) => m.rt >= Number(n)))],

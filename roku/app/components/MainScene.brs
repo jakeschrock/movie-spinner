@@ -97,10 +97,10 @@ sub init()
     m.loaded = false
     m.loading = false
     m.loadError = ""
-    m.filter = { show: "all", genre: "", length: "", decade: "", rt: "" }
+    m.filter = { show: "all", genre: "", holiday: "", length: "", decade: "", rt: "" }
     savedShow = m.reg.Read("show") ' this TV remembers Show
     if savedShow = "unwatched" or savedShow = "watchlist" then m.filter.show = savedShow
-    m.rowIds = ["show", "genre", "length", "decade", "rt"]
+    m.rowIds = ["show", "genre", "holiday", "length", "decade", "rt"]
     m.rowIndex = 0
     m.area = "keys" ' keys: on the VCR's front; rows: in the spin setup behind its flap
     m.keyIndex = KEY_SPIN()
@@ -549,6 +549,22 @@ function decadeOf(mv as Object) as String
     return ((mv.y \ 10) * 10).ToStr()
 end function
 
+' Spotted as a Christmas movie when Plex loaded it (see PlexTask's isChristmas)
+function isXmas(mv as Object) as Boolean
+    return flagOn(mv.xm)
+end function
+
+' The same for Halloween
+function isHalloween(mv as Object) as Boolean
+    return flagOn(mv.hw)
+end function
+
+' A field that may be missing: only a real true counts
+function flagOn(v as Dynamic) as Boolean
+    if type(v) <> "roBoolean" and type(v) <> "Boolean" then return false
+    return v
+end function
+
 function hasGenre(mv as Object, g as String) as Boolean
     for each x in mv.g
         if x = g then return true
@@ -560,6 +576,11 @@ function passes(mv as Object) as Boolean
     f = m.filter
     if f.genre <> ""
         if not hasGenre(mv, f.genre) then return false
+    end if
+    if f.holiday = "xmas"
+        if not isXmas(mv) then return false
+    else if f.holiday = "halloween"
+        if not isHalloween(mv) then return false
     end if
     if f.length <> ""
         if mv.d = 0 or mv.d > Val(f.length) then return false
@@ -582,7 +603,7 @@ function filtered() as Object
 end function
 
 function filtersOn() as Boolean
-    return m.filter.genre <> "" or m.filter.length <> "" or m.filter.decade <> "" or m.filter.rt <> ""
+    return m.filter.genre <> "" or m.filter.holiday <> "" or m.filter.length <> "" or m.filter.decade <> "" or m.filter.rt <> ""
 end function
 
 ' The choices for one row, as [value, label, how many movies have it (-1: don't say)]:
@@ -626,6 +647,15 @@ function rowOptions(id as String) as Object
         for each it in list
             opts.push([it.name, UCase(it.name), it.n])
         end for
+    else if id = "holiday"
+        xm = 0
+        hw = 0
+        for each mv in pool
+            if isXmas(mv) then xm = xm + 1
+            if isHalloween(mv) then hw = hw + 1
+        end for
+        if xm > 0 then opts.push(["xmas", "CHRISTMAS", xm])
+        if hw > 0 then opts.push(["halloween", "HALLOWEEN", hw])
     else if id = "length"
         labels = { "90": "≤ 1½ H", "120": "≤ 2 H", "150": "≤ 2½ H" }
         for each n in [90, 120, 150]
@@ -715,7 +745,7 @@ sub openRowList(id as String)
         ids.push("opt" + i.ToStr())
         if opts[i][0] = m.filter[id] then focus = i
     end for
-    titles = { genre: "— GENRE —", length: "— LENGTH —", decade: "— DECADE —", rt: "— ROTTEN TOMATOES SCORE —" }
+    titles = { genre: "— GENRE —", holiday: "— HOLIDAY —", length: "— LENGTH —", decade: "— DECADE —", rt: "— ROTTEN TOMATOES SCORE —" }
     m.listRow = id
     m.listOpts = opts
     openOverlay("row", titles[id], labels, ids, focus)
@@ -723,7 +753,7 @@ end sub
 
 ' A choice that no longer has any movies (say, after switching to Haven't seen) goes back to Any
 sub validateFilters()
-    for each id in ["genre", "length", "decade", "rt"]
+    for each id in ["genre", "holiday", "length", "decade", "rt"]
         cur = m.filter[id]
         if cur <> ""
             found = false
@@ -736,7 +766,7 @@ sub validateFilters()
 end sub
 
 sub renderSetup()
-    titles = { show: "SHOW", genre: "GENRE", length: "LENGTH", decade: "DECADE", rt: "{tomato} SCORE" }
+    titles = { show: "SHOW", genre: "GENRE", holiday: "HOLIDAY", length: "LENGTH", decade: "DECADE", rt: "{tomato} SCORE" }
     items = []
     for each id in m.rowIds
         items.push({ title: titles[id], value: optionLabel(id) })
@@ -1140,7 +1170,7 @@ sub pressKey()
         openVault()
     else if id = "reset"
         sfx("Key")
-        m.filter = { show: "all", genre: "", length: "", decade: "", rt: "" }
+        m.filter = { show: "all", genre: "", holiday: "", length: "", decade: "", rt: "" }
         m.reg.Write("show", "all")
         m.reg.Flush()
         renderSetup()

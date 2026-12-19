@@ -35,13 +35,13 @@
 
     <!-- the spin setup, behind the SPIN SETUP flap: it opens over the VCR -->
     <Rectangle id="setupDim" width="1920" height="1080" color="0x000000FF" opacity="0.55" visible="false"/>
-    <Group id="setup" translation="[610,200]" visible="false">
-      <Rectangle translation="[-38,-28]" width="776" height="660" color="0x0A1260FF"/>
-      <Rectangle translation="[-50,-40]" width="776" height="660" color="0x2234C2FF"/>
+    <Group id="setup" translation="[610,160]" visible="false">
+      <Rectangle translation="[-38,-28]" width="776" height="730" color="0x0A1260FF"/>
+      <Rectangle translation="[-50,-40]" width="776" height="730" color="0x2234C2FF"/>
       <ShadowText size="46" color="0xFFB347FF" text="— SPIN SETUP —"/>
       <OsdMenu id="rows" translation="[0,66]" style="rows" width="676" rowHeight="70" titleWidth="200" size="48" valueSize="42"/>
-      <ShadowText id="countLine" translation="[16,428]" width="660" size="40" wrap="true" maxLines="2"/>
-      <ShadowText id="hint" translation="[16,540]" width="660" size="34" color="0xC9D0FFFF" text="◀▶ CHANGE   OK LIST   BACK CLOSE"/>
+      <ShadowText id="countLine" translation="[16,498]" width="660" size="40" wrap="true" maxLines="2"/>
+      <ShadowText id="hint" translation="[16,610]" width="660" size="34" color="0xC9D0FFFF" text="◀▶ CHANGE   OK LIST   BACK CLOSE"/>
     </Group>
 
     <!-- the pick: its title, details, story and what to do with it, beside the box -->
