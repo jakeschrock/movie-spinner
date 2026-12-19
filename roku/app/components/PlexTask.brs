@@ -293,6 +293,13 @@ function movies(p as Object) as Object
             out.push(toMovie(x))
         end for
     end for
+    ' A Plex collection with the holiday in its name (say "Halloween") decides which movies are which,
+    ' when you have one (the words in the story are only for a holiday without one)
+    hol = holidayCollections(p)
+    for each mv in out
+        if hol.xm <> invalid then mv.xm = hol.xm.DoesExist(mv.k)
+        if hol.hw <> invalid then mv.hw = hol.hw.DoesExist(mv.k)
+    end for
     return { ok: true, movies: out }
 end function
 
@@ -662,4 +669,44 @@ end function
 function isHalloween(text as String) as Boolean
     if m.hwRe = invalid then m.hwRe = CreateObject("roRegex", "halloween|trick[- ]or[- ]treat|jack[- ]o[’'-]?[- ]?lantern|all hallows|samhain|hocus pocus|great pumpkin|nightmare before christmas", "i")
     return m.hwRe.IsMatch(text)
+end function
+
+' The movies in your holiday collections, as { xm: ids or invalid, hw: ids or invalid } (invalid: no such
+' collection, or Plex didn't answer)
+function holidayCollections(p as Object) as Object
+    out = { xm: invalid, hw: invalid }
+    h = plexHeaders(p, p.token)
+    xmRe = CreateObject("roRegex", "christmas|xmas", "i")
+    hwRe = CreateObject("roRegex", "halloween", "i")
+    for each key in p.sections
+        res = request("GET", p.uri + "/library/sections/" + key + "/collections", h, 20000)
+        mc = invalid
+        if res.code = 200 then mc = container(res.body)
+        if mc <> invalid
+            for each c in arr0(mc["Metadata"])
+                title = str0(c["title"])
+                which = ""
+                if hwRe.IsMatch(title)
+                    which = "hw"
+                else if xmRe.IsMatch(title)
+                    which = "xm"
+                end if
+                if which <> ""
+                    ' Plex filters by the collection's tag number (its index), not its id
+                    tagId = str0(c["index"])
+                    if tagId = "" then tagId = str0(c["ratingKey"])
+                    r2 = request("GET", p.uri + "/library/sections/" + key + "/all?type=1&collection=" + tagId, h, 30000)
+                    mc2 = invalid
+                    if r2.code = 200 then mc2 = container(r2.body)
+                    if mc2 <> invalid
+                        if out[which] = invalid then out[which] = {}
+                        for each x in arr0(mc2["Metadata"])
+                            out[which][str0(x["ratingKey"])] = true
+                        end for
+                    end if
+                end if
+            end for
+        end if
+    end for
+    return out
 end function

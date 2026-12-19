@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 48; // keep in step with CACHE in sw.js
+const APP_VERSION = 49; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -227,20 +227,42 @@ $('#soundBtn').addEventListener('click', () => {
 const spinFilter = { genre: '', holiday: '', length: '', decade: '', rt: '' }; // not saved: each visit starts with everything
 const LENGTHS = { 90: '≤ 1½ h', 120: '≤ 2 h', 150: '≤ 2½ h' };
 const RT_MINS = { 60: '🍅 60%+', 75: '🍅 75%+', 90: '🍅 90%+' };
-// Plex has no Christmas genre, so spot them by the words in the title, tagline and summary.
-const XMAS_RE = /christmas|xmas|santa claus|\bsanta\b|north pole|scrooge|grinch|krampus|nutcracker|polar express|\bnoel\b|yuletide|\bsleigh\b/i;
-const xmasCache = new WeakMap();
-const isChristmas = (m) => {
-  if (!xmasCache.has(m)) xmasCache.set(m, XMAS_RE.test(`${m.t} ${m.tl || ''} ${m.s || ''}`) || m.t === 'Elf');
-  return xmasCache.get(m);
+// Holiday movies: a Plex collection with the holiday in its name (say "Halloween") decides, when you
+// have one. Without one, they're spotted by the words in the title, tagline and summary.
+const HOLIDAY_WORDS = {
+  xmas: /christmas|xmas|santa claus|\bsanta\b|north pole|scrooge|grinch|krampus|nutcracker|polar express|\bnoel\b|yuletide|\bsleigh\b/i,
+  halloween: /halloween|trick[- ]or[- ]treat|jack[- ]o[’'-]?[- ]?lantern|all hallows|samhain|hocus pocus|great pumpkin|nightmare before christmas/i,
 };
-const HALLOWEEN_RE = /halloween|trick[- ]or[- ]treat|jack[- ]o[’'-]?[- ]?lantern|all hallows|samhain|hocus pocus|great pumpkin|nightmare before christmas/i;
-const hwCache = new WeakMap();
-const isHalloween = (m) => {
-  if (!hwCache.has(m)) hwCache.set(m, HALLOWEEN_RE.test(`${m.t} ${m.tl || ''} ${m.s || ''}`));
-  return hwCache.get(m);
-};
-const HOLIDAYS = { xmas: ['🎄 Christmas', isChristmas], halloween: ['🎃 Halloween', isHalloween] };
+const HOLIDAY_COLLECTIONS = { xmas: /christmas|xmas/i, halloween: /halloween/i };
+let holidaySets = null; // lib.hol as Sets, made when first needed
+const holidayCache = new WeakMap();
+function isHoliday(m, id) {
+  if (!holidaySets) {
+    holidaySets = {};
+    for (const [h, keys] of Object.entries(lib.hol || {})) if (keys) holidaySets[h] = new Set(keys);
+  }
+  if (holidaySets[id]) return holidaySets[id].has(m.k);
+  let c = holidayCache.get(m);
+  if (!c) holidayCache.set(m, c = {});
+  if (!(id in c)) c[id] = HOLIDAY_WORDS[id].test(`${m.t} ${m.tl || ''} ${m.s || ''}`) || (id === 'xmas' && m.t === 'Elf');
+  return c[id];
+}
+const HOLIDAYS = { xmas: '🎄 Christmas', halloween: '🎃 Halloween' };
+// The movies in your holiday collections, as { xmas: [ids] or null, halloween: … } (null: no such collection)
+async function loadHolidayCollections(sections) {
+  const out = { xmas: null, halloween: null };
+  for (const key of sections) {
+    const c = await pms(`/library/sections/${key}/collections`);
+    for (const x of (c.MediaContainer && c.MediaContainer.Metadata) || []) {
+      for (const [h, re] of Object.entries(HOLIDAY_COLLECTIONS)) {
+        if (!re.test(x.title || '')) continue;
+        const kids = await pms(`/library/sections/${key}/all`, { type: 1, collection: x.index || x.ratingKey, includeGuids: 0 });
+        out[h] = (out[h] || []).concat(((kids.MediaContainer && kids.MediaContainer.Metadata) || []).map((k) => String(k.ratingKey)));
+      }
+    }
+  }
+  return out;
+}
 const decadeOf = (m) => (m.y ? `${Math.floor(m.y / 10) * 10}` : '');
 
 // Every movie the current mode allows (before the chips).
@@ -251,7 +273,7 @@ const modeMovies = () => lib.movies.filter((m) => !state.offWheel.includes(m.k)
 
 function passes(m, f = spinFilter) {
   return (!f.genre || m.g.includes(f.genre))
-    && (!f.holiday || HOLIDAYS[f.holiday][1](m))
+    && (!f.holiday || isHoliday(m, f.holiday))
     && (!f.length || (m.d && m.d <= Number(f.length)))
     && (!f.decade || decadeOf(m) === f.decade)
     && (!f.rt || (m.rt || 0) >= Number(f.rt));
@@ -270,7 +292,7 @@ function renderSpinFilters() {
   const decades = count('decade', decadeOf);
   const groups = [
     ['genre', 'Genre', [...genres.keys()].sort((a, b) => genres.get(b) - genres.get(a) || a.localeCompare(b)).map((g) => [g, g])],
-    ['holiday', 'Holiday', Object.entries(HOLIDAYS).filter(([, [, fn]]) => pool.some(fn)).map(([id, [label]]) => [id, label])],
+    ['holiday', 'Holiday', Object.entries(HOLIDAYS).filter(([id]) => pool.some((m) => isHoliday(m, id)))],
     ['length', 'Length', Object.entries(LENGTHS).filter(([n]) => pool.some((m) => m.d && m.d <= Number(n)))],
     ['decade', 'Decade', [...decades.keys()].sort().reverse().map((d) => [d, `${d}s`])],
     ['rt', 'Rotten Tomatoes', Object.entries(RT_MINS).filter(([n]) => pool.some((m) => m.rt >= Number(n)))],
@@ -1521,6 +1543,8 @@ async function refreshLibrary({ manual = false } = {}) {
       for (const x of (j.MediaContainer && j.MediaContainer.Metadata) || []) movies.push(toMovie(x, key));
     }
     const added = before.size ? movies.filter((m) => !before.has(m.k)) : [];
+    try { lib.hol = await loadHolidayCollections(plex.sections); } catch (e) { /* keep the last ones */ }
+    holidaySets = null;
     lib.movies = movies;
     lib.at = Date.now();
     saveLib();
