@@ -4,7 +4,7 @@
 // Requests to Plex (plex.tv and your server) are never touched here.
 // Bump CACHE (and APP_VERSION in app.js) when you change files.
 // The app's saved title logos live in their own store ('rental-roulette-logos'), kept across updates.
-const CACHE = 'movie-spinner-v46';
+const CACHE = 'movie-spinner-v47';
 const ASSETS = [
   './',
   './index.html',

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 46; // keep in step with CACHE in sw.js
+const APP_VERSION = 47; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -224,9 +224,16 @@ $('#soundBtn').addEventListener('click', () => {
 });
 
 /* ================= Wheel filters (plain rules, no AI) ================= */
-const spinFilter = { genre: '', length: '', decade: '', rt: '' }; // not saved: each visit starts with everything
+const spinFilter = { genre: '', holiday: '', length: '', decade: '', rt: '' }; // not saved: each visit starts with everything
 const LENGTHS = { 90: '≤ 1½ h', 120: '≤ 2 h', 150: '≤ 2½ h' };
 const RT_MINS = { 60: '🍅 60%+', 75: '🍅 75%+', 90: '🍅 90%+' };
+// Plex has no Christmas genre, so spot them by the words in the title, tagline and summary.
+const XMAS_RE = /christmas|xmas|santa claus|\bsanta\b|north pole|scrooge|grinch|krampus|nutcracker|polar express|\bnoel\b|yuletide|\bsleigh\b/i;
+const xmasCache = new WeakMap();
+const isChristmas = (m) => {
+  if (!xmasCache.has(m)) xmasCache.set(m, XMAS_RE.test(`${m.t} ${m.tl || ''} ${m.s || ''}`) || m.t === 'Elf');
+  return xmasCache.get(m);
+};
 const decadeOf = (m) => (m.y ? `${Math.floor(m.y / 10) * 10}` : '');
 
 // Every movie the current mode allows (before the chips).
@@ -237,6 +244,7 @@ const modeMovies = () => lib.movies.filter((m) => !state.offWheel.includes(m.k)
 
 function passes(m, f = spinFilter) {
   return (!f.genre || m.g.includes(f.genre))
+    && (!f.holiday || isChristmas(m))
     && (!f.length || (m.d && m.d <= Number(f.length)))
     && (!f.decade || decadeOf(m) === f.decade)
     && (!f.rt || (m.rt || 0) >= Number(f.rt));
@@ -255,6 +263,7 @@ function renderSpinFilters() {
   const decades = count('decade', decadeOf);
   const groups = [
     ['genre', 'Genre', [...genres.keys()].sort((a, b) => genres.get(b) - genres.get(a) || a.localeCompare(b)).map((g) => [g, g])],
+    ['holiday', 'Holiday', pool.some(isChristmas) ? [['xmas', '🎄 Christmas']] : []],
     ['length', 'Length', Object.entries(LENGTHS).filter(([n]) => pool.some((m) => m.d && m.d <= Number(n)))],
     ['decade', 'Decade', [...decades.keys()].sort().reverse().map((d) => [d, `${d}s`])],
     ['rt', 'Rotten Tomatoes', Object.entries(RT_MINS).filter(([n]) => pool.some((m) => m.rt >= Number(n)))],
