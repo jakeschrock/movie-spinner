@@ -327,6 +327,28 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <!-- The intro, as on the TV: the VCR up close, PLAY pressed in with Jake's click (it stays down), then while
+       Jake's tune plays its display shuffles letters until they settle on FLICK PICK, a glint sweeps over the
+       glass, and it pulls back into its place on the Spin tab. iPhones only play sound after a tap, so with
+       sound on it waits for one (the tap presses PLAY); with sound off it starts by itself. Tapping again skips. -->
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-vcr">
+      <div class="vcr wide" id="introVcr">
+        <img class="vcr-shadow" src="img/vcr/vcr_shadow.png" alt="">
+        <img class="vcr-top" src="img/vcr/vcr_top.png" alt="">
+        <div class="vcr-front">
+          <img class="vcr-panel" src="img/vcr/vcr_front.png" alt="">
+          <img class="vcr-key-down" id="introKey" src="img/vcr/vcr_key_down.png" alt="">
+          <img class="vcr-rec" src="img/vcr/vcr_led.png" alt="">
+          <span class="vcr-big vcr-main" id="introBig"></span>
+          <img class="vcr-glass" src="img/vcr/vcr_glass.png" alt="">
+          <div class="intro-shine-clip"><img class="intro-shine" id="introShine" src="img/vcr/vcr_shine.png" alt=""></div>
+        </div>
+      </div>
+    </div>
+    <p class="intro-tap" id="introTap" hidden>Tap to play</p>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 51; // keep in step with CACHE in sw.js
+const APP_VERSION = 52; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -2769,6 +2769,142 @@ function renderOsdClock() {
 }
 renderOsdClock();
 setInterval(renderOsdClock, 15000);
+
+/* ================= The intro (as on the TV) ================= */
+// Same as the Roku's (MainScene.brs, "the intro"): the VCR up close, PLAY pressed in with Jake's click (it stays
+// down), then just after the clunk Jake's tune plays and the display shuffles letters and numbers that settle one
+// by one on FLICK PICK from the tune's peak; a glint sweeps over the glass, FLICK PICK holds a moment, and the VCR
+// pulls back into its place on the Spin tab. iPhones play sound only after a tap, so with sound on it waits for
+// one (the tap presses PLAY); with sound off it starts by itself. Tapping again skips it.
+const INTRO_SETTLE_FROM = 2.0; // seconds into the tune: the letters settle left to right between these
+const INTRO_SETTLE_TO = 3.4;
+(function runIntro() {
+  const el = $('#intro');
+  const box = $('.intro-vcr', el);
+  const big = $('#introBig');
+  const timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  let on = true;
+  let started = false;
+  let tickId = 0;
+  let tune = null;
+  const bufs = {};
+  document.body.classList.add('intro-on');
+
+  // Jake's recordings, the same ones the TV's clicky.wav and title.wav are made from (started a hair in, like those)
+  function fetchSound(name, url) {
+    fetch(url).then((r) => r.arrayBuffer())
+      .then((b) => audioCtx.decodeAudioData(b))
+      .then((buf) => { bufs[name] = buf; })
+      .catch(() => { bufs[name] = null; });
+  }
+  function play(name, offset, vol) {
+    const buf = bufs[name];
+    if (!soundOn() || !buf) return null;
+    const src = audioCtx.createBufferSource();
+    const g = audioCtx.createGain();
+    g.gain.value = vol;
+    src.buffer = buf;
+    src.connect(g).connect(audioCtx.destination);
+    src.start(0, offset);
+    return src;
+  }
+
+  function start() {
+    if (started || !on) return;
+    started = true;
+    $('#introTap').hidden = true;
+    let polls = 0;
+    const press = () => {
+      // wait (up to 1.5 s) for the click and the tune to load, so they play on time
+      if (state.sound && audioCtx && (!('click' in bufs) || !('tune' in bufs)) && polls++ < 15) return later(100, press);
+      $('#introKey').classList.add('down');
+      play('click', 0.09, 0.7);
+      later(400, () => {
+        tune = play('tune', 0.03, 0.75);
+        const t0 = performance.now();
+        const tick = () => {
+          const t = (performance.now() - t0) / 1000;
+          const final = 'FLICK PICK';
+          const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+          let txt = '';
+          for (let i = 0; i < final.length; i++) {
+            const lockAt = INTRO_SETTLE_FROM + (INTRO_SETTLE_TO - INTRO_SETTLE_FROM) * i / (final.length - 1);
+            txt += t >= lockAt ? final[i] : letters[Math.floor(Math.random() * letters.length)];
+          }
+          big.textContent = txt;
+          if (t >= INTRO_SETTLE_TO) {
+            clearInterval(tickId);
+            big.textContent = final;
+            $('#introShine').classList.add('sweep'); // FLICK PICK is whole: a glint sweeps slowly over it
+            later(2000, pullBack);
+          }
+        };
+        tickId = setInterval(tick, 70);
+        tick();
+      });
+    };
+    later(0, press);
+  }
+
+  // The VCR pulls back into its place on the Spin tab as the blue fades (or, if that VCR isn't on screen, it just fades)
+  function pullBack() {
+    if (!on) return;
+    const to = $('#vcr').getBoundingClientRect();
+    const from = $('#introVcr').getBoundingClientRect();
+    const inView = to.width > 0 && to.bottom > 0 && to.top < innerHeight && !$('#view-spin').hidden;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!inView || reduce || !el.animate) {
+      const a = el.animate ? el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }) : null;
+      if (a) a.onfinish = end; else end();
+      return;
+    }
+    const s = to.width / from.width;
+    box.animate([{ transform: 'none' }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${s})` }],
+      { duration: 900, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
+    el.animate([
+      { backgroundColor: 'rgba(26,43,180,1)', offset: 0 },
+      { backgroundColor: 'rgba(26,43,180,1)', offset: 0.3 },
+      { backgroundColor: 'rgba(26,43,180,0)', offset: 1 },
+    ], { duration: 900, fill: 'forwards' }).onfinish = end;
+  }
+
+  function end() {
+    if (!on) return;
+    on = false;
+    timers.forEach(clearTimeout);
+    clearInterval(tickId);
+    el.hidden = true;
+    document.body.classList.remove('intro-on');
+  }
+  function skip() {
+    if (tune) try { tune.stop(); } catch (e) { /* already done */ }
+    end();
+  }
+
+  const tap = (e) => {
+    e.preventDefault();
+    if (!on) return;
+    if (started) { skip(); return; }
+    unlockAudio();
+    start();
+  };
+  el.addEventListener('click', tap);
+  document.addEventListener('keydown', (e) => { if (on) tap(e); });
+
+  if (!state.sound) {
+    later(300, start);
+    return;
+  }
+  unlockAudio(); // makes the audio player (it can't make a sound until a tap)
+  if (!audioCtx) { later(300, start); return; }
+  fetchSound('click', 'sounds/Clicky.mp3');
+  fetchSound('tune', 'sounds/FlickPickIntro.mp3');
+  later(300, () => {
+    if (audioCtx.state === 'running') start(); // allowed to play already (a computer's browser, often)
+    else $('#introTap').hidden = false;
+  });
+})();
 
 /* ================= Boot ================= */
 renderSoundBtn();

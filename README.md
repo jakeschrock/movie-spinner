@@ -4,6 +4,12 @@ An iPhone-friendly PWA: press PLAY on a retro VCR to pick a movie from your Plex
 Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay for. A sibling of Dinner Spinner (formerly called Movie Spinner).
 
 ## Features
+- **The intro**, as on the TV: opening the app, the VCR fills the screen. Tap and its PLAY key goes in with
+  Jake's click (and stays down), then Jake's tune plays while its display shuffles letters and numbers that
+  settle one by one on FLICK PICK, a glint sweeps over the glass, and the VCR pulls back into its place on the
+  Spin tab. It waits for that tap because iPhones only play sound after one; with the app's sound off
+  (MUTE) it starts by itself, silently. Tapping again skips it. The sounds are `sounds/Clicky.mp3` and
+  `sounds/FlickPickIntro.mp3`, the same recordings the Roku's are made from.
 - **Spin tab**: press PLAY (or tap the VCR). It searches through your movies on its green display, slows
   down, and the tray pops up with the pick's tape, with tape-motor and eject sounds made in the browser.
   "Haven't seen" picks only movies you haven't watched in Plex; "All movies" picks from everything. Filter
