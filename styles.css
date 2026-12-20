@@ -974,3 +974,63 @@ dialog label { font-weight: 400; font-size: 19px; }
 .tvch-row small { grid-column: 3; color: var(--muted); font-size: 15px; margin-top: -4px; }
 .tvch-row.changed input { border-color: var(--gold); }
 .tvch-row.clash .tvch-num { border-color: #ff6f6f; }
+
+/* ---------- TV tab: the guide (as the Roku's: picture and details on top, channels down, time across) ---------- */
+.tvg-head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 10px; text-transform: uppercase; }
+.tvg-title { font-family: 'VHS OSD', VT323, monospace; font-size: 34px; line-height: 1; }
+.tvg-clock { font-size: 28px; }
+.tvg-info { display: grid; grid-template-columns: 46% 1fr; gap: 12px; align-items: start; }
+.tvg-pic { display: block; aspect-ratio: 16 / 9; background: #0B1FE6; box-shadow: 6px 6px 0 var(--shadow); overflow: hidden; }
+.tvg-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tvg-text { min-width: 0; }
+.tvg-text p, .tvp-banner p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.tvg-ichan { color: var(--gold); font-size: 19px; white-space: nowrap; }
+.tvg-ititle { color: var(--accent); font-size: 28px; line-height: 1; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tvg-iep { font-size: 19px; line-height: 1.05; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tvg-itime { color: var(--muted); font-size: 18px; white-space: nowrap; }
+.tvg-bar { display: block; height: 6px; margin-top: 4px; background: var(--shadow); }
+.tvg-bar span { display: block; height: 100%; width: 0; background: var(--accent); }
+.tvg-plot { margin: 10px 0 0; min-height: 2.3em; color: var(--muted); font-size: 18px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#tvWatchBtn { margin-top: 10px; }
+
+/* the grid scrolls sideways through the next 12 hours; the channel numbers stay put */
+.tvg { margin: 16px -16px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tvg::-webkit-scrollbar { display: none; }
+.tvg-inner { position: relative; padding-bottom: 4px; }
+.tvg-times { position: relative; height: 32px; background: var(--shadow); margin-bottom: 4px; }
+.tvg-day { position: sticky; left: 0; z-index: 2; display: inline-flex; align-items: center; width: 76px; height: 32px; padding-left: 8px; background: var(--shadow); color: var(--gold); font-size: 17px; white-space: nowrap; }
+.tvg-time { position: absolute; top: 0; height: 32px; display: flex; align-items: center; padding-left: 6px; border-left: 2px solid var(--line); font-size: 18px; white-space: nowrap; }
+.tvg-row { position: relative; display: flex; height: 54px; margin-bottom: 4px; background: var(--shadow); }
+.tvg-row.sel { background: var(--card); }
+.tvg-ch { position: sticky; left: 0; z-index: 2; flex: none; width: 76px; height: 54px; padding: 2px 4px; border: none; border-right: 2px solid #FFFFFF; background: inherit; color: var(--accent); font-size: 30px; line-height: .9; display: flex; flex-direction: column; align-items: center; justify-content: center; text-transform: uppercase; }
+.tvg-ch small { width: 100%; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.1; }
+.tvg-cells { position: relative; flex: 1; }
+.tvg-cell { position: absolute; top: 0; height: 54px; padding: 0 8px; border: none; border-left: 2px solid var(--bg); background: var(--card); color: #FFFFFF; font-size: 19px; text-align: left; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvg-cell:active { transform: none; }
+.tvg-cell.now { background: var(--accent-soft); }
+.tvg-cell.sel { background: var(--accent); color: var(--shadow); text-shadow: none; }
+.tvg-empty { position: absolute; left: 10px; top: 14px; color: var(--muted); font-size: 18px; white-space: nowrap; text-transform: uppercase; }
+.tvg-now { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--gold); z-index: 1; pointer-events: none; }
+.tvg-foot { margin-top: 18px; }
+.tvg-foot label { display: block; }
+.tvg-foot input { width: 100%; margin-top: 6px; }
+#tvQuality { display: flex; }
+#tvQuality button { flex: 1; }
+
+/* ---------- Watching a channel ---------- */
+body.tv-on { overflow: hidden; }
+body.tv-on .tabbar { display: none; }
+.tvp { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.tvp[hidden] { display: none; }
+.tvp video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.tvp-static { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: .85; pointer-events: none; }
+.tvp-static[hidden] { display: none; }
+.tvp-msg { position: absolute; left: 16px; right: 16px; top: 42%; margin: 0; text-align: center; white-space: pre-line; font-size: 30px; color: #FFFFFF; text-shadow: 3px 3px 0 #000; pointer-events: none; }
+.tvp-chan { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: calc(env(safe-area-inset-right) + 18px); font-family: 'VHS OSD', VT323, monospace; font-size: 40px; color: #5CFFD0; text-shadow: 0 0 8px #5CFFD0, 3px 3px 0 #000; pointer-events: none; }
+.tvp-tap { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.tvp-tap[hidden] { display: none; }
+.tvp-ui { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 16px); background: linear-gradient(transparent, rgba(10, 18, 96, .92) 22%); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.tvp-ui.show { opacity: 1; pointer-events: auto; }
+.tvp-banner { border-left: 4px solid var(--gold); padding-left: 10px; margin-bottom: 12px; }
+.tvp-btns { display: flex; gap: 8px; }
+.tvp-btns button { flex: 1; padding: 8px 4px; font-size: 20px; background: rgba(26, 43, 180, .85); }

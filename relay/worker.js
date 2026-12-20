@@ -19,6 +19,9 @@ const PATHS = [
   /^\/library\/sections\/\d+\/all$/,      // the movies in one library
   /^\/photo\/:\/transcode$/,              // a poster, resized by Plex
   /^\/library\/sections\/\d+\/collections$/, // a library's collections (the TV channels)
+  /^\/library\/collections\/\d+\/children$/, // what's in a channel (shows, seasons, episodes, movies)
+  /^\/library\/metadata\/\d+\/(allLeaves|children)$/, // a show's (or season's) episodes, for the TV tab
+  /^\/library\/metadata\/\d+$/,           // one program's details (its story), for the TV tab
 ];
 
 // The only write allowed: PUT /library/sections/N/all?type=18&id=…&title.value=…&title.locked=1,

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 50; // keep in step with CACHE in sw.js
+const APP_VERSION = 51; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -110,6 +110,7 @@ function showTab(tab) {
   if (tab === 'spin') renderSpin();
   if (tab === 'library') renderMovieList();
   if (tab === 'vault') renderVault(); else closeVaultPeek();
+  if (tab === 'tv') tvGuideShown();
   window.scrollTo(0, 0);
 }
 $$('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -2026,6 +2027,7 @@ async function saveTvChannels() {
   } catch (err) {
     toast(`${done ? `Saved ${done}, then: ` : ''}${tvChErr(err)}`);
   }
+  if (done) { tv.at = 0; saveTv(); } // the TV tab reads the channels again
   await loadTvChannels();
 }
 
@@ -2038,6 +2040,725 @@ function openTvChannels() {
 $('#tvChBtn').addEventListener('click', openTvChannels);
 $('#tvChReload').addEventListener('click', () => { if (!tvChLoading) loadTvChannels(); });
 $('#tvChSave').addEventListener('click', saveTvChannels);
+
+/* ================= TV tab: the Roku's channels, on the phone ================= */
+// Channels are Plex collections named like "Ch 4 Seinfeld" (see the TV CH button above). What's on comes from
+// the clock alone, worked out exactly as the Roku does (roku/app/components/TvSchedule.brs), so the phone and
+// every TV show the same thing at the same moment. Keep the two in step.
+// The guide's lists come through the relay; the picture comes straight from your server (a <video> doesn't need
+// the relay), over your home network, Tailscale, or the internet, whichever answers first.
+const TV_KEY = 'movieSpinner.tv';
+const tv = load(TV_KEY, () => ({
+  server: '',     // which server the channels were read from
+  at: 0,          // when
+  channels: [],   // [{ key, num, name, oneShow, eps: [{ k, d, s, t, se, ep, y, th, r }] }]
+  quality: 'auto',
+  tsIp: '',       // the server's Tailscale address, for when you're away
+}));
+function saveTv() {
+  try { localStorage.setItem(TV_KEY, JSON.stringify(tv)); } catch (e) { /* too big to keep: read again next time */ }
+}
+const TV_READ_EVERY_MS = 30 * 60 * 1000;
+
+/* --- The schedule (the same maths as TvSchedule.brs) --- */
+const TV_EPOCH = 1767225600; // 2026-01-01 00:00 UTC, when every channel's first cycle began
+const tvNowS = () => Math.floor(Date.now() / 1000);
+// The web app's 32-bit hash (rrKeyHash on the Roku)
+function tvHash(s) {
+  let h = 7;
+  for (const ch of s) h = (h * 31 + ch.codePointAt(0)) % 4294967296;
+  return h;
+}
+function tvPrepare(ch) {
+  ch.total = ch.eps.reduce((a, e) => a + e.d, 0);
+  ch.cycles = new Map();
+}
+// One cycle's order (Fisher-Yates with Park-Miller numbers, seeded by the name and the cycle) and start times
+function tvCycle(ch, cyc) {
+  if (ch.cycles.has(cyc)) return ch.cycles.get(cyc);
+  const n = ch.eps.length;
+  const order = [...Array(n).keys()];
+  let x = ((tvHash(ch.name.toLowerCase()) + cyc * 7919) % 2147483646) + 1;
+  for (let i = n - 1; i >= 1; i--) {
+    x = (x * 48271) % 2147483647;
+    const j = x % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const starts = [];
+  let acc = 0;
+  for (let i = 0; i < n; i++) { starts.push(acc); acc += ch.eps[order[i]].d; }
+  starts.push(acc);
+  if (ch.cycles.size >= 2) ch.cycles.clear();
+  const c = { order, starts };
+  ch.cycles.set(cyc, c);
+  return c;
+}
+// What's on at a moment: { ep, start, stop } (seconds), or null
+function tvProgramAt(ch, t) {
+  if (!ch.total) return null;
+  const rel = t - TV_EPOCH;
+  const cyc = Math.floor(rel / ch.total);
+  const off = rel - cyc * ch.total;
+  const c = tvCycle(ch, cyc);
+  let lo = 0;
+  let hi = ch.eps.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2);
+    if (c.starts[mid] <= off) lo = mid; else hi = mid - 1;
+  }
+  const base = TV_EPOCH + cyc * ch.total;
+  return { ep: ch.eps[c.order[lo]], start: base + c.starts[lo], stop: base + c.starts[lo + 1] };
+}
+function tvProgramsBetween(ch, from, to) {
+  const out = [];
+  let t = from;
+  while (t < to && out.length < 200) {
+    const p = tvProgramAt(ch, t);
+    if (!p) break;
+    out.push(p);
+    t = p.stop;
+  }
+  return out;
+}
+
+/* --- Words --- */
+function tvClockText(secs, ampm = true) {
+  const d = new Date(secs * 1000);
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${ampm ? (h < 12 ? ' AM' : ' PM') : ''}`;
+}
+function tvSpan(a, b) {
+  const ta = tvClockText(a);
+  const tb = tvClockText(b);
+  return `${ta.slice(-2) === tb.slice(-2) ? tvClockText(a, false) : ta}–${tb}`;
+}
+function tvInText(secs) {
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins} MIN`;
+  return `${Math.floor(mins / 60)} HR${mins % 60 ? ` ${mins % 60} MIN` : ''}`;
+}
+const tvTitle = (e) => e.s || e.t;
+function tvEpisodeLine(e) {
+  const parts = [];
+  if (e.s) {
+    if (e.se > 0) parts.push(`S${e.se}`);
+    if (e.ep > 0) parts.push(`E${e.ep}`);
+    if (e.t) parts.push(e.t.toUpperCase());
+  } else {
+    if (e.y > 0) parts.push(String(e.y));
+    if (e.r) parts.push(e.r.toUpperCase());
+    parts.push('MOVIE');
+  }
+  return parts.join(' · ');
+}
+const tvChNum = (ch) => String(ch.num).padStart(2, '0');
+function tvDayText(secs) {
+  const d = new Date(secs * 1000);
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '').toUpperCase();
+}
+
+/* --- Reading the channels from Plex (as PlexTask.brs's tvChannels, in the same order) --- */
+// The Roku's reading of a channel's name: it seeds the shuffle, so it must match exactly
+function tvRokuName(title) {
+  const mt = /^\s*ch(?:annel)?\.?\s*(\d{1,4})\s*[-:|.]?\s*(.*)$/i.exec(title || '');
+  if (!mt) return null;
+  let name = mt[2].trim();
+  for (const lead of ['–', '—', '·']) if (name.startsWith(lead)) name = name.slice(lead.length).trim();
+  return { num: parseInt(mt[1], 10), name: name || `Channel ${mt[1]}` };
+}
+function tvProgram(x) {
+  const d = Math.floor((Number(x.duration) || 0) / 1000);
+  if (d < 30) return null;
+  const n = (v) => Math.floor(Number(v) || 0);
+  if (x.type === 'movie') {
+    return { k: String(x.ratingKey), d, s: '', t: x.title || '', se: 0, ep: 0, y: n(x.year), th: x.art || x.thumb || '', r: x.contentRating || '' };
+  }
+  return {
+    k: String(x.ratingKey), d, s: x.grandparentTitle || '', t: x.title || '', se: n(x.parentIndex), ep: n(x.index),
+    y: n(x.year), th: x.thumb || x.grandparentArt || '', r: x.contentRating || '',
+  };
+}
+const tvList = (j) => (j && j.MediaContainer && j.MediaContainer.Metadata) || [];
+async function tvCollection(key) {
+  const out = { eps: [], failed: 0 };
+  let kids;
+  try { kids = tvList(await pms(`/library/collections/${key}/children`)); } catch (e) { out.failed = 1; return out; }
+  // Read each show at once, but keep them in the collection's order
+  const parts = await Promise.all(kids.map(async (x) => {
+    if (x.type === 'show' || x.type === 'season') {
+      try {
+        return tvList(await pms(`/library/metadata/${x.ratingKey}/${x.type === 'season' ? 'children' : 'allLeaves'}`)).map(tvProgram);
+      } catch (e) { out.failed++; return []; }
+    }
+    if (x.type === 'episode' || x.type === 'movie') return [tvProgram(x)];
+    return [];
+  }));
+  for (const p of parts) for (const e of p) if (e) out.eps.push(e);
+  return out;
+}
+let tvReading = null;
+function readTvGuide() {
+  if (!tvReading) {
+    tvReading = (async () => {
+      const j = await pms('/library/sections');
+      const libs = ((j.MediaContainer && j.MediaContainer.Directory) || []).filter((d) => d.type === 'show' || d.type === 'movie');
+      const found = [];
+      for (const d of libs) {
+        const c = await pms(`/library/sections/${d.key}/collections`);
+        for (const x of tvList(c)) {
+          const nm = tvRokuName(x.title);
+          if (nm) found.push({ key: String(x.ratingKey), ...nm });
+        }
+      }
+      found.sort((a, b) => a.num - b.num || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
+      const used = new Set();
+      for (const ch of found) { // two collections on one number: the second moves up, as on the Roku
+        while (used.has(ch.num)) ch.num++;
+        used.add(ch.num);
+      }
+      let failed = 0;
+      const chans = [];
+      for (let i = 0; i < found.length; i += 3) { // a few channels at a time
+        const got = await Promise.all(found.slice(i, i + 3).map((ch) => tvCollection(ch.key)));
+        got.forEach((g, n) => {
+          failed += g.failed;
+          const shows = new Set(g.eps.map((e) => e.s));
+          chans.push({ ...found[i + n], eps: g.eps, oneShow: shows.size === 1 && !shows.has('') });
+        });
+      }
+      tv.server = plex.server.id;
+      tv.at = Date.now();
+      tv.channels = chans;
+      saveTv();
+      tvChannelsReady();
+      return failed;
+    })().finally(() => { tvReading = null; });
+  }
+  return tvReading;
+}
+let tvChannels = [];
+function tvChannelsReady() {
+  tvChannels = tv.server === (plex.server && plex.server.id) ? tv.channels : [];
+  tvChannels.forEach(tvPrepare);
+}
+tvChannelsReady();
+
+async function refreshTvGuide(force) {
+  if (!isConnected()) return;
+  if (!force && tv.server === plex.server.id && Date.now() - tv.at < TV_READ_EVERY_MS) return;
+  if (!tvChannels.length) $('#tvStatus').textContent = 'Reading your channels from Plex…';
+  $('#tvRead').textContent = 'Reading channels…';
+  try {
+    const failed = await readTvGuide();
+    $('#tvStatus').textContent = failed ? 'Some shows couldn’t be read from Plex, so a channel may be missing them.' : '';
+  } catch (e) {
+    $('#tvStatus').textContent = tvChannels.length ? '' : `Couldn’t read your channels: ${e.message === 'Failed to fetch' ? 'can’t reach your Plex server' : e.message}.`;
+  }
+  renderTvGuide();
+}
+
+/* --- The guide --- */
+const TV_PX_MIN = 4;          // 30 minutes is 120px across
+const TV_HOURS = 12;          // how far ahead the guide goes
+const TV_CH_W = 76;           // the channel column
+let tvSel = { row: 0, t: 0 }; // the highlighted program: its channel and a moment in it
+let tvT0 = 0;                 // where the grid starts (the half hour we're in)
+let tvGuideTimer = 0;
+const tvHalfHour = (t) => {
+  const d = new Date(t * 1000);
+  return t - ((d.getMinutes() % 30) * 60 + d.getSeconds());
+};
+const tvX = (t) => ((t - tvT0) / 60) * TV_PX_MIN;
+
+function renderTvGuide() {
+  $('#tvClock').textContent = tvClockText(tvNowS());
+  const on = isConnected();
+  $('#tvFoot').hidden = !on;
+  if (!on) {
+    $('#tvGuideBody').hidden = true;
+    $('#tvStatus').textContent = 'Connect Plex first (the PLEX button on the Spin tab).';
+    return;
+  }
+  $('#tvRead').textContent = tv.at && tv.server === plex.server.id ? `${tvChannels.length} channel${tvChannels.length === 1 ? '' : 's'} · read ${ago(tv.at)}` : '';
+  $$('#tvQuality button').forEach((b) => b.setAttribute('aria-selected', b.dataset.q === tv.quality));
+  if (document.activeElement !== $('#tvTsIp')) $('#tvTsIp').value = tv.tsIp;
+  renderTvVia();
+  if (!tvChannels.length) {
+    $('#tvGuideBody').hidden = true;
+    if (!tvReading && tv.at && tv.server === plex.server.id) {
+      $('#tvStatus').textContent = 'No channels yet. In Plex, make a collection named Ch, a number and a name (like “Ch 4 Seinfeld”) and put shows in it.';
+    }
+    return;
+  }
+  $('#tvGuideBody').hidden = false;
+  const now = tvNowS();
+  tvT0 = tvHalfHour(now);
+  const t1 = tvT0 + TV_HOURS * 3600;
+  if (tvSel.row >= tvChannels.length) tvSel.row = 0;
+  if (tvSel.t < now) tvSel.t = now;
+  const width = TV_CH_W + TV_HOURS * 60 * TV_PX_MIN;
+  const grid = $('#tvGrid');
+  const scroll = grid.scrollLeft;
+  let times = '';
+  for (let t = tvT0; t < t1; t += 1800) {
+    times += `<span class="tvg-time" style="left:${TV_CH_W + tvX(t)}px">${tvClockText(t, t === tvT0 || (new Date(t * 1000).getHours() % 12 === 0 && new Date(t * 1000).getMinutes() === 0))}</span>`;
+  }
+  const rows = tvChannels.map((ch, row) => {
+    const cells = tvProgramsBetween(ch, tvT0, t1).map((p) => {
+      const x0 = Math.max(0, tvX(p.start));
+      const x1 = Math.min(TV_HOURS * 60 * TV_PX_MIN, tvX(p.stop));
+      const label = ch.oneShow ? (p.ep.t || tvTitle(p.ep)) : tvTitle(p.ep);
+      return `<button type="button" class="tvg-cell${p.start <= now && now < p.stop ? ' now' : ''}" style="left:${x0}px;width:${Math.max(0, x1 - x0)}px" data-row="${row}" data-t="${Math.max(p.start, now)}">${p.start < tvT0 ? '◀ ' : ''}${esc(label)}</button>`;
+    }).join('') || '<span class="tvg-empty">Nothing on this channel</span>';
+    return `<div class="tvg-row" data-row="${row}"><button type="button" class="tvg-ch" data-watch="${row}" aria-label="Watch channel ${ch.num}">${tvChNum(ch)}<small>${esc(ch.name)}</small></button><div class="tvg-cells">${cells}</div></div>`;
+  }).join('');
+  grid.innerHTML = `<div class="tvg-inner" style="width:${width}px">
+    <div class="tvg-times"><span class="tvg-day">${tvDayText(now)}</span>${times}</div>
+    ${rows}
+    <span class="tvg-now" id="tvNowLine" style="left:${TV_CH_W + tvX(now)}px"></span>
+  </div>`;
+  grid.scrollLeft = scroll;
+  renderTvSel();
+}
+
+function renderTvSel() {
+  const ch = tvChannels[tvSel.row];
+  if (!ch) return;
+  const now = tvNowS();
+  const p = tvProgramAt(ch, Math.max(tvSel.t, now));
+  $$('#tvGrid .tvg-cell.sel').forEach((c) => c.classList.remove('sel'));
+  $$('#tvGrid .tvg-row.sel').forEach((c) => c.classList.remove('sel'));
+  const rowEl = $(`#tvGrid .tvg-row[data-row="${tvSel.row}"]`);
+  if (rowEl) {
+    rowEl.classList.add('sel');
+    const cell = $$('.tvg-cell', rowEl).find((c) => p && Number(c.dataset.t) >= p.start && Number(c.dataset.t) < p.stop);
+    if (cell) cell.classList.add('sel');
+  }
+  $('#tvIChan').textContent = `CH ${tvChNum(ch)} · ${ch.name.toUpperCase()}`;
+  $('#tvWatchBtn').textContent = `▶ Watch CH ${tvChNum(ch)}`;
+  if (!p) {
+    $('#tvITitle').textContent = 'Nothing on';
+    $('#tvIEp').textContent = '';
+    $('#tvITime').textContent = '';
+    $('#tvIBar').style.width = '0';
+    $('#tvIPlot').textContent = '';
+    $('#tvPic').hidden = true;
+    return;
+  }
+  $('#tvITitle').textContent = tvTitle(p.ep);
+  $('#tvIEp').textContent = tvEpisodeLine(p.ep);
+  const onNow = p.start <= now;
+  $('#tvITime').textContent = `${tvSpan(p.start, p.stop)} · ${onNow ? `${tvInText(p.stop - now)} LEFT` : `IN ${tvInText(p.start - now)}`}`;
+  $('#tvIBar').style.width = onNow ? `${Math.min(100, ((now - p.start) / (p.stop - p.start)) * 100)}%` : '0';
+  const src = plexPhoto(p.ep.th, 480, 270);
+  const pic = $('#tvPic');
+  if (src && pic.dataset.src !== src) {
+    pic.dataset.src = src;
+    pic.hidden = false;
+    pic.src = src;
+    pic.onerror = () => { pic.hidden = true; };
+  } else if (!src) pic.hidden = true;
+  tvSummary(p.ep.k).then((s) => {
+    const cur = tvProgramAt(ch, Math.max(tvSel.t, tvNowS()));
+    if (cur && cur.ep.k === p.ep.k) $('#tvIPlot').textContent = s;
+  });
+}
+
+// A program's story, read when it's highlighted (and kept for this session)
+const tvSummaries = new Map();
+function tvSummary(k) {
+  if (!tvSummaries.has(k)) {
+    tvSummaries.set(k, pms(`/library/metadata/${k}`).then((j) => (tvList(j)[0] || {}).summary || '').catch(() => {
+      tvSummaries.delete(k);
+      return '';
+    }));
+  }
+  $('#tvIPlot').textContent = '';
+  return tvSummaries.get(k);
+}
+
+$('#tvGrid').addEventListener('click', (e) => {
+  const w = e.target.closest('[data-watch]');
+  if (w) { tvTune(Number(w.dataset.watch)); return; }
+  const c = e.target.closest('.tvg-cell');
+  if (!c) return;
+  const row = Number(c.dataset.row);
+  const t = Number(c.dataset.t);
+  if (tvSel.row === row && c.classList.contains('sel') && c.classList.contains('now')) { tvTune(row); return; }
+  tvSel = { row, t };
+  renderTvSel();
+});
+$('#tvWatchBtn').addEventListener('click', () => tvTune(tvSel.row));
+$('#tvReload').addEventListener('click', () => refreshTvGuide(true));
+$('#tvQuality').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-q]');
+  if (!b) return;
+  tv.quality = b.dataset.q;
+  saveTv();
+  renderTvGuide();
+});
+$('#tvTsIp').addEventListener('change', () => {
+  const v = $('#tvTsIp').value.trim();
+  if (v && !/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/.test(v)) {
+    toast('Type the address as numbers, like 100.101.102.103');
+    return;
+  }
+  tv.tsIp = v;
+  saveTv();
+  tvVid = null;
+  findTvVideoUri();
+});
+
+function tvGuideShown() {
+  clearInterval(tvGuideTimer);
+  tvChannelsReady();
+  renderTvGuide();
+  refreshTvGuide(false);
+  if (isConnected()) findTvVideoUri();
+  // Keep the clock, the time-now mark and the highlighted program current; redraw on the half hour
+  tvGuideTimer = setInterval(() => {
+    if ($('#view-tv').hidden) { clearInterval(tvGuideTimer); return; }
+    if (document.visibilityState !== 'visible' || tvWatching) return;
+    if (tvHalfHour(tvNowS()) !== tvT0) { renderTvGuide(); return; }
+    $('#tvClock').textContent = tvClockText(tvNowS());
+    const line = $('#tvNowLine');
+    if (line) line.style.left = `${TV_CH_W + tvX(tvNowS())}px`;
+    renderTvSel();
+    if (Date.now() - tv.at > TV_READ_EVERY_MS) refreshTvGuide(false);
+  }, 20000);
+}
+
+/* --- Which address plays the picture --- */
+// Video can come straight from your server (no relay), so try every address it has: home network first
+// (that also works over Tailscale when it reaches your home network), then its Tailscale address if you've
+// given one, then the internet, then Plex's relay (slow). Pages here are https, so only https addresses.
+let tvVid = null;       // { uri, kind: 'home' | 'tailscale' | 'internet' | 'relay', at }
+let tvVidFinding = null;
+function tvKindOf(uri, relay) {
+  if (relay) return 'relay';
+  const m = /^https:\/\/(\d+)-(\d+)-\d+-\d+\./.exec(uri);
+  if (!m) return 'internet';
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  if (a === 100 && b >= 64 && b < 128) return 'tailscale';
+  if (a === 10 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168)) return 'home';
+  return 'internet';
+}
+function tvVideoCands() {
+  const conns = (plex.server && plex.server.conns) || [];
+  const out = [];
+  const add = (uri, kind, rank) => { if (uri && !out.some((c) => c.uri === uri)) out.push({ uri, kind, rank }); };
+  const https = conns.filter((c) => /^https:\/\//.test(c.uri));
+  for (const c of https) if (c.local && !c.relay) add(c.uri, tvKindOf(c.uri), 1);
+  // Your Tailscale address, as a plex.direct name: the server's own certificate covers it
+  const pd = conns.map((c) => /^https:\/\/[^.]+\.([0-9a-f]+)\.plex\.direct(?::(\d+))?/.exec(c.uri)).find(Boolean)
+    || /^https:\/\/[^.]+\.([0-9a-f]+)\.plex\.direct(?::(\d+))?/.exec((plex.server && plex.server.uri) || '');
+  if (tv.tsIp && pd) {
+    const [ip, port] = tv.tsIp.split(':');
+    const localPort = (/:(\d+)$/.exec((https.find((c) => c.local) || {}).uri || '') || [])[1];
+    add(`https://${ip.replace(/\./g, '-')}.${pd[1]}.plex.direct:${port || localPort || 32400}`, 'tailscale', 1);
+  }
+  for (const c of https) if (!c.local && !c.relay) add(c.uri, tvKindOf(c.uri), 2);
+  for (const c of https) if (c.relay) add(c.uri, 'relay', 3);
+  if (plex.server && plex.server.uri) add(plex.server.uri, tvKindOf(plex.server.uri), 2);
+  return out;
+}
+// A no-cors request: Plex won't let us read the answer, but getting one at all means the address works
+// (and its certificate matched, so it's your server)
+function tvReach(uri, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(`${uri}/identity`, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
+function findTvVideoUri(force) {
+  if (tvVid && !force && Date.now() - tvVid.at < 5 * 60 * 1000) return Promise.resolve(tvVid);
+  if (!tvVidFinding) {
+    tvVidFinding = new Promise((resolve) => {
+      const cands = tvVideoCands();
+      let best = null;
+      let left = cands.length;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve(best);
+      };
+      if (!left) finish();
+      setTimeout(finish, 9000);
+      for (const c of cands) {
+        tvReach(c.uri, 8000).then(() => {
+          if (!best || c.rank < best.rank) best = c;
+          if (best.rank === 1) finish(); else setTimeout(finish, 2500);
+        }).catch(() => {}).finally(() => { if (--left === 0) finish(); });
+      }
+    }).then((best) => {
+      tvVid = best ? { ...best, at: Date.now() } : null;
+      tvVidFinding = null;
+      renderTvVia();
+      return tvVid;
+    });
+  }
+  return tvVidFinding;
+}
+const TV_VIA_WORDS = {
+  home: 'your home network',
+  tailscale: 'Tailscale',
+  internet: 'the internet (Remote Access)',
+  relay: 'Plex’s relay, which is slow (about 2 Mbps). Turn on Tailscale or Remote Access for a better picture',
+};
+function renderTvVia() {
+  $('#tvVia').textContent = tvVidFinding ? 'Finding your server…'
+    : tvVid ? `Plays from your server over ${TV_VIA_WORDS[tvVid.kind]}.`
+      : isConnected() ? 'Can’t reach your server for video from here.' : '';
+}
+
+/* --- Watching --- */
+let tvWatching = false;
+let tvRow = 0;
+let tvPlaying = null;   // { ep, start, stop }
+let tvSession = '';
+let tvSessionUri = '';
+let tvTuneId = 0;
+let tvUiTimer = 0;
+let tvTickTimer = 0;
+let tvUserPaused = false;
+const tvVideo = $('#tvVideo');
+const tvUuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+
+function tvQualityNow() {
+  let q = tv.quality;
+  if (q === 'auto') q = tvVid && tvVid.kind === 'home' ? 'best' : 'good';
+  return { best: [20000, '1920x1080'], good: [4000, '1280x720'], low: [1500, '854x480'] }[q] || [4000, '1280x720'];
+}
+// Plex's own streaming (HLS, which iPhones play natively), starting where the program is now
+function tvStreamUrl(k, offset) {
+  tvSession = tvUuid();
+  tvSessionUri = tvVid.uri;
+  const [bitrate, res] = tvQualityNow();
+  const q = new URLSearchParams({
+    path: `/library/metadata/${k}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1,
+    directPlay: 0, directStream: 1, directStreamAudio: 1, videoQuality: 100, maxVideoBitrate: bitrate,
+    videoResolution: res, subtitleSize: 100, audioBoost: 100, subtitles: 'burn', offset: Math.floor(offset),
+    location: tvVid.kind === 'home' ? 'lan' : 'wan', session: tvSession, 'X-Plex-Session-Identifier': tvSession,
+    'X-Plex-Product': PRODUCT, 'X-Plex-Version': String(APP_VERSION), 'X-Plex-Platform': 'Safari',
+    'X-Plex-Device': 'iPhone', 'X-Plex-Device-Name': 'Flick Pick', 'X-Plex-Client-Identifier': plex.clientId,
+    'X-Plex-Token': plex.server.token,
+  });
+  return `${tvVid.uri}/video/:/transcode/universal/start.m3u8?${q}`;
+}
+function tvStopSession() {
+  if (!tvSession) return;
+  const q = new URLSearchParams({ session: tvSession, 'X-Plex-Client-Identifier': plex.clientId, 'X-Plex-Token': plex.server.token });
+  fetch(`${tvSessionUri}/video/:/transcode/universal/stop?${q}`, { mode: 'no-cors' }).catch(() => {});
+  tvSession = '';
+}
+function tvStopVideo() {
+  tvTuneId++;
+  tvVideo.pause();
+  tvVideo.removeAttribute('src');
+  tvVideo.load();
+  tvStopSession();
+}
+
+// The VCR's tracking noise while a channel tunes in
+let tvStaticRaf = 0;
+function tvNoise(on, msg = '') {
+  $('#tvMsg').textContent = msg;
+  const cv = $('#tvStatic');
+  cv.hidden = !on;
+  cancelAnimationFrame(tvStaticRaf);
+  if (!on) return;
+  const g = cv.getContext('2d');
+  const img = g.createImageData(cv.width, cv.height);
+  let frame = 0;
+  const draw = () => {
+    if ((frame++ & 1) === 0) {
+      const band = (frame * 3) % cv.height;
+      for (let i = 0; i < img.data.length; i += 4) {
+        const y = (i / 4 / cv.width) | 0;
+        let v = Math.random() * 200;
+        if (Math.abs(y - band) < 6) v = 120 + Math.random() * 135;
+        img.data[i] = v * 0.9; img.data[i + 1] = v * 0.92; img.data[i + 2] = v; img.data[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    }
+    tvStaticRaf = requestAnimationFrame(draw);
+  };
+  draw();
+}
+
+function tvShowUi() {
+  $('#tvUi').classList.add('show');
+  clearTimeout(tvUiTimer);
+  tvUiTimer = setTimeout(() => { if (!tvVideo.paused) $('#tvUi').classList.remove('show'); }, 5000);
+}
+function renderTvBanner() {
+  const ch = tvChannels[tvRow];
+  if (!ch) return;
+  $('#tvChan').textContent = `CH ${tvChNum(ch)}`;
+  $('#tvBChan').textContent = `CH ${tvChNum(ch)} · ${ch.name.toUpperCase()}`;
+  const p = tvPlaying;
+  $('#tvBTitle').textContent = p ? tvTitle(p.ep) : 'Nothing on';
+  $('#tvBEp').textContent = p ? tvEpisodeLine(p.ep) : '';
+  const now = tvNowS();
+  $('#tvBTime').textContent = p ? `${tvSpan(p.start, p.stop)} · ${tvInText(Math.max(0, p.stop - now))} LEFT` : '';
+  $('#tvBBar').style.width = p ? `${Math.min(100, Math.max(0, ((now - p.start) / (p.stop - p.start)) * 100))}%` : '0';
+  const next = p && tvProgramAt(ch, p.stop);
+  $('#tvBNext').textContent = next ? `NEXT ${tvClockText(next.start)} · ${tvTitle(next.ep).toUpperCase()}` : '';
+  $('#tvPause').textContent = tvVideo.paused && tvUserPaused ? '▶' : '❚❚';
+}
+
+async function tvTune(row) {
+  const n = tvChannels.length;
+  if (!n) return;
+  unlockAudio();
+  tvRow = ((row % n) + n) % n;
+  tvSel.row = tvRow;
+  tvWatching = true;
+  tvUserPaused = false;
+  $('#tvPlayer').hidden = false;
+  document.body.classList.add('tv-on');
+  tvStopVideo();
+  tvShowUi();
+  clearInterval(tvTickTimer);
+  tvTickTimer = setInterval(tvTick, 5000);
+  tvStart(tvNowS());
+}
+
+// Play what's on at moment t (now, or when what just finished was due to end)
+async function tvStart(t) {
+  const id = ++tvTuneId;
+  const ch = tvChannels[tvRow];
+  tvPlaying = tvProgramAt(ch, t);
+  $('#tvTapPlay').hidden = true;
+  renderTvBanner();
+  if (!tvPlaying) { tvNoise(true, 'NOTHING ON THIS CHANNEL'); return; }
+  tvNoise(true, '');
+  // Known already: start right away, while the tap that asked still counts (iOS plays sound only after one)
+  let vid = tvVid && Date.now() - tvVid.at < 5 * 60 * 1000 ? tvVid : null;
+  if (!vid) {
+    vid = await findTvVideoUri();
+    if (id !== tvTuneId) return;
+  }
+  if (!vid) {
+    tvNoise(true, `NO SIGNAL\nCAN’T REACH YOUR PLEX SERVER${tv.tsIp ? '' : '\nAWAY FROM HOME? TURN ON TAILSCALE'}`);
+    return;
+  }
+  const offset = Math.max(0, tvNowS() - tvPlaying.start);
+  if (offset > tvPlaying.stop - tvPlaying.start - 3) { tvStart(tvPlaying.stop); return; } // over already
+  tvVideo.dataset.offset = offset;
+  tvVideo.src = tvStreamUrl(tvPlaying.ep.k, offset);
+  tvPlay();
+}
+function tvPlay() {
+  const p = tvVideo.play();
+  if (p && p.catch) {
+    p.catch((e) => {
+      if (e && e.name === 'NotAllowedError') { // iOS wants a tap before sound plays
+        tvNoise(false);
+        $('#tvTapPlay').hidden = false;
+      }
+    });
+  }
+}
+$('#tvTapPlay').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('#tvTapPlay').hidden = true;
+  tvStart(tvNowS()); // from where the program is now
+});
+
+tvVideo.addEventListener('loadedmetadata', () => {
+  // Plex may hand back the whole program, from the beginning: then skip to where it is now
+  const offset = Number(tvVideo.dataset.offset) || 0;
+  if (!tvPlaying || offset < 5) return;
+  const left = tvPlaying.stop - tvPlaying.start - offset;
+  if (Number.isFinite(tvVideo.duration) && tvVideo.duration > left + 60) tvVideo.currentTime = offset;
+});
+tvVideo.addEventListener('playing', () => { tvNoise(false); renderTvBanner(); });
+tvVideo.addEventListener('waiting', () => { if (tvWatching && !tvVideo.currentTime) tvNoise(true, ''); });
+tvVideo.addEventListener('ended', () => {
+  if (!tvWatching || !tvPlaying) return;
+  const done = tvPlaying;
+  tvStopVideo();
+  tvStart(Math.max(tvNowS(), done.stop));
+});
+tvVideo.addEventListener('error', () => {
+  if (!tvWatching || !tvVideo.getAttribute('src')) return;
+  const id = tvTuneId;
+  tvStopSession();
+  // The address may have stopped working (you left home): look again, then try once more
+  findTvVideoUri(true).then((vid) => {
+    if (id !== tvTuneId) return;
+    if (vid && !tvVideo.dataset.retried) {
+      tvVideo.dataset.retried = '1';
+      tvStart(tvNowS());
+    } else {
+      tvNoise(true, 'NO SIGNAL\nPLEX COULDN’T PLAY THIS ONE');
+    }
+  });
+});
+tvVideo.addEventListener('playing', () => { delete tvVideo.dataset.retried; });
+
+// Every few seconds: keep the banner current, and move on when a program's time is up
+function tvTick() {
+  if (!tvWatching) { clearInterval(tvTickTimer); return; }
+  renderTvBanner();
+  if (tvPlaying && !tvUserPaused && tvNowS() > tvPlaying.stop + 20 && !tvVideo.ended) {
+    tvStopVideo();
+    tvStart(tvNowS());
+  }
+}
+
+function tvCloseVideo() {
+  tvWatching = false;
+  clearInterval(tvTickTimer);
+  tvStopVideo();
+  tvNoise(false);
+  $('#tvPlayer').hidden = true;
+  document.body.classList.remove('tv-on');
+  if (!$('#view-tv').hidden) renderTvGuide();
+}
+
+$('#tvGuideBtn').addEventListener('click', (e) => { e.stopPropagation(); tvCloseVideo(); });
+$('#tvUp').addEventListener('click', (e) => { e.stopPropagation(); tvTune(tvRow + 1); });
+$('#tvDown').addEventListener('click', (e) => { e.stopPropagation(); tvTune(tvRow - 1); });
+$('#tvPause').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (tvVideo.paused) { tvUserPaused = false; tvPlay(); } else { tvUserPaused = true; tvVideo.pause(); }
+  renderTvBanner();
+  tvShowUi();
+});
+$('#tvFull').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (tvVideo.webkitEnterFullscreen) tvVideo.webkitEnterFullscreen();
+  else if (tvVideo.requestFullscreen) tvVideo.requestFullscreen().catch(() => {});
+});
+$('#tvPlayer').addEventListener('click', () => {
+  if ($('#tvUi').classList.contains('show')) { clearTimeout(tvUiTimer); $('#tvUi').classList.remove('show'); } else tvShowUi();
+});
+// Swipe up or down to change channel
+let tvSwipe = null;
+$('#tvPlayer').addEventListener('touchstart', (e) => { tvSwipe = { y: e.touches[0].clientY, x: e.touches[0].clientX }; }, { passive: true });
+$('#tvPlayer').addEventListener('touchend', (e) => {
+  if (!tvSwipe) return;
+  const dy = e.changedTouches[0].clientY - tvSwipe.y;
+  const dx = e.changedTouches[0].clientX - tvSwipe.x;
+  tvSwipe = null;
+  if (Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.5) {
+    e.preventDefault();
+    tvTune(tvRow + (dy < 0 ? 1 : -1));
+  }
+});
+
+// Leaving the app stops the picture (and Plex's conversion); coming back tunes in to what's on now
+document.addEventListener('visibilitychange', () => {
+  if (!tvWatching) return;
+  if (document.visibilityState === 'hidden') {
+    tvStopVideo();
+  } else if (!tvUserPaused) {
+    tvStart(tvNowS());
+  }
+});
+window.addEventListener('pagehide', tvStopSession);
 
 /* ================= VCR on-screen display ================= */
 // The VCR's display shows the time while it's stopped.

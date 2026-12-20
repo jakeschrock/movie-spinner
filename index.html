@@ -155,6 +155,47 @@
         </div>
       </div>
     </section>
+    <!-- TV TAB: the Roku's TV guide channels (Plex collections named "Ch 4 Seinfeld"), watched on the phone.
+         What's on comes from the clock, the same way as on the Roku, so the phone and every TV agree. -->
+    <section id="view-tv" class="view" hidden>
+      <div class="tvg-head"><span class="tvg-title">TV Guide</span><span class="tvg-clock" id="tvClock"></span></div>
+      <div id="tvGuideBody">
+        <div class="tvg-info" id="tvInfo">
+          <span class="tvg-pic"><img id="tvPic" alt="" hidden></span>
+          <div class="tvg-text">
+            <p class="tvg-ichan" id="tvIChan"></p>
+            <p class="tvg-ititle" id="tvITitle"></p>
+            <p class="tvg-iep" id="tvIEp"></p>
+            <p class="tvg-itime" id="tvITime"></p>
+            <span class="tvg-bar"><span id="tvIBar"></span></span>
+          </div>
+        </div>
+        <p class="tvg-plot" id="tvIPlot"></p>
+        <button type="button" id="tvWatchBtn" class="primary wide">▶ Watch</button>
+        <div class="tvg" id="tvGrid"></div>
+      </div>
+      <p id="tvStatus" class="footnote center" role="status"></p>
+      <div class="tvg-foot" id="tvFoot">
+        <div class="lib-status">
+          <span id="tvRead" class="footnote"></span>
+          <button type="button" id="tvReload" class="link-btn">↻ Reload</button>
+        </div>
+        <p class="pick-head">Picture</p>
+        <div class="segmented" id="tvQuality" role="group" aria-label="Picture quality">
+          <button data-q="auto">Auto</button>
+          <button data-q="best">Best</button>
+          <button data-q="good">720p</button>
+          <button data-q="low">Low</button>
+        </div>
+        <p class="footnote">Auto is Best on your home network and 720p elsewhere. Lower saves data away from home.</p>
+        <p class="pick-head">Away from home (Tailscale)</p>
+        <label class="footnote">Your Plex server’s Tailscale address
+          <input id="tvTsIp" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="100.x.y.z" enterkeyhint="done">
+        </label>
+        <p class="footnote">Optional. With Tailscale on, the phone plays straight from your server. Leave it empty if Tailscale already reaches your home network (a subnet router).</p>
+        <p id="tvVia" class="footnote"></p>
+      </div>
+    </section>
     <p id="appVersion" class="footnote center version"></p>
   </main>
 
@@ -162,6 +203,7 @@
     <button data-tab="spin"><span>Spin</span></button>
     <button data-tab="library"><span>Movies</span></button>
     <button data-tab="vault"><span>Vault</span></button>
+    <button data-tab="tv"><span>TV</span></button>
   </nav>
 
   <!-- Result popup -->
@@ -256,6 +298,32 @@
       <button type="button" data-close>Done</button>
     </div>
   </dialog>
+
+  <!-- Watching a TV channel: no seeking, like real TV. Tap for the banner and buttons; swipe up or down to change channel. -->
+  <div id="tvPlayer" class="tvp" hidden>
+    <video id="tvVideo" playsinline webkit-playsinline preload="auto"></video>
+    <canvas id="tvStatic" class="tvp-static" width="160" height="90" aria-hidden="true"></canvas>
+    <p class="tvp-msg" id="tvMsg"></p>
+    <span class="tvp-chan" id="tvChan"></span>
+    <button type="button" class="tvp-tap" id="tvTapPlay" hidden>▶ Tap to play</button>
+    <div class="tvp-ui" id="tvUi">
+      <div class="tvp-banner">
+        <p class="tvg-ichan" id="tvBChan"></p>
+        <p class="tvg-ititle" id="tvBTitle"></p>
+        <p class="tvg-iep" id="tvBEp"></p>
+        <p class="tvg-itime" id="tvBTime"></p>
+        <span class="tvg-bar"><span id="tvBBar"></span></span>
+        <p class="tvg-itime" id="tvBNext"></p>
+      </div>
+      <div class="tvp-btns">
+        <button type="button" id="tvGuideBtn">Guide</button>
+        <button type="button" id="tvDown" aria-label="Channel down">CH ▼</button>
+        <button type="button" id="tvUp" aria-label="Channel up">CH ▲</button>
+        <button type="button" id="tvPause" aria-label="Pause">❚❚</button>
+        <button type="button" id="tvFull" aria-label="Full screen">⛶</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
 

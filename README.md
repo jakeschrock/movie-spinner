@@ -14,6 +14,20 @@ Plain HTML/CSS/JS with no build step, no accounts of its own, and nothing to pay
   Movies added in the last 14 days get a **New** tag. Tap a movie to read about it, open it in Plex, plan it,
   or switch off **On the wheel** to leave it out of spins.
 
+- **TV tab**: the Roku's TV guide channels (below), watched on the phone. The same guide as on the TV:
+  the highlighted program's picture and details on top, then a row per channel that scrolls sideways through
+  the next 12 hours, with a gold line at now. Tap a program to see it; tap the channel number, **▶ Watch**, or
+  a program that's on now (twice) to watch. What's on comes from the clock with the same maths as the Roku
+  (`TvSchedule.brs`, copied into `app.js`; keep them in step), so the phone and every TV show the same thing.
+  Watching: tap for the banner and buttons (Guide, CH ▼, CH ▲, pause, full screen), or swipe up or down to
+  change channel. No skipping. Leaving the app stops the picture; coming back tunes in to what's on now.
+  The picture comes straight from your Plex server as HLS (Plex converts it; iPhones play HLS by themselves),
+  not through the relay: on your home network, over **Tailscale** (put the server's Tailscale address,
+  100.x.y.z, under "Away from home"; it's turned into the server's own `*.plex.direct` name so the https
+  page can use it; not needed if Tailscale already reaches your home network), over Remote Access, or, last,
+  Plex's slow relay. The tab says which one it's using. **Picture**: Auto (Best at home, 720p elsewhere),
+  Best, 720p or Low. Like the Roku, watching tells Plex nothing (no Continue Watching, nothing marked watched).
+
 ## On the TV (Roku)
 `roku/` is a Roku app version: the same VCR and VHS box on the TV, and **Watch now** plays the pick from your
 Plex server. You install it on your own Roku in developer mode. See [roku/README.md](roku/README.md).
@@ -36,7 +50,8 @@ Plex servers only let Plex's own website (and `localhost`) read from them in a b
 can't talk to your server directly. Calls to your server go through a tiny Cloudflare Worker on the free plan,
 https://movie-spinner-relay.dinnerspinner.workers.dev, which passes them along. It only answers the app's own
 address (`ALLOWED_ORIGINS` in `relay/worker.js`), only for Plex `*.plex.direct` servers, and only for the
-read-only paths the app uses (movie list, library list, collections, posters), plus one write: renaming a
+read-only paths the app uses (movie list, library list, collections, posters, and for the TV tab a
+channel's shows, their episodes and one program's details), plus one write: renaming a
 collection (`PUT /library/sections/N/all?type=18`, nothing else in the query). Nothing is stored. Sign-in (plex.tv) goes direct.
 
 Because the relay is on the internet, your server needs **Remote Access** on, or **Enable Relay** on
