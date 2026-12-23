@@ -7,6 +7,11 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 
 
+# The tape pulled off the Vault's shelf, in each TV's own pixels: its width at the foot, height, how much wider
+# it is at the top on each side, its top edge's height, and the outline (pulledSizes() and edge in Vault.brs)
+PULLED = {1080: (70, 366, 7, 36, 8), 720: (46, 244, 5, 24, 6)}
+
+
 def surface(style, spine):
     w, h = (110 if spine else 400), 700
     rng = np.random.default_rng(217 + style + 20 * spine)
@@ -93,7 +98,7 @@ def tv_skins():
     tv = ROOT / 'roku' / 'app' / 'images'
     strengths = [0.16, 0.34, 0.45, 0.56, 0.38, 0.58, 0.50, 0.68]  # rrWearStrength in common.brs
     sizes = [('spine', 'shelf', .55, {1080: (46, 251), 720: (30, 168)}),
-             ('spine', 'pull', .55, {1080: (70, 381), 720: (46, 254)}),
+             ('spine', 'pull', .55, {res: (w + 2 * lean, h) for res, (w, h, lean, _, _) in PULLED.items()}),
              ('front', 'cover', 1, {1080: (342, 599), 720: (228, 400)})]
 
     def load(name, size, strength):
@@ -109,38 +114,66 @@ def tv_skins():
             for i, strength in enumerate(strengths):
                 over = load(f'{side}-{i}.png', size, strength)
                 a = over + under * (1 - over[..., 3:])
+                if name == 'pull':
+                    a = leaned(a, PULLED[res][2])
                 a[..., :3] /= np.maximum(a[..., 3:], 1e-6)
                 Image.fromarray((a.clip(0, 1) * 255).round().astype('uint8')).save(tv / f'{name}-{i}-{res}.png', optimize=True)
 
     pulled_edges(tv)
 
 
+def leaned(a, lean):
+    """A spine's surface as its top comes toward you: narrower toward the foot, and darker."""
+    h, w = a.shape[:2]
+    out = np.zeros_like(a)
+    x = np.arange(w) + .5
+    for y in range(h):
+        down = (y + .5) / h
+        inset = lean * down
+        u = (x - inset) / (w - 2 * inset) * w - .5
+        row = np.stack([np.interp(u, np.arange(w), a[y, :, c]) for c in range(4)], axis=1)
+        glow, dusk = .13 * max(0, 1 - down / .45), .38 * max(0, (down - .4) / .6) ** 1.3
+        row = row * (1 - glow) + glow  # premultiplied white
+        row[:, :3] *= 1 - dusk
+        row[:, 3] = row[:, 3] * (1 - dusk) + dusk
+        out[y] = row * np.clip(np.minimum(x - inset, w - inset - x) + 1.5, 0, 1)[:, None]
+    return out
+
+
 def pulled_edges(tv):
-    """The tape pulled off the Vault's shelf: its top edge tipped toward you (narrower at the back), the yellow
-    outline round that edge, the light on it, and the soft shadow behind the tape. White ones are tinted by the
-    app. The sizes are pulledSizes() and the outline's in Vault.brs, in each TV's own pixels."""
-    for res, (w, lid, e) in {1080: (70, 18, 8), 720: (46, 12, 6)}.items():
-        up, inset = 8, w * .1
-        size = (w + 2 * e, lid + e)
+    """Around the pulled-out tape: its top edge leaning into view (narrower at the back), the light on it, the
+    outline round that edge and round the spine, and the soft shadow behind. White ones are tinted by the app."""
+    def shape(size, *polygons):
+        up = 8
+        big = Image.new('L', (size[0] * up, size[1] * up))
+        for fill, points in polygons:
+            ImageDraw.Draw(big).polygon([(round(x * up), round(y * up)) for x, y in points], fill=fill)
+        return big.resize(size, Image.BOX)
 
-        def shape(points, shade=None):
-            big = Image.new('L', (size[0] * up, size[1] * up))
-            ImageDraw.Draw(big).polygon([(round(x * up), round(y * up)) for x, y in points], fill=255)
-            a = np.asarray(big.resize(size, Image.BOX)).astype(float)
-            return Image.fromarray((a * (1 if shade is None else shade)).round().astype('uint8'))
-
-        top = [(e, e + lid), (e + inset, e), (e + w - inset, e), (e + w, e + lid)]
-        rim = [(0, e + lid), (0, e + lid - 1), (inset, 0), (2 * e + w - inset, 0), (2 * e + w, e + lid - 1), (2 * e + w, e + lid)]
-        y = (np.arange(size[1]) + .5 - e)[:, None] / lid
-        # brighter toward you, with the seam of the sleeve's flap across it and a worn front edge
-        shade = np.clip(.10 + .22 * y, 0, 1) + .35 * (y > 1 - 1.2 / lid) - .1 * (abs(y - .45) < .5 / lid)
-        for name, mask in (('rim', shape(rim)), ('lid', shape(top)), ('shine', shape(top, np.clip(shade, 0, 1)))):
-            im = Image.new('RGBA', size, 'white')
+    for res, (w, h, lean, lid, e) in PULLED.items():
+        def save(name, mask):
+            im = Image.new('RGBA', mask.size, 'white')
             im.putalpha(mask)
             im.save(tv / f'pull-{name}-{res}.png', optimize=True)
-    # the shadow falls down and to the right; it's soft, so one small picture does for every TV
-    soft = Image.new('L', ((70 + 96) // 2, (381 + 96) // 2))
-    ImageDraw.Draw(soft).rectangle((21, 21, 21 + 38, 21 + 194), fill=215)
+
+        wide, inset = w + 2 * lean, w * .065
+        full = wide + 2 * e
+        size = (full, lid + e)
+        top = [(e, e + lid), (e + inset, e), (e + wide - inset, e), (e + wide, e + lid)]
+        save('rim', shape(size, (255, [(0, e + lid), (inset, 0), (full - inset, 0), (full, e + lid)])))
+        save('lid', shape(size, (255, top)))
+        y = (np.arange(size[1]) + .5 - e)[:, None] / lid
+        # brighter toward you, with the seam of the sleeve's flap across it and a worn front edge
+        shade = np.clip(.08 + .26 * y, 0, 1) + .35 * (y > 1 - 1.2 / lid) - .12 * (abs(y - .42) < .5 / lid)
+        lit = np.asarray(shape(size, (255, top))).astype(float) * np.clip(shade, 0, 1)
+        save('shine', Image.fromarray(lit.round().astype('uint8')))
+        save('frame', shape((full, h + e),
+                            (255, [(0, 0), (full, 0), (full - lean, h + e), (lean, h + e)]),
+                            (0, [(e, -1), (full - e, -1), (full - e - lean, h), (e + lean, h)])))
+    # the shadow falls down and to the right, farther from the top, which is farther from the shelf;
+    # it's soft, so one small picture does for every TV
+    w, h, lean, lid, _ = PULLED[1080]
+    soft = shape(((w + 120) // 2, (h + 110) // 2), (225, [(28, 24), (72, 24), (62, 212), (25, 212)]))
     shadow = Image.new('RGBA', soft.size, 'black')
     shadow.putalpha(soft.filter(ImageFilter.GaussianBlur(8)))
     shadow.save(tv / 'pull-shade.png', optimize=True)

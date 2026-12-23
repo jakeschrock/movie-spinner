@@ -68,15 +68,16 @@ end function
 ' x, y: the first spine in its bay; w, h: a spine; pitch: from one spine to the next; edge: the focus outline;
 ' shelf: from one shelf to the next; clipX, clipW: the 21 slots
 function shelfSizes(px as Float) as Object
-    if px > 1 then return { x: 12, y: 87, w: 45, h: 252, k: 1.0, pitch: 51, edge: 9, shelf: 384, clipX: 12, clipW: 1068 }
-    return { x: 20, y: 87, w: 46, h: 251, k: 1.0, pitch: 50, edge: 8, shelf: 385, clipX: 18, clipW: 1052 }
+    if px > 1 then return { x: 12, y: 87, w: 45, h: 252, k: 1.0, lean: 0, pitch: 51, edge: 9, shelf: 384, clipX: 12, clipW: 1068 }
+    return { x: 20, y: 87, w: 46, h: 251, k: 1.0, lean: 0, pitch: 50, edge: 8, shelf: 385, clipX: 18, clipW: 1052 }
 end function
 
-' The tape in your hand: the same spine, k times the size, with its top edge (lid high) tipped into view.
+' The tape in your hand: the same spine, k times the size, leaning toward you: its top is nearer, so it's
+' wider there (by lean on each side) than at the foot, and its top edge (lid high) shows.
 ' Pictures of these sizes are made by tv_skins() in roku/tools/sleeves.py.
 function pulledSizes(px as Float) as Object
-    if px > 1 then return { w: 69, h: 381, k: 69 / 45, lid: 18 }
-    return { w: 70, h: 381, k: 70 / 46, lid: 18 }
+    if px > 1 then return { w: 69, h: 366, k: 69 / 45, lean: 7.5, lid: 36 }
+    return { w: 70, h: 366, k: 70 / 46, lean: 7, lid: 36 }
 end function
 
 function BAY_W() as Integer
@@ -497,7 +498,7 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
     d = design(mv)
     W = 50
     H = 273
-    rrRect(t, d.sleeve, 0, 0, m.sz.w, m.sz.h)
+    slab(t, d.sleeve)
 
     ' the studio's mark at the top, and the layout's printing around the title
     at = spineRoom(mv, d)
@@ -551,14 +552,13 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
     res = "1080"
     if m.px > 1 then res = "720"
     skin = t.createChild("Poster")
-    skin.setFields({ uri: "pkg:/images/" + skinName + "-" + d.wear.ToStr() + "-" + res + ".png", width: m.sz.w, height: m.sz.h })
+    skin.setFields({ uri: "pkg:/images/" + skinName + "-" + d.wear.ToStr() + "-" + res + ".png", translation: [-m.sz.lean, 0], width: m.sz.w + 2 * m.sz.lean, height: m.sz.h })
 
     ' One label per spine. Watchlist and arrival labels take precedence.
     sticker = rrSticker(rrKeyHash(mv.k), isNew(mv), mv.staff)
     if sticker <> "" then stick(t, sticker, mv, d)
     if mv.w
-        seen = rrRect(t, "0x000000FF", 0, 0, m.sz.w, m.sz.h)
-        seen.opacity = 0.16
+        slab(t, "0x00000029")
     end if
     return { art: art, tg: tg, title: title }
 end function
@@ -584,9 +584,32 @@ function spotY(y as Float) as Float
     return rrSnap(y * m.sz.h / 273, m.px)
 end function
 
+' How much wider than its foot a leaning spine is at y (in screen measure), on each side. It runs a pixel
+' under the yellow outline, whose smooth slanted edge covers the steps.
+function leanAt(y as Float) as Float
+    if m.sz.lean = 0 then return 0
+    return rrSnap(m.sz.lean * (1 - y / m.sz.h) + m.px, m.px)
+end function
+
+' The whole spine in one color: in a few pieces when it leans
+sub slab(parent as Object, color as String)
+    n = 1
+    if m.sz.lean > 0 then n = 4
+    for i = 0 to n - 1
+        y0 = rrSnap(m.sz.h * i / n, m.px)
+        y1 = rrSnap(m.sz.h * (i + 1) / n, m.px)
+        rrRect(parent, color, -leanAt(y0), y0, m.sz.w + 2 * leanAt(y0), y1 - y0)
+    end for
+end sub
+
 sub printed(parent as Object, color as String, x as Float, y as Float, w as Float, h as Float)
     kx = m.sz.w / 50
     ky = m.sz.h / 273
+    if x = 0 and w = 50 and m.sz.lean > 0 ' right across a leaning spine
+        out = leanAt(spotY(y))
+        rrRect(parent, color, -out, spotY(y), m.sz.w + 2 * out, rrAtLeast(rrSnap(h * ky, m.px), m.px))
+        return
+    end if
     ' a rule keeps the same thickness wherever it falls
     rrRect(parent, color, spot(x), spotY(y), rrAtLeast(rrSnap(w * kx, m.px), m.px), rrAtLeast(rrSnap(h * ky, m.px), m.px))
 end sub
@@ -850,10 +873,10 @@ sub moveShelves(animate as Boolean)
 end sub
 
 ' ---------------------------------------------------------------- the tape in your hand
-' The focused tape is pulled off the shelf toward you: drawn again half as big again, its top edge tipped into
-' view, with a soft shadow behind. There are two of these, so one can slide back in while the next comes out.
-' They're over the shelves, not in them, so nothing cuts them off. At rest they're never scaled, so the
-' lettering is as sharp as the TV can make it.
+' The focused tape is pulled off the shelf and leaned toward you: drawn again half as big again, wider at the
+' top than the foot, its top edge in view, with a soft shadow behind. There are two of these, so one can slide
+' back in while the next comes out. They're over the shelves, not in them, so nothing cuts them off. At rest
+' they're never scaled, so the lettering is as sharp as the TV can make it.
 
 sub initPulls()
     m.pull = []
@@ -869,14 +892,10 @@ sub initPulls()
         g.id = "pull" + n
         g.visible = false
         shade = g.createChild("Poster")
-        shade.setFields({ id: "pullShade" + n, uri: "pkg:/images/pull-shade.png", translation: [-30, -30], width: b.w + 96, height: b.h + 96 })
-        ' the yellow outline, whose top follows the tipped edge
-        rrRect(g, m.yellow, -e, 0, e, b.h + e)
-        rrRect(g, m.yellow, b.w, 0, e, b.h + e)
-        rrRect(g, m.yellow, 0, b.h, b.w, e)
+        shade.setFields({ id: "pullShade" + n, uri: "pkg:/images/pull-shade.png", translation: [-40, -40], width: b.w + 120, height: b.h + 110 })
         lid = g.createChild("Group")
         lid.id = "pullLid" + n
-        size = { translation: [-e, -b.lid - e], width: b.w + 2 * e, height: b.lid + e }
+        size = { translation: [-e - b.lean, -b.lid - e], width: b.w + 2 * (e + b.lean), height: b.lid + e }
         for each part in ["rim", "lid", "shine"]
             p = lid.createChild("Poster")
             p.setFields(size)
@@ -886,8 +905,12 @@ sub initPulls()
         end for
         spine = g.createChild("Group")
         spine.id = "pullSpine" + n
+        ' the yellow outline, over the spine's slanted sides
+        p = g.createChild("Poster")
+        p.setFields({ translation: [-e - b.lean, 0], width: b.w + 2 * (e + b.lean), height: b.h + e, blendColor: m.yellow })
+        p.uri = "pkg:/images/pull-frame-" + res + ".png"
         anim = m.pulls.createChild("Animation")
-        anim.easeFunction = "linear"
+        anim.easeFunction = "outQuad"
         moves = {}
         for each f in [["at", "Vector2DFieldInterpolator", g.id + ".translation"], ["size", "Vector2DFieldInterpolator", g.id + ".scale"],
             ["lid", "Vector2DFieldInterpolator", lid.id + ".scale"], ["shade", "FloatFieldInterpolator", shade.id + ".opacity"]]
@@ -941,7 +964,7 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
     ' it stops over its slot: from the upper shelf it hangs down over the next, from the lower it stands up
     home = slotAt(shelf, shelf.focus, true)
     x = rrSnap(home[0] + (m.sz.w - m.big.w) / 2, m.px)
-    y = home[1] - 9
+    y = home[1] + 9
     if onLowerShelf() then y = rrSnap(home[1] + 271 - m.big.h, m.px)
     pl.node.visible = true
     m.pulls.appendChild(pl.node) ' in front of the one going back
@@ -953,24 +976,20 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
         return
     end if
 
-    ' it starts in its slot, wherever that is as the shelves slide; it comes a touch too far, then settles
+    ' it starts in its slot, wherever that is as the shelves slide, and glides out, leaning over as it comes
     start = slotAt(shelf, shelf.focus, false)
     if Abs(start[0] - home[0]) > 2 * m.sz.pitch then start[0] = home[0]
     if start[1] < 177 then start[1] = home[1]
     small = [m.sz.w / m.big.w, m.sz.h / m.big.h]
-    over = 1.05
-    past = [x - m.big.w * (over - 1) / 2, y - m.big.h * (over - 1) / 2]
-    steps = [0.0, 0.3, 0.6, 1.0]
-    mid = [small[0] + (over - small[0]) * 0.72, small[1] + (over - small[1]) * 0.72]
-    pl.moves.at.setFields({ key: steps, keyValue: [start, [start[0] + (past[0] - start[0]) * 0.72, start[1] + (past[1] - start[1]) * 0.72], past, [x, y]] })
-    pl.moves.size.setFields({ key: steps, keyValue: [small, mid, [over, over], [1, 1]] })
-    pl.moves.lid.setFields({ key: steps, keyValue: [[1, 0], [1, 0.8], [1, 1.5], [1, 1]] })
-    pl.moves.shade.setFields({ key: steps, keyValue: [0.0, 0.5, 1.0, 1.0] })
+    pl.moves.at.setFields({ key: [0.0, 1.0], keyValue: [start, [x, y]] })
+    pl.moves.size.setFields({ key: [0.0, 1.0], keyValue: [small, [1, 1]] })
+    pl.moves.lid.setFields({ key: [0.0, 0.15, 1.0], keyValue: [[1, 0], [1, 0], [1, 1]] })
+    pl.moves.shade.setFields({ key: [0.0, 1.0], keyValue: [0.0, 1.0] })
     pl.node.translation = start
     pl.node.scale = small
     pl.lid.scale = [1, 0]
     pl.shade.opacity = 0
-    pl.anim.duration = 0.3
+    pl.anim.duration = 0.5
     pl.anim.control = "start"
 end sub
 
@@ -984,23 +1003,16 @@ sub slideBack(pl as Object)
         return
     end if
     pl.anim.control = "stop"
-    steps = [0.0, 0.5, 1.0]
     home = slotAt(pl.shelf, i, true)
     small = [m.sz.w / m.big.w, m.sz.h / m.big.h]
-    at = pl.node.translation
-    sc = pl.node.scale
-    pl.moves.at.setFields({ key: steps, keyValue: [at, partWay(at, home), home] })
-    pl.moves.size.setFields({ key: steps, keyValue: [sc, partWay(sc, small), small] })
-    pl.moves.lid.setFields({ key: steps, keyValue: [pl.lid.scale, [1, 0.2], [1, 0]] })
-    pl.moves.shade.setFields({ key: steps, keyValue: [pl.shade.opacity, 0.25, 0.0] })
-    pl.anim.duration = 0.16
+    pl.moves.at.setFields({ key: [0.0, 1.0], keyValue: [pl.node.translation, home] })
+    pl.moves.size.setFields({ key: [0.0, 1.0], keyValue: [pl.node.scale, small] })
+    pl.moves.lid.setFields({ key: [0.0, 0.8, 1.0], keyValue: [pl.lid.scale, [1, 0], [1, 0]] })
+    pl.moves.shade.setFields({ key: [0.0, 1.0], keyValue: [pl.shade.opacity, 0.0] })
+    pl.anim.duration = 0.3
     pl.back = true
     pl.anim.control = "start"
 end sub
-
-function partWay(a as Object, b as Object) as Object
-    return [a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75]
-end function
 
 sub onPullState()
     for each pl in m.pull
@@ -1056,7 +1068,7 @@ sub stepAside(shelf as Object, animate as Boolean)
         sh = m.shelves[s]
         if sh.node <> invalid
             want = [0, 0]
-            if s = covered and slot <= 4 then want[0] = 300
+            if s = covered and slot <= 4 then want[0] = 312
             if s = covered and slot >= 17 then want[1] = -243
             if want[0] <> sh.asideAt[0] or want[1] <> sh.asideAt[1]
                 sh.asideAt = want
