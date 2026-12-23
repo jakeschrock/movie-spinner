@@ -54,12 +54,12 @@ def make_library():
     now = int(time.time())
     out = []
     names = list(TITLES)
-    for tail in ("II", "Returns", "Forever"):
-        names += [f"{t} {tail}" for t in r.sample(TITLES, 24)]
+    for tail in ("II", "III", "Returns", "Forever", "at Midnight", "and the Long Road Home"):
+        names += [f"{t} {tail}" for t in r.sample(TITLES, 44)]
     names += ["Christmas at Pine Lake", "The Last Christmas Train", "Halloween on Elm Hill", "Pumpkin Night: A Halloween Story"]
     for i, title in enumerate(names):
         mins = r.randint(82, 158)
-        genre = GENRES[i % len(GENRES)]
+        genre = r.choices(GENRES, weights=[9, 8, 7, 6, 4, 3, 2, 2, 1, 1])[0]  # long shelves and short ones
         out.append({
             "ratingKey": str(1000 + i), "type": "movie", "title": title, "guid": f"plex://movie/{0xabc000 + i:x}",
             "year": r.choice([1979, 1984, 1987, 1991, 1994, 1999, 2004, 2011, 2016, 2023]),

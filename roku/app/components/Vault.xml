@@ -49,6 +49,8 @@
       <Group id="bays" clippingRect="[738,177,1086,738]">
         <Group id="stack" translation="[738,177]"/>
       </Group>
+      <!-- the focused tape, pulled out toward you -->
+      <Group id="pulls"/>
     </Group>
 
     <Group id="wallView" visible="false">

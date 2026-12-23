@@ -2,7 +2,7 @@
 from pathlib import Path
 import shutil
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -92,8 +92,9 @@ def tv_skins():
     apps at 1280 x 720."""
     tv = ROOT / 'roku' / 'app' / 'images'
     strengths = [0.16, 0.34, 0.45, 0.56, 0.38, 0.58, 0.50, 0.68]  # rrWearStrength in common.brs
-    sizes = {'spine': ('shelf', .55, {1080: (46, 251), 720: (30, 168)}),
-             'front': ('cover', 1, {1080: (342, 599), 720: (228, 400)})}
+    sizes = [('spine', 'shelf', .55, {1080: (46, 251), 720: (30, 168)}),
+             ('spine', 'pull', .55, {1080: (70, 381), 720: (46, 254)}),
+             ('front', 'cover', 1, {1080: (342, 599), 720: (228, 400)})]
 
     def load(name, size, strength):
         a = np.asarray(Image.open(tv / name).convert('RGBA')).astype(float) / 255
@@ -102,7 +103,7 @@ def tv_skins():
         return np.dstack([np.asarray(Image.fromarray(a[..., c].astype('float32')).resize(size, Image.BOX))
                           for c in range(4)])
 
-    for side, (name, light, outs) in sizes.items():
+    for side, name, light, outs in sizes:
         for res, size in outs.items():
             under = load(f'box_{side}_light.png', size, light)
             for i, strength in enumerate(strengths):
@@ -110,6 +111,39 @@ def tv_skins():
                 a = over + under * (1 - over[..., 3:])
                 a[..., :3] /= np.maximum(a[..., 3:], 1e-6)
                 Image.fromarray((a.clip(0, 1) * 255).round().astype('uint8')).save(tv / f'{name}-{i}-{res}.png', optimize=True)
+
+    pulled_edges(tv)
+
+
+def pulled_edges(tv):
+    """The tape pulled off the Vault's shelf: its top edge tipped toward you (narrower at the back), the yellow
+    outline round that edge, the light on it, and the soft shadow behind the tape. White ones are tinted by the
+    app. The sizes are pulledSizes() and the outline's in Vault.brs, in each TV's own pixels."""
+    for res, (w, lid, e) in {1080: (70, 18, 8), 720: (46, 12, 6)}.items():
+        up, inset = 8, w * .1
+        size = (w + 2 * e, lid + e)
+
+        def shape(points, shade=None):
+            big = Image.new('L', (size[0] * up, size[1] * up))
+            ImageDraw.Draw(big).polygon([(round(x * up), round(y * up)) for x, y in points], fill=255)
+            a = np.asarray(big.resize(size, Image.BOX)).astype(float)
+            return Image.fromarray((a * (1 if shade is None else shade)).round().astype('uint8'))
+
+        top = [(e, e + lid), (e + inset, e), (e + w - inset, e), (e + w, e + lid)]
+        rim = [(0, e + lid), (0, e + lid - 1), (inset, 0), (2 * e + w - inset, 0), (2 * e + w, e + lid - 1), (2 * e + w, e + lid)]
+        y = (np.arange(size[1]) + .5 - e)[:, None] / lid
+        # brighter toward you, with the seam of the sleeve's flap across it and a worn front edge
+        shade = np.clip(.10 + .22 * y, 0, 1) + .35 * (y > 1 - 1.2 / lid) - .1 * (abs(y - .45) < .5 / lid)
+        for name, mask in (('rim', shape(rim)), ('lid', shape(top)), ('shine', shape(top, np.clip(shade, 0, 1)))):
+            im = Image.new('RGBA', size, 'white')
+            im.putalpha(mask)
+            im.save(tv / f'pull-{name}-{res}.png', optimize=True)
+    # the shadow falls down and to the right; it's soft, so one small picture does for every TV
+    soft = Image.new('L', ((70 + 96) // 2, (381 + 96) // 2))
+    ImageDraw.Draw(soft).rectangle((21, 21, 21 + 38, 21 + 194), fill=215)
+    shadow = Image.new('RGBA', soft.size, 'black')
+    shadow.putalpha(soft.filter(ImageFilter.GaussianBlur(8)))
+    shadow.save(tv / 'pull-shade.png', optimize=True)
 
 
 if __name__ == '__main__':
