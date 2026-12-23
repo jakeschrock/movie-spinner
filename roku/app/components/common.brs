@@ -47,6 +47,12 @@ function rrFontMetrics(kind as String) as Object
     return { line: 1.2, capMid: 0.627, capH: 0.72, space: 0.25 }
 end function
 
+' How far below the top of its label a line's capital letters start
+function rrCapTop(kind as String, size as Integer) as Float
+    fm = rrFontMetrics(kind)
+    return size * (fm.capMid - fm.capH / 2)
+end function
+
 sub rrSetFont(label as Object, kind as String, size as Integer)
     label.font = rrFont(kind, size)
 end sub

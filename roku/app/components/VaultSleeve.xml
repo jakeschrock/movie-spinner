@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tape's box seen flat from the front, light enough to browse with (VhsBox's painted box takes seconds):
+     the sleeve's printed bands, the Plex poster whole in its well, and the cardboard's light and wear.
+     Until the poster is in, and when there isn't one, the title is typed in the well.
+     Set w and h first. A new tape takes the old poster away at once; artUri then asks for the new one.
+     tape {} empties the sleeve and lets go of its pictures. -->
+<component name="VaultSleeve" extends="Group">
+  <interface>
+    <field id="w" type="float" value="275" onChange="layout"/>
+    <field id="h" type="float" value="481" onChange="layout"/>
+    <!-- { k t sleeve ink accent catNo wear } -->
+    <field id="tape" type="assocarray" onChange="onTape"/>
+    <field id="artUri" type="string" onChange="onArtUri"/>
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/VaultSleeve.brs"/>
+  <children>
+    <Group id="all" visible="false">
+      <Rectangle id="shadow" color="0x040818FF"/>
+      <Rectangle id="body"/>
+      <Label id="brand" horizAlign="center"/>
+      <Rectangle id="rule"/>
+      <Rectangle id="well" color="0x1B1D26FF"/>
+      <Label id="typed" color="0xFFF6DDFF" horizAlign="center" vertAlign="center" wrap="true" maxLines="5"/>
+      <Poster id="art" visible="false" loadDisplayMode="scaleToFit"/>
+      <Rectangle id="paper" color="0xFFF6DDFF"/>
+      <Label id="format" color="0x080F24FF" text="VHS    /    STEREO"/>
+      <Label id="cat" color="0x080F24FF" horizAlign="right"/>
+      <Poster id="wear"/>
+      <Poster id="light"/>
+    </Group>
+  </children>
+</component>

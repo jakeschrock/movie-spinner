@@ -147,6 +147,8 @@ sub init()
     m.toastTimer.observeField("fire", "onToastTimer")
     m.timelineTimer.observeField("fire", "onTimeline")
     m.blackTimer.observeField("fire", "onBlackTimer")
+    if m.reg.Read("vaultView") = "wall" then m.vault.view = "wall" ' this TV remembers the Vault's view
+    m.vault.observeField("view", "onVaultView")
     m.vault.observeField("faded", "onVaultFaded")
     m.tv.observeField("channelCount", "onTvCount")
     m.clockTimer.control = "start"
@@ -1021,6 +1023,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     if m.ui = "signin" then return signinKey(key)
     if m.ui = "busy" then return true
+    if m.ui = "vault" then return vaultKey(key) ' ✱ there is Find & Filter
     if key = "options"
         openOptions()
         return true
@@ -1028,7 +1031,6 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if m.ui = "setup" then return setupKey(key)
     if m.ui = "picked" then return pickedKey(key)
     if m.ui = "reading" then return readingKey(key)
-    if m.ui = "vault" then return vaultKey(key)
     return false
 end function
 
@@ -2027,7 +2029,7 @@ end sub
 sub sendVault()
     list = []
     for each mv in m.movies
-        list.push({ k: mv.k, t: mv.t, st: mv.st, y: mv.y, d: mv.d, r: mv.r, g: mv.g, w: mv.w, a: mv.a, rt: mv.rt, lg: mv.lg, th: mv.th, staff: onWatchlist(mv) })
+        list.push({ k: mv.k, t: mv.t, st: mv.st, y: mv.y, d: mv.d, r: mv.r, g: mv.g, w: mv.w, a: mv.a, rt: mv.rt, lg: mv.lg, th: mv.th, s: Left(mv.s, 240), staff: onWatchlist(mv) })
     end for
     m.vault.serverUri = m.server.uri
     m.vault.token = m.server.token
@@ -2070,6 +2072,11 @@ end sub
 
 sub onVaultFaded()
     if m.vault.faded = "out" and m.ui <> "vault" then m.vault.visible = false
+end sub
+
+sub onVaultView()
+    m.reg.Write("vaultView", m.vault.view)
+    m.reg.Flush()
 end sub
 
 ' OK on a tape: it goes in the VCR, which rewinds it (be kind!) while its box is painted, and pops it up
@@ -2157,6 +2164,7 @@ sub backToVault()
     after(0.3, "hidePicked")
     if m.aside then moveVcr(true)
     drawVcr()
+    if m.server <> invalid then sendVault() ' the tape may have been watched
     showVault()
 end sub
 

@@ -248,3 +248,213 @@ end sub`);
   assert.equal(new Set(actual.map(row => row[0])).size, 4);
   assert.ok(actual.every(row => row[3] === 'staff' && row[4] === 'new'));
 });
+
+// ---- The Roku's Vault
+
+const vaultLibrary = `
+function tape(k, t, g, d, extra = {})
+    mv = { k: k, t: t, st: "", y: 1994, d: d, r: "PG", g: g, w: false, a: 100, rt: 0, lg: "", th: "", s: "", staff: false }
+    for each f in extra
+        mv[f] = extra[f]
+    end for
+    return mv
+end function
+function library()
+    return [
+        tape("1", "The Beacon", ["Drama"], 90, { a: 300 }), tape("2", "Alien Sky", ["Drama"], 91, { w: true })
+        tape("3", "Cruise", ["Drama"], 120), tape("4", "A Dust", ["Drama", "Comedy"], 0, { staff: true, a: 2000000000 })
+        tape("5", "Echo", ["Comedy"], 121, { y: 2003 }), tape("6", "Fog", ["Comedy", "Drama"], 150, { w: true }), tape("7", "Gale", ["Comedy"], 151)
+        tape("8", "Haze", ["Musical", "Comedy"], 60, { y: 0 }), tape("10", "Ivy", ["War"], 88), tape("9", "Ivy", ["War"], 88)
+    ]
+end function
+function filters(changes)
+    f = vaultDefaults("shelves")
+    for each c in changes
+        f[c] = changes[c]
+    end for
+    return f
+end function
+`;
+
+test('Vault filters keep every tape on its own shelf and respect their limits', () => {
+  const r = runBrs(roku('common') + roku('VaultLogic') + vaultLibrary + `
+function shelfList(changes)
+    r = vaultApply(vaultShelves(library()), filters(changes))
+    out = []
+    for each sh in r.shelves
+        ks = []
+        for each mv in sh.list
+            ks.push(mv.k)
+        end for
+        out.push(sh.name + ":" + ks.Join(","))
+    end for
+    return [out.Join(" "), r.count, r.shortest]
+end function
+sub main()
+    full = vaultShelves(library())
+    stale = filters({ shelf: "Western", decade: 1950 })
+    vaultFixFilters(stale, full, vaultDecades(library()))
+    f = filters({})
+    for i = 1 to 4
+        vaultCycle(f, "runtime", 1, full, [])
+    end for
+    round = f.runtime
+    vaultCycle(f, "runtime", -1, full, [])
+    print FormatJson({
+        all: shelfList({}), r90: shelfList({ runtime: 90 }), r120: shelfList({ runtime: 120 }), r150: shelfList({ runtime: 150 })
+        seen: shelfList({ show: "seen" }), unseen: shelfList({ show: "unseen" }), watch: shelfList({ show: "watchlist" })
+        shelf: shelfList({ shelf: "Comedy" }), decade: shelfList({ decade: 2000 }), none: shelfList({ shelf: "Other", show: "seen" })
+        short: shelfList({ sort: "short" }), added: shelfList({ sort: "added" }), decades: vaultDecades(library())
+        stale: [stale.shelf, stale.decade], cycle: [round, f.runtime]
+    })
+end sub`);
+  // biggest shelf first, Other last, ignoring The and A; equal titles go by key
+  assert.deepEqual(r.all, ['Comedy:5,6,7,8 Drama:2,1,3,4 Other:10,9', 10, 60]);
+  // the limits are inclusive, and an unknown runtime or year never passes one
+  assert.deepEqual(r.r90, ['Comedy:8 Drama:1 Other:10,9', 4, 60]);
+  assert.deepEqual(r.r120, ['Comedy:8 Drama:2,1,3 Other:10,9', 6, 60]);
+  assert.deepEqual(r.r150, ['Comedy:5,6,8 Drama:2,1,3 Other:10,9', 8, 60]);
+  assert.deepEqual(r.decade, ['Comedy:5', 1, 121]);
+  assert.deepEqual(r.decades, [2000, 1990]);
+  assert.deepEqual(r.seen, ['Comedy:6 Drama:2', 2, 91]);
+  assert.deepEqual(r.unseen, ['Comedy:5,7,8 Drama:1,3,4 Other:10,9', 8, 60]);
+  assert.deepEqual(r.watch, ['Drama:4', 1, 0]);
+  assert.deepEqual(r.shelf, ['Comedy:5,6,7,8', 4, 60]);
+  assert.deepEqual(r.none, ['', 0, 0]);
+  // unknown runtimes last; newest first, then by title
+  assert.equal(r.short[0], 'Comedy:8,5,6,7 Drama:1,2,3,4 Other:10,9');
+  assert.equal(r.added[0], 'Comedy:5,6,7,8 Drama:4,1,2,3 Other:10,9');
+  assert.deepEqual(r.stale, ['', 0]);
+  assert.deepEqual(r.cycle, [0, 150]);
+});
+
+test('Vault slots stay in reach at both ends of a shelf', () => {
+  const r = runBrs(roku('VaultLogic') + `
+sub main()
+    out = []
+    for each n in [1, 2, 21, 22, 320]
+        for i = 0 to n - 1
+            first = vaultFirstSlot(i, n)
+            out.push([n, i, first])
+        end for
+    end for
+    print FormatJson(out)
+end sub`);
+  for (const [n, i, first] of r) {
+    assert.ok(first >= 0 && i - first >= 0 && i - first < 21, `${i} of ${n}`);
+    assert.ok(first <= Math.max(0, n - 21), `gap after the last of ${n}`);
+    if (i >= 9 && i < n - 11) assert.equal(i - first, 9);
+  }
+});
+
+test('Find & Filter applies, cancels and clears without losing the tape', () => {
+  const vault = roku('Vault');
+  const r = runBrs(roku('common') + roku('VaultLogic') + vaultLibrary
+    + between(vault, 'sub fill(', 'function showing(')
+    + between(vault, 'sub openFinder(', 'sub clearFinder(')
+    + between(vault, 'sub finderKey(', "' ---------------------------------------------------------------- MainScene's calls")
+    + vault.slice(vault.indexOf('function current(')) + `
+sub clearShelves()
+end sub
+sub show()
+end sub
+sub showFindRow()
+end sub
+sub refocus(animate)
+end sub
+sub showFinder()
+    m.findCountN = vaultApply(m.full, m.draft).count
+end sub
+sub press(keys)
+    for each k in keys
+        r = key(k)
+        if r <> "" then m.said.push(r)
+    end for
+end sub
+sub note(name)
+    mv = current()
+    k = ""
+    if mv <> invalid then k = mv.k
+    n = 0
+    for each sh in m.shelves
+        n = n + sh.list.Count()
+    end for
+    m.log[name] = [k, n, m.finding, m.top.view]
+end sub
+sub setLibrary(movies)
+    m.total = movies.Count()
+    m.full = vaultShelves(movies)
+    m.decades = vaultDecades(movies)
+    fill(true)
+end sub
+sub main()
+    m.log = {}
+    m.said = []
+    m.top = { view: "shelves" }
+    m.filters = vaultDefaults("shelves")
+    m.shelves = []
+    m.places = {}
+    m.places.SetModeCaseSensitive()
+    m.cur = 0
+    m.finding = false
+    m.findRowNodes = vaultRows()
+    setLibrary(library())
+    press(["down", "right", "right"])          ' Cruise, on Drama
+    note("start")
+    press(["options", "right", "back"])        ' Unseen, then cancelled
+    note("cancelled")
+    press(["options", "right", "OK"])          ' Unseen: Cruise stays
+    note("unseen")
+    press(["options", "right", "OK"])          ' Seen: Cruise is gone, so the first match
+    note("seen")
+    press(["options", "down", "down", "right", "OK", "play"]) ' and 90 minutes: no matches, so OK does nothing
+    note("nothing")
+    press(["down", "down", "down", "down", "OK"]) ' Clear all, Finder still open
+    note("clearing")
+    press(["up", "right", "OK"])               ' Cover wall
+    note("wall")
+    press(["down", "fastforward"])
+    note("last")
+    keep = library()
+    keep.Shift()
+    setLibrary(keep)                           ' another tape has gone
+    note("refreshed")
+    press(["OK", "back"])
+    m.log.said = m.said
+    print FormatJson(m.log)
+end sub`);
+  assert.deepEqual(r.start, ['3', 10, false, 'shelves']);
+  assert.deepEqual(r.cancelled, r.start);
+  assert.deepEqual(r.unseen, ['3', 8, false, 'shelves']);
+  assert.deepEqual(r.seen, ['6', 2, false, 'shelves']);
+  assert.deepEqual(r.nothing, ['6', 2, true, 'shelves']);
+  assert.deepEqual(r.clearing, ['6', 2, true, 'shelves']);
+  assert.deepEqual(r.wall, ['6', 10, false, 'wall']);
+  assert.deepEqual(r.last, ['4', 10, false, 'wall']);
+  assert.deepEqual(r.refreshed, ['4', 9, false, 'wall']);
+  assert.deepEqual(r.said, ['take', 'close']);
+});
+
+test('the star key opens Finder only in the Vault', () => {
+  const names = ['skipIntro', 'overlayKey', 'playerKey', 'tvKey', 'abortLoad', 'signinKey', 'openOptions', 'setupKey', 'pickedKey', 'readingKey', 'vaultKey'];
+  const r = runBrs(between(roku('MainScene'), 'function onKeyEvent(', 'function setupKey(')
+    + names.map(n => `
+function ${n}(k = "")
+    m.went = "${n}"
+    return true
+end function`).join('') + `
+sub main()
+    m.introOn = false
+    out = []
+    for each ui in ["setup", "picked", "vault", "player", "tv", "busy", "overlay"]
+        m.went = ""
+        m.ui = ui
+        m.overlay = { visible: ui = "overlay" }
+        if ui = "overlay" then m.ui = "vault"
+        onKeyEvent("options", true)
+        out.push(m.went)
+    end for
+    print FormatJson(out)
+end sub`);
+  assert.deepEqual(r, ['openOptions', 'openOptions', 'vaultKey', 'playerKey', 'tvKey', '', 'overlayKey']);
+});

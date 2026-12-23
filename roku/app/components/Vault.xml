@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Vault: the whole library as tapes on video-store shelves, one shelf per genre, A–Z along each
-     (like the phone's Vault tab). Two shelves show at a time; the focused tape slides up off its shelf and
-     its title and details show below. MainScene sends it the remote's keys with callFunc("key", key):
-     "take" means OK on a tape (current() says which), "close" means Back. -->
+     (like the phone's Vault tab). Three connected screens share one selection:
+     Shelves (two shelves of spines, the focused tape's box and details on the left), Cover wall (the same
+     tapes as boxes seen from the front) and Find & Filter (✱ from either).
+     MainScene sends it the remote's keys with callFunc("key", key): "take" means OK on a tape
+     (current() says which), "close" means Back. -->
 <component name="Vault" extends="Group">
   <interface>
-    <!-- short movie records (k t st y d r g w a rt lg th staff), from MainScene -->
+    <!-- short movie records (k t st y d r g w a rt lg th s staff), from MainScene -->
     <field id="movies" type="array" onChange="onMovies"/>
     <field id="serverUri" type="string"/>
     <field id="token" type="string"/>
+    <!-- "shelves" or "wall": MainScene sets the one this TV remembers, and saves it when Finder changes it -->
+    <field id="view" type="string" value="shelves" onChange="onView"/>
     <!-- "in" or "out": the cover fades; done says when -->
     <field id="fade" type="string" alwaysNotify="true" onChange="onFade"/>
     <field id="faded" type="string" alwaysNotify="true"/>
@@ -16,35 +20,68 @@
     <function name="current"/>
   </interface>
   <script type="text/brightscript" uri="pkg:/components/common.brs"/>
+  <script type="text/brightscript" uri="pkg:/components/VaultLogic.brs"/>
   <script type="text/brightscript" uri="pkg:/components/Vault.brs"/>
   <children>
-    <Rectangle width="1920" height="1080" color="0x1A2BB4FF"/>
-    <!-- two shelves at a time; solid panels above and below keep the rest out of sight -->
-    <Group id="view" translation="[0,146]">
-      <Group id="stack"/>
-    </Group>
-    <Rectangle width="1920" height="146" color="0x1A2BB4FF"/>
-    <Rectangle translation="[0,942]" width="1920" height="138" color="0x1A2BB4FF"/>
-    <ShadowText translation="[96,30]" size="96" shadow="5" text="THE VAULT"/>
-    <ShadowText id="tally" translation="[1224,36]" width="600" horizAlign="right" size="60" shadow="4"/>
-    <ShadowText translation="[424,106]" width="1400" horizAlign="right" size="30" color="0xC9D0FFFF"
-      text="▲▼ SHELVES   ◀▶ BROWSE   ◀◀ ▶▶ JUMP   OK TAKE IT OUT   BACK TO SETUP"/>
+    <Rectangle width="1920" height="1080" color="0x122350FF"/>
+    <Poster id="night" width="1920" height="1080" loadWidth="960" loadHeight="540"/>
 
-    <ShadowText id="empty" translation="[0,480]" width="1920" horizAlign="center" size="48" color="0xC9D0FFFF" visible="false"
-      text="NO TAPES ON THE SHELVES YET"/>
+    <!-- the header -->
+    <Rectangle translation="[96,62]" width="10" height="49" color="0xFF6044FF"/>
+    <Rectangle translation="[111,62]" width="10" height="49" color="0xFF9950FF"/>
+    <Rectangle translation="[126,62]" width="10" height="49" color="0xFFDE53FF"/>
+    <Label id="heading" text="THE VAULT" color="0xFFF6DDFF"/>
+    <Label id="tally" color="0xB7C8EDFF"/>
+    <Label id="mode" width="800" horizAlign="right" color="0xFFDE53FF"/>
+    <Rectangle translation="[96,137]" width="1728" height="2" color="0x52689BFF"/>
 
-    <!-- the focused tape -->
-    <Group id="cassette" translation="[96,951]" visible="false">
-      <Poster uri="pkg:/images/cassette.jpg" loadWidth="220" loadHeight="120" width="220" height="120"/>
-      <Label id="cassetteLabel" translation="[68,39]" width="84" height="37" color="0x201915FF"
-        wrap="true" maxLines="2" horizAlign="center" vertAlign="center"/>
+    <Group id="shelvesView">
+      <!-- the focused tape's box and what's printed about it -->
+      <VaultSleeve id="preview" w="275" h="481" translation="[96,177]"/>
+      <Label id="badge" width="310" color="0xFFDE53FF"/>
+      <Group id="facts"/>
+      <RichLine id="score" fontKind="bold" size="36" shadow="0" color="0xFFF6DDFF" visible="false"/>
+      <Label id="vTitle" color="0xFFF6DDFF"/>
+      <Label id="vStory" width="585" wrap="true" maxLines="2" lineSpacing="7.6" ellipsizeOnBoundary="true" color="0xB7C8EDFF"/>
+      <!-- two shelves at a time -->
+      <Group id="bays" clippingRect="[738,177,1086,738]">
+        <Group id="stack" translation="[738,177]"/>
+      </Group>
     </Group>
-    <ShadowText id="vTitle" translation="[344,950]" width="1480" size="58" shadow="4" color="0xFFE14DFF"/>
-    <RichLine id="vMeta" translation="[344,1014]" width="1480" size="38" color="0xC9D0FFFF"/>
+
+    <Group id="wallView" visible="false">
+      <Label id="wallShelf" color="0xFFDE53FF"/>
+      <Label id="wallPlace" width="600" horizAlign="right" color="0xB7C8EDFF"/>
+      <Rectangle translation="[96,864]" width="1728" height="8" color="0x62718FFF"/>
+      <Group id="covers"/>
+      <Group id="wallFrame"/>
+      <Label id="wallTitle" color="0xFFDE53FF"/>
+      <Label id="wallMeta" width="633" horizAlign="right" color="0xFFF6DDFF"/>
+    </Group>
+
+    <Group id="finderView" visible="false">
+      <Rectangle translation="[96,179]" width="672" height="716" color="0x0A132EFF"/>
+      <Label id="findHead" text="FIND A TAPE" color="0xFFF6DDFF"/>
+      <Rectangle id="findFocus" width="636" height="73" color="0xFFDE53FF"/>
+      <Group id="findRows"/>
+      <Rectangle translation="[135,780]" width="590" height="2" color="0x43567CFF"/>
+      <Label id="findClear" text="Clear all filters" color="0x75EDDBFF"/>
+      <Label id="findCount" color="0xFFDE53FF"/>
+      <Label id="findShortest" width="600" horizAlign="right" color="0xB7C8EDFF"/>
+      <Group id="findList"/>
+      <Label id="findNone" width="960" wrap="true" color="0xB7C8EDFF" visible="false"
+        text="No matches. Try a longer runtime or clear filters."/>
+    </Group>
+
+    <Label id="empty" translation="[0,500]" width="1920" horizAlign="center" color="0xB7C8EDFF" visible="false"/>
+
+    <Rectangle translation="[96,935]" width="1728" height="2" color="0x455882FF"/>
+    <Group id="foot"/>
 
     <!-- fades the Vault in and out: one plain rectangle (fading the whole Vault blacks out the TV) -->
     <Rectangle id="cover" width="1920" height="1080" color="0x1A2BB4FF" opacity="0"/>
 
+    <!-- fires once the remote has settled: the pictures and the tapes just out of sight wait for it -->
     <Timer id="later" repeat="false" duration="0.15"/>
     <Animation id="coverFade" duration="0.25" easeFunction="linear">
       <FloatFieldInterpolator id="coverFadeI" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="cover.opacity"/>

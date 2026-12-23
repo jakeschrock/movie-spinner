@@ -1092,6 +1092,17 @@ def tracking_band(w=960, h=96, seed=29):
     return Image.fromarray(rgba.round().astype(np.uint8), 'RGBA')
 
 
+def vault_night():
+    """The Vault's background: midnight blue fading down to near black, with a little grain so it doesn't band.
+    Drawn at half size to spare the TV's picture memory."""
+    w, h = 960, 540
+    top, bottom = np.array(hexrgb('#172e6e')[:3], float), np.array(hexrgb('#080d20')[:3], float)
+    t = np.linspace(0, 1, h)[:, None, None]
+    a = np.repeat(top + (bottom - top) * t, w, axis=1)
+    a += np.random.default_rng(42).normal(0, 1.6, (h, w, 1))
+    return Image.fromarray(a.round().clip(0, 255).astype('uint8'))
+
+
 def build_pictures():
     write_box_geometry()
     out = APP / 'images'
@@ -1110,6 +1121,7 @@ def build_pictures():
     tracking_band().save(out / 'tracking_band.png', optimize=True)
     sleeves.build()
     wear(600, 900, 11).save(out / 'wear_back.png', optimize=True)
+    vault_night().save(out / 'vault_night.jpg', quality=93)
     t = tile()
     t.save(out / 'icon_focus_fhd.png', optimize=True)
     t.resize((290, 218), Image.LANCZOS).save(out / 'icon_focus_hd.png', optimize=True)

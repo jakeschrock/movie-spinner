@@ -82,7 +82,6 @@ def build():
             name = f'{side}-{i}.png'
             surface(i, side == 'spine').save(web / name, optimize=True)
             shutil.copyfile(web / name, tv / name)
-    shutil.copyfile(ROOT / 'img' / 'cassette.jpg', tv / 'cassette.jpg')
 
 
 if __name__ == '__main__':

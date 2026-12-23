@@ -52,9 +52,13 @@ it talks to Plex for account linking, server discovery and your watchlist, and t
 - **The Vault** (the VAULT key): your whole library as tapes on video-store shelves, one shelf per
   genre, A–Z along each, like the phone's Vault tab. A movie goes on its first genre that has at least 3 tapes;
   the rest are on "Other". Each spine has the same sleeve colors and studio as the movie's VHS box, its title
-  logo from Plex (typed when Plex has none), a poster thumbnail and at most one store sticker. NEW ARRIVAL marks movies added in the last
+  logo from Plex (typed when Plex has none), a poster thumbnail and at most one store sticker. The focused
+  tape's box, year, length, rating, genre, score, seen mark and the start of its story show on the left. NEW ARRIVAL marks movies added in the last
   two weeks. Staff Pick marks older watchlist titles. Seen tapes are a little faded. **OK** takes the tape out: the VCR rewinds it (be kind!) and it
   pops up as the pick, with Watch now and the rest; **Back to the Vault** returns to the same spot.
+  - **✱ Find & Filter** (from either view) narrows the shelves by seen or watchlist, shelf, runtime and decade,
+    sorts them, and switches between **Shelves** and **Cover wall**, the same tapes as front covers. OK applies,
+    Back cancels. Filters last until the app closes and don't touch the spin setup; the TV remembers the view.
 - The movie list reloads every 5 minutes while you're choosing, so new movies show up.
 
 ## TV guide: your own channels
@@ -102,7 +106,7 @@ any episode would.
 | ✱ | Options | Options | Options |
 
 In the Vault: ▲ ▼ move between shelves, ◀ ▶ along one, ◀◀ ▶▶ jump 10 tapes, OK (or ▶‖) takes the tape out,
-Back returns to the VCR, on VAULT.
+✱ opens Find & Filter, Back returns to the VCR, on VAULT. (Options is ✱ everywhere else.)
 
 While a movie plays, the remote works as usual (pause, skip), ✱ offers subtitles and sound track, and Back
 stops it. While the tape loads, Back calls it off.
@@ -134,7 +138,8 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 
 ## Change it
 - The code is BrightScript in `app/` (`components/MainScene.brs` is the screen, `PlexTask.brs` talks to Plex,
-  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches, `Vault.brs` draws the shelves,
+  `BoxPainter.brs` paints the pick's VHS box in perspective while the VCR searches, `Vault.brs` draws the Vault's three screens
+  (`VaultLogic.brs` does the shelving, filtering and sorting, `VaultSleeve.brs` the flat covers),
   `TvGuide.brs` is the TV guide and its player, `TvSchedule.brs` works out what's on each channel when).
   Only the tapes on and near the screen are built, a few dozen at a time.
 - Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
@@ -151,7 +156,7 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
 
 ### Pictures, sounds and fonts
 They're made by `tools/build_assets.py`, with no image or sound files to download:
-- **Pictures**: the VCR (its shadow, top plate, tray and tape, front panel, and the glass over its display),
+- **Pictures**: the Vault's midnight background, the VCR (its shadow, top plate, tray and tape, front panel, and the glass over its display),
   the VHS logo, the light, grain and wear on the box's cardboard and its shadow, the home-screen tile and the
   splash (the intro's first frame: the VCR up close with its display dark). It also writes `app/components/BoxGeometry.brs`: the camera the TV paints the VHS box with.
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
