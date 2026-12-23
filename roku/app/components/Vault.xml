@@ -37,12 +37,14 @@
 
     <Group id="shelvesView">
       <!-- the focused tape's box and what's printed about it -->
-      <VaultSleeve id="preview" w="275" h="481" translation="[96,177]"/>
+      <VaultSleeve id="preview" w="276" h="480" translation="[96,177]"/>
       <Label id="badge" width="310" color="0xFFDE53FF"/>
       <Group id="facts"/>
       <RichLine id="score" fontKind="bold" size="36" shadow="0" color="0xFFF6DDFF" visible="false"/>
       <Label id="vTitle" color="0xFFF6DDFF"/>
-      <Label id="vStory" width="585" wrap="true" maxLines="2" lineSpacing="7.6" ellipsizeOnBoundary="true" color="0xB7C8EDFF"/>
+      <!-- two labels: a wrapped one can stop after its first line on a real TV -->
+      <Label id="vStory" color="0xB7C8EDFF"/>
+      <Label id="vStory2" color="0xB7C8EDFF"/>
       <!-- two shelves at a time -->
       <Group id="bays" clippingRect="[738,177,1086,738]">
         <Group id="stack" translation="[738,177]"/>

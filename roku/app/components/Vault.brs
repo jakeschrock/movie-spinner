@@ -9,12 +9,14 @@ sub init()
     m.muted = "0xB7C8EDFF"
     m.yellow = "0xFFDE53FF"
     m.mint = "0x75EDDBFF"
-    for each id in ["night", "tally", "mode", "shelvesView", "preview", "badge", "facts", "score", "vTitle", "vStory", "stack",
+    for each id in ["night", "tally", "mode", "shelvesView", "preview", "badge", "facts", "score", "vTitle", "vStory", "vStory2", "stack",
         "wallView", "wallShelf", "wallPlace", "covers", "wallFrame", "wallTitle", "wallMeta",
         "finderView", "findFocus", "findRows", "findClear", "findCount", "findShortest", "findList", "findNone",
         "empty", "foot", "slideV", "slideVI", "later", "cover", "coverFade", "coverFadeI"]
         m[id] = m.top.findNode(id)
     end for
+    m.px = rrPixel()
+    m.sz = shelfSizes(m.px)
     m.fonts = {}
     m.designs = {}
     m.logoTitles = {} ' a logo's id -> its typed title (hidden once the logo is in) and whether it's printed in black
@@ -61,20 +63,13 @@ end function
 
 ' ---------------------------------------------------------------- sizes
 
-function SPINE_W() as Integer ' as laid out; see buildTape
-    return 50
-end function
-
-function SPINE_H() as Integer
-    return 273
-end function
-
-function PITCH() as Integer
-    return 50
-end function
-
-function SHELF_H() as Integer ' from one shelf to the next
-    return 385
+' The shelves' measurements. On a TV that draws at 1280 x 720 everything lands on multiples of 1.5, its
+' whole pixels, so the spines sit a hair differently from the 1080 design.
+' x, y: the first spine in its bay; w, h: a spine; pitch: from one spine to the next; edge: the focus outline;
+' shelf: from one shelf to the next; clipX, clipW: the 21 slots
+function shelfSizes(px as Float) as Object
+    if px > 1 then return { x: 12, y: 87, w: 45, h: 252, pitch: 51, edge: 9, shelf: 384, clipX: 12, clipW: 1068 }
+    return { x: 20, y: 87, w: 46, h: 251, pitch: 50, edge: 8, shelf: 385, clipX: 18, clipW: 1052 }
 end function
 
 function BAY_W() as Integer
@@ -254,27 +249,28 @@ sub initShelvesView()
         m.factLines.push(l)
     end for
     write(m.vStory, "text", 32, 96, 804)
+    write(m.vStory2, "text", 32, 96, 850)
     ' the yellow outline around the focused tape
     m.focusFrame = CreateObject("roSGNode", "Group")
-    outline(m.focusFrame, 46, 251)
+    outline(m.focusFrame, m.sz.w, m.sz.h, m.sz.edge)
 end sub
 
 ' A thick yellow outline just outside a w x h box
-sub outline(g as Object, w as Integer, h as Integer)
-    rrRect(g, m.yellow, -8, -8, w + 16, 8)
-    rrRect(g, m.yellow, -8, h, w + 16, 8)
-    rrRect(g, m.yellow, -8, 0, 8, h)
-    rrRect(g, m.yellow, w, 0, 8, h)
+sub outline(g as Object, w as Integer, h as Integer, t as Integer)
+    rrRect(g, m.yellow, -t, -t, w + 2 * t, t)
+    rrRect(g, m.yellow, -t, h, w + 2 * t, t)
+    rrRect(g, m.yellow, -t, 0, t, h)
+    rrRect(g, m.yellow, w, 0, t, h)
 end sub
 
 ' A shelf's fixed parts: the dark bay, its sign, how many tapes, and the board; its tapes come later
 sub buildShelf(shelf as Object, s as Integer)
     g = m.stack.createChild("Group")
-    g.translation = [0, s * SHELF_H()]
+    g.translation = [0, s * m.sz.shelf]
     shelf.node = g
-    rrRect(g, "0x060B1BFF", 0, 0, BAY_W(), 353)
-    rrRect(g, "0x58668AFF", 0, 340, BAY_W(), 13)
-    rrRect(g, "0xABB2C6FF", 0, 340, BAY_W(), 3)
+    rrCrisp(g, m.px, "0x060B1BFF", 0, 0, BAY_W(), 353)
+    rrCrisp(g, m.px, "0x58668AFF", 0, 340, BAY_W(), 13)
+    rrCrisp(g, m.px, "0xABB2C6FF", 0, 340, BAY_W(), 3)
 
     shelf.signBg = rrRect(g, "0x394E84FF", 0, 0, 215, 48)
     name = UCase(shelf.name)
@@ -292,7 +288,7 @@ sub buildShelf(shelf as Object, s as Integer)
     ' over the others, where its outline has room at either end
     shelf.first = vaultFirstSlot(shelf.focus, shelf.list.Count())
     window = g.createChild("Group")
-    window.clippingRect = [18, 0, 1052, 353]
+    window.clippingRect = [m.sz.clipX, 0, m.sz.clipW, 354]
     shelf.tapes = window.createChild("Group")
     shelf.tapes.id = "vrow" + s.ToStr()
     front = g.createChild("Group")
@@ -304,7 +300,7 @@ sub buildShelf(shelf as Object, s as Integer)
     shelf.slide.setFields({ duration: 0.18, easeFunction: "outCubic" })
     shelf.slideI = []
     for each row in shelf.rows
-        row.translation = [-shelf.first * PITCH(), 0]
+        row.translation = [-shelf.first * m.sz.pitch, 0]
         si = shelf.slide.createChild("Vector2DFieldInterpolator")
         si.setFields({ key: [0.0, 1.0], keyValue: [[0, 0], [0, 0]], fieldToInterp: row.id + ".translation" })
         shelf.slideI.push(si)
@@ -461,166 +457,232 @@ function isNew(mv as Object) as Boolean
     return mv.a > 0 and m.now - mv.a < 14 * 86400
 end function
 
-function spineLabel(parent as Object, text as String, kind as String, size as Integer, color as String, x as Float, y as Float, w as Float, h as Float) as Object
-    l = parent.createChild("Label")
-    l.setFields({ font: font(kind, size), text: text, color: color, translation: [x, y], width: w, height: h, horizAlign: "center", vertAlign: "center" })
-    return l
-end function
-
-' A tape: a matte cardboard sleeve, seen spine-on. Everything printed on it is laid out on a 50 x 273 spine,
-' then shrunk evenly as one group to the 46 x 251 it stands on the shelf (uneven shrinking would slant the
-' title, which is turned on its side).
+' A tape: a matte cardboard sleeve, seen spine-on. It's designed on a 50 x 273 spine; at() brings each
+' measurement to this TV's size, and every printed line lands on whole pixels.
 function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     mv = shelf.list[i]
     d = design(mv)
-    W = SPINE_W()
-    H = SPINE_H()
-    holder = shelf.tapes.createChild("Group")
-    holder.id = "vt" + s.ToStr() + "_" + i.ToStr()
-    holder.translation = tapeAt(i)
-    rrRect(holder, "0x040818FF", 5, 8, 46, 251)
-    t = holder.createChild("Group")
-    t.scale = [0.92, 0.92]
-    rrRect(t, d.sleeve, 0, 0, W, H)
+    W = 50
+    H = 273
+    t = shelf.tapes.createChild("Group")
+    t.id = "vt" + s.ToStr() + "_" + i.ToStr()
+    t.translation = tapeAt(i)
+    rrCrisp(t, m.px, "0x040818FF", 5, 8, m.sz.w, m.sz.h)
+    rrRect(t, d.sleeve, 0, 0, m.sz.w, m.sz.h)
 
     ' the studio's mark at the top, and the layout's printing around the title
     top = 60
     bottom = H - 72
-    hasPhoto = mv.th <> "" and m.top.serverUri <> ""
-    if hasPhoto
+    if mv.th <> "" and m.top.serverUri <> ""
         bottom = bottom - 40
         art = t.createChild("Poster")
-        art.setFields({ translation: [3, H - 106], width: W - 6, height: 37, loadWidth: 48, loadHeight: 40, loadDisplayMode: "scaleToZoom" })
-        art.uri = m.top.serverUri + "/photo/:/transcode?width=48&height=40&minSize=1&url=" + rrEscape(mv.th) + "&X-Plex-Token=" + rrEscape(m.top.token)
+        art.setFields({ translation: [spot(3), spotY(H - 106)], width: spot(W - 3) - spot(3), height: spotY(H - 69) - spotY(H - 106), loadDisplayMode: "scaleToZoom" })
+        art.uri = photoUrl(mv.th, art.width, art.height, "minSize=1&")
     end if
     if d.layout = "band"
-        rrRect(t, d.accent, 0, 0, W, 52)
+        printed(t, d.accent, 0, 0, W, 52)
         spineLabel(t, d.mark, "spine", 28, d.bandInk, 0, 4, W, 44)
     else
         spineLabel(t, d.mark, "spine", 28, d.ink, 0, 4, W, 44)
         if d.layout = "rule"
             for each y in [50, 56, bottom - 2, bottom + 3]
-                rrRect(t, d.accent, 0, y, W, 3)
+                printed(t, d.accent, 0, y, W, 3)
             end for
             top = 64
         else if d.layout = "stripes"
             for each y in [49, 54, 59, bottom - 7, bottom - 2, bottom + 3]
-                rrRect(t, d.accent, 0, y, W, 3)
+                printed(t, d.accent, 0, y, W, 2)
             end for
             top = 66
         else if d.layout = "frame"
-            rrRect(t, d.accent, 4, top - 3, W - 8, bottom - top + 6)
-            rrRect(t, d.sleeve, 6, top - 1, W - 12, bottom - top + 2)
+            printedFrame(t, d.accent, d.sleeve, 4, top - 3, W - 8, bottom - top + 6, 2)
         end if
     end if
 
     ' the title (or its logo from Plex), reading up the spine
-    span = bottom - top
     tg = t.createChild("Group")
-    tg.translation = [1, bottom]
+    tg.translation = [0, spotY(bottom)]
     tg.rotation = 1.5708
-    text = mv.t
-    if d.upper then text = UCase(text)
-    room = span - 12
-    size = d.size
-    l = tg.createChild("Label")
-    l.setFields({ font: font(d.font, size), text: text, color: d.ink })
-    tw = l.localBoundingRect().width
-    sc = 1.0
-    if tw > room
-        sc = room / tw
-        ' squeezed too far: smaller letters instead
-        if sc < 0.6
-            size2 = Int(size * sc / 0.6)
-            if size2 < 16 then size2 = 16
-            tw = tw * size2 / size
-            size = size2
-            l.font = font(d.font, size)
-            sc = room / tw
-            if sc > 1 then sc = 1
-        end if
-    end if
-    l.setFields({ width: tw + 2, height: W - 2, vertAlign: "center", horizAlign: "left", scale: [sc, 1], translation: [6 + (room - tw * sc) / 2, 0] })
+    span = spotY(bottom) - spotY(top)
+    title = spineTitle(tg, mv.t, d, span)
     if mv.lg <> "" and m.top.serverUri <> ""
         p = tg.createChild("Poster")
-        p.setFields({ translation: [5, 5], width: span - 10, height: W - 12, loadDisplayMode: "scaleToFit", loadWidth: 128, loadHeight: 40, opacity: 0 })
+        p.setFields({ translation: [spot(5), spot(6)], width: span - 2 * spot(5), height: spot(W - 6) - spot(6), loadDisplayMode: "scaleToFit", opacity: 0 })
         ' logos are made for dark backgrounds, so on a light sleeve they're printed in black, as on the phone
-        p.id = "lg" + holder.id
+        p.id = "lg" + t.id
         if d.light then p.blendColor = "0x000000FF"
-        m.logoTitles[p.id] = { title: l, ink: d.light }
+        m.logoTitles[p.id] = { title: title, ink: d.light }
         p.observeField("loadStatus", "onLogo")
-        p.uri = logoUrl(mv)
+        p.uri = photoUrl(mv.lg, p.width, p.height, "format=png&")
     end if
 
     ' the foot: rating, VHS, catalog number
     rating = spineRating(mv.r)
     rw = Len(rating) * 9 + 10
     if rw > W - 4 then rw = W - 4
-    rrRect(t, d.ink, (W - rw) / 2, H - 66, rw, 20)
-    rrRect(t, d.sleeve, (W - rw) / 2 + 1, H - 65, rw - 2, 18)
-    spineLabel(t, rating, "bold", 14, d.ink, 0, H - 66, W, 20)
+    printedFrame(t, d.ink, d.sleeve, (W - rw) / 2, H - 67, rw, 21, 1)
+    spineLabel(t, rating, "bold", 14, d.ink, 0, H - 67 + 2 * (m.px - 1), W, 21)
     v = t.createChild("Poster")
-    v.setFields({ uri: "pkg:/images/vhs_logo.png", translation: [5, H - 42], width: W - 10, height: 17, blendColor: d.ink })
-    cat = spineLabel(t, d.catNo, "text", 11, d.ink, 0, H - 22, W, 14)
+    v.setFields({ uri: "pkg:/images/vhs_logo.png", translation: [spot(5), spotY(H - 42)], width: spot(W - 5) - spot(5), height: spotY(H - 25) - spotY(H - 42), blendColor: d.ink })
+    cat = spineLabel(t, d.catNo, "text", 12, d.ink, 0, H - 23, W, 15)
     cat.opacity = 0.8
 
-    ' shelf light and the card's shading
-    sh = t.createChild("Poster")
-    sh.setFields({ uri: "pkg:/images/box_spine_light.png", width: W, height: H, loadWidth: 50, loadHeight: 288, opacity: 0.55 })
-    surface = t.createChild("Poster")
-    surface.setFields({ uri: "pkg:/images/spine-" + d.wear.ToStr() + ".png", width: W, height: H, loadWidth: 50, loadHeight: 288, opacity: rrWearStrength(d.wear) })
+    ' shelf light and the cardboard's wear, sized for this TV
+    res = "1080"
+    if m.px > 1 then res = "720"
+    skin = t.createChild("Poster")
+    skin.setFields({ uri: "pkg:/images/shelf-" + d.wear.ToStr() + "-" + res + ".png", width: m.sz.w, height: m.sz.h })
 
     ' One label per spine. Watchlist and arrival labels take precedence.
     sticker = rrSticker(rrKeyHash(mv.k), isNew(mv), mv.staff)
-    if sticker <> ""
-        labelGroup = t.createChild("Group")
-        labelGroup.setFields({ translation: [3, 7], rotation: d.barRot * 0.01745, scaleRotateCenter: [22, 17] })
-        if sticker = "barcode" or sticker = "number" or sticker = "residue" then labelGroup.translation = [3, H - 26]
-        if sticker = "barcode"
-            rrRect(labelGroup, "0xFBFAF5FF", 0, 0, 44, 22)
-            x = 3
-            for each bw in [1, 2, 1, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1]
-                if x + bw <= 42 then rrRect(labelGroup, "0x111111FF", x, 3, bw, 11)
-                x = x + bw + 2
-            end for
-            spineLabel(labelGroup, d.catNo, "bold", 8, "0x201915FF", 0, 13, 44, 9)
-        else if sticker = "number"
-            rrRect(labelGroup, "0xEAD4A4FF", 1, 0, 42, 22)
-            spineLabel(labelGroup, (100 + rrLongMod(rrKeyHash(mv.k), 900)).ToStr(), "italic", 16, "0x302418FF", 0, 0, 44, 22)
-        else if sticker = "residue"
-            rrRect(labelGroup, "0xE4C7A59A", 0, 3, 21, 9)
-            rrRect(labelGroup, "0xEDDABB88", 3, 1, 11, 14)
-        else if sticker = "repair"
-            rrRect(labelGroup, "0xFCEAC545", 6, -6, 31, 21)
-            rrRect(labelGroup, "0xFFFFFF88", 7, 13, 30, 1)
-        else if sticker = "dot"
-            spineLabel(labelGroup, "●", "spine", 19, d.dotColor, 24, 20, 18, 22)
-        else if sticker = "staff"
-            rrRect(labelGroup, "0xFFE796FF", 0, 0, 44, 37)
-            spineLabel(labelGroup, "Staff", "italic", 15, "0x992C18FF", 0, 1, 44, 17)
-            spineLabel(labelGroup, "Pick!", "italic", 15, "0x992C18FF", 0, 17, 44, 18)
-        else if sticker = "new"
-            rrRect(labelGroup, "0xFF7127FF", 0, 0, 44, 37)
-            spineLabel(labelGroup, "NEW", "black", 14, "0x111111FF", 0, 2, 44, 17)
-            spineLabel(labelGroup, "ARRIVAL", "black", 10, "0x111111FF", 0, 18, 44, 15)
-        end if
-    end if
+    if sticker <> "" then stick(t, sticker, mv, d)
     if mv.w
-        seen = rrRect(t, "0x000000FF", 0, 0, W, H)
+        seen = rrRect(t, "0x000000FF", 0, 0, m.sz.w, m.sz.h)
         seen.opacity = 0.16
     end if
-    return holder
+    return t
+end function
+
+' From the 50 x 273 design to this TV's spine, on a whole pixel: across, and down
+function spot(x as Float) as Float
+    return rrSnap(x * m.sz.w / 50, m.px)
+end function
+
+function spotY(y as Float) as Float
+    return rrSnap(y * m.sz.h / 273, m.px)
+end function
+
+sub printed(parent as Object, color as String, x as Float, y as Float, w as Float, h as Float)
+    kx = m.sz.w / 50
+    ky = m.sz.h / 273
+    ' a rule keeps the same thickness wherever it falls
+    rrRect(parent, color, spot(x), spotY(y), rrAtLeast(rrSnap(w * kx, m.px), m.px), rrAtLeast(rrSnap(h * ky, m.px), m.px))
+end sub
+
+function rrAtLeast(v as Float, least as Float) as Float
+    if v < least then return least
+    return v
+end function
+
+' An outline with the sleeve showing inside it, the same thickness on all four sides
+sub printedFrame(parent as Object, color as String, inside as String, x as Float, y as Float, w as Float, h as Float, line as Float)
+    x0 = spot(x)
+    y0 = spotY(y)
+    w = spot(x + w) - x0
+    h = spotY(y + h) - y0
+    line = rrAtLeast(rrSnap(line, m.px), m.px)
+    rrRect(parent, color, x0, y0, w, h)
+    rrRect(parent, inside, x0 + line, y0 + line, w - 2 * line, h - 2 * line)
+end sub
+
+function spineLabel(parent as Object, text as String, kind as String, size as Integer, color as String, x as Float, y as Float, w as Float, h as Float) as Object
+    k = m.sz.w / 50
+    ky = m.sz.h / 273
+    l = parent.createChild("Label")
+    l.setFields({ font: font(kind, Int(size * k + 0.5)), text: text, color: color, translation: [x * k, y * ky], width: w * k, height: h * ky, horizAlign: "center", vertAlign: "center" })
+    return l
+end function
+
+' The typed title. A little too long, it's squeezed; much too long, it goes on two lines of smaller letters
+' (letters squeezed to half their width can't be read on a TV).
+function spineTitle(tg as Object, text as String, d as Object, span as Float) as Object
+    if d.upper then text = UCase(text)
+    room = span - 10
+    size = Int(d.size * 0.92)
+    l = tg.createChild("Label")
+    l.setFields({ font: font(d.font, size), text: text, color: d.ink })
+    tw = l.localBoundingRect().width
+    if tw * 0.8 <= room
+        sc = 1.0
+        if tw > room then sc = room / tw
+        l.setFields({ width: tw + 2, height: m.sz.w, vertAlign: "center", scale: [sc, 1], translation: [5 + (room - tw * sc) / 2, 0] })
+        return l
+    end if
+    tg.removeChild(l)
+    g = tg.createChild("Group")
+    fm = rrFontMetrics(d.font)
+    lines = twoLines(text)
+    labels = []
+    widest = 1.0
+    for each words in lines
+        l = g.createChild("Label")
+        l.setFields({ font: font(d.font, size), text: words, color: d.ink })
+        labels.push(l)
+        if l.localBoundingRect().width > widest then widest = l.localBoundingRect().width
+    end for
+    small = Int(size * room / widest)
+    most = Int(0.34 * m.sz.w / fm.capH)
+    if small > most then small = most
+    if small < 12 then small = 12
+    for i = 0 to labels.Count() - 1
+        l = labels[i]
+        l.font = font(d.font, small)
+        tw = l.localBoundingRect().width
+        if tw > room
+            l.width = room
+            tw = room
+        end if
+        middle = m.sz.w / 2 + (i - (labels.Count() - 1) / 2) * 0.46 * m.sz.w
+        l.translation = [rrSnap(5 + (room - tw) / 2, m.px), rrSnap(middle - fm.capMid * small, m.px)]
+    end for
+    return g
+end function
+
+' A store sticker, a little crooked (straight at 720, where a tilted edge turns into steps)
+sub stick(t as Object, sticker as String, mv as Object, d as Object)
+    g = t.createChild("Group")
+    low = sticker = "barcode" or sticker = "number" or sticker = "residue"
+    if low then g.translation = [spot(3), spotY(247)] else g.translation = [spot(3), spotY(7)]
+    if m.px = 1 then g.setFields({ rotation: d.barRot * 0.01745, scaleRotateCenter: [20, 16] })
+    if sticker = "barcode"
+        printed(g, "0xFBFAF5FF", 0, 0, 44, 22)
+        x = rrSnap(3, m.px)
+        ' at 720 the number would be a smudge, so the bars take its place
+        tall = spotY(11)
+        if m.px > 1 then tall = spotY(16)
+        for each bw in [1, 2, 1, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1]
+            bar = bw * m.px
+            if x + bar <= spot(42) then rrRect(g, "0x111111FF", x, rrSnap(3, m.px), bar, tall)
+            x = x + bar + 2 * m.px
+        end for
+        if m.px = 1 then spineLabel(g, d.catNo, "bold", 9, "0x201915FF", 0, 13, 44, 9)
+    else if sticker = "number"
+        printed(g, "0xEAD4A4FF", 1, 0, 42, 22)
+        spineLabel(g, (100 + rrLongMod(rrKeyHash(mv.k), 900)).ToStr(), "italic", 16, "0x302418FF", 0, 0, 44, 22)
+    else if sticker = "residue"
+        printed(g, "0xE4C7A59A", 0, 3, 21, 9)
+        printed(g, "0xEDDABB88", 3, 1, 11, 14)
+    else if sticker = "repair"
+        printed(g, "0xFCEAC545", 6, -6, 31, 21)
+        printed(g, "0xFFFFFF88", 7, 13, 30, 1)
+    else if sticker = "dot"
+        spineLabel(g, "●", "spine", 19, d.dotColor, 24, 20, 18, 22)
+    else if sticker = "staff"
+        printed(g, "0xFFE796FF", 0, 0, 44, 37)
+        spineLabel(g, "Staff", "italic", 15, "0x992C18FF", 0, 1, 44, 17)
+        spineLabel(g, "Pick!", "italic", 15, "0x992C18FF", 0, 17, 44, 18)
+    else if sticker = "new"
+        printed(g, "0xFF7127FF", 0, 0, 44, 37)
+        spineLabel(g, "NEW", "black", 15, "0x111111FF", 0, 2, 44, 18)
+        spineLabel(g, "ARRIVAL", "black", 10, "0x111111FF", 0, 19, 44, 15)
+    end if
+end sub
+
+' A picture from Plex, shrunk by the server to exactly the pixels it covers on this TV
+function photoUrl(path as String, w as Float, h as Float, how as String) as String
+    q = "width=" + Int(w / m.px + 0.5).ToStr() + "&height=" + Int(h / m.px + 0.5).ToStr() + "&" + how
+    return m.top.serverUri + "/photo/:/transcode?" + q + "url=" + rrEscape(path) + "&X-Plex-Token=" + rrEscape(m.top.token)
 end function
 
 function tapeAt(i as Integer) as Object
-    return [20 + i * PITCH(), 87]
+    return [m.sz.x + i * m.sz.pitch, m.sz.y]
 end function
 
 sub onLogo(e as Object)
     p = e.getRoSGNode()
     st = p.loadStatus
     if st = "ready"
-        if p.bitmapWidth < 40 or p.bitmapHeight < 10 ' a tiny or blank picture doesn't count
+        if p.bitmapWidth < 20 or p.bitmapHeight < 5 ' a tiny or blank picture doesn't count
             p.visible = false
             return
         end if
@@ -632,12 +694,6 @@ sub onLogo(e as Object)
         p.visible = false
     end if
 end sub
-
-' The movie's title logo from Plex, see-through, small enough for a spine
-function logoUrl(mv as Object) as String
-    q = "width=128&height=40&format=png&url=" + rrEscape(mv.lg)
-    return m.top.serverUri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.top.token)
-end function
 
 ' ---------------------------------------------------------------- focus
 
@@ -679,8 +735,7 @@ sub askArt(sleeve as Object, mv as Dynamic, w as Integer)
         sleeve.artUri = ""
         return
     end if
-    q = "width=" + w.ToStr() + "&height=" + Int(w * 1.5).ToStr() + "&minSize=1&url=" + rrEscape(mv.th)
-    sleeve.artUri = m.top.serverUri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.top.token)
+    sleeve.artUri = photoUrl(mv.th, w, w * 1.5, "minSize=1&")
 end sub
 
 sub moveShelves(animate as Boolean)
@@ -688,7 +743,7 @@ sub moveShelves(animate as Boolean)
 
     ' up and down: the stack scrolls a shelf at a time
     newTop = topFor(m.cur)
-    target = [738, 177 - newTop * SHELF_H()]
+    target = [738, 177 - newTop * m.sz.shelf]
     if newTop <> m.topShelf and animate
         m.slideV.control = "stop"
         m.slideVI.keyValue = [m.stack.translation, target]
@@ -702,7 +757,7 @@ sub moveShelves(animate as Boolean)
     ' sideways: the row scrolls to keep the focused tape in the tenth slot
     first = vaultFirstSlot(shelf.focus, shelf.list.Count())
     if shelf.node <> invalid and first <> shelf.first
-        target = [-first * PITCH(), 0]
+        target = [-first * m.sz.pitch, 0]
         shelf.slide.control = "stop"
         for i = 0 to 1
             if animate then shelf.slideI[i].keyValue = [shelf.rows[i].translation, target] else shelf.rows[i].translation = target
@@ -789,8 +844,53 @@ sub showDetails(mv as Object)
     fitTitle(m.vTitle, UCase(mv.t), 66, 42, 96, 763, 590)
     story = mv.s
     if story = "" then story = "No description on this tape."
-    m.vStory.text = story
+    rest = fillLine(m.vStory, story.Trim().Split(" "), 585, false)
+    fillLine(m.vStory2, rest, 585, true)
 end sub
+
+' Puts as many whole words on a line as fit, and returns the ones left over; the last line ends in … if
+' there are any
+function fillLine(l as Object, words as Object, room as Integer, last as Boolean) as Object
+    n = words.Count()
+    l.text = rrJoin(words, " ")
+    w = l.localBoundingRect().width
+    if w <= room then return []
+    ' a first guess from the average letter, then a word at a time
+    letters = Len(l.text) * room / w
+    n = 0
+    used = 0
+    for each word in words
+        used = used + Len(word) + 1
+        if used > letters + 1 then exit for
+        n = n + 1
+    end for
+    if n < 1 then n = 1
+    while n < words.Count() and lineFits(l, words, n + 1, room, last)
+        n = n + 1
+    end while
+    while n > 1 and not lineFits(l, words, n, room, last)
+        n = n - 1
+    end while
+    lineFits(l, words, n, room, last)
+    rest = []
+    for i = n to words.Count() - 1
+        rest.push(words[i])
+    end for
+    return rest
+end function
+
+function lineFits(l as Object, words as Object, n as Integer, room as Integer, last as Boolean) as Boolean
+    text = ""
+    for i = 0 to n - 1
+        text = text + " " + words[i]
+    end for
+    if last and n < words.Count()
+        if Instr(1, ",;:.-", Right(text, 1)) > 0 then text = Left(text, Len(text) - 1)
+        text = text + "…"
+    end if
+    l.text = Mid(text, 2)
+    return l.localBoundingRect().width <= room
+end function
 
 ' A title on its baseline: smaller letters if it's too long, then cut short with an ellipsis
 sub fitTitle(l as Object, text as String, size as Integer, smallest as Integer, x as Integer, baseline as Integer, room as Integer)
@@ -815,6 +915,15 @@ sub initWall()
     write(m.wallShelf, "vt", 44, 96, 181)
     write(m.wallPlace, "vt", 38, 1224, 187)
     write(m.wallMeta, "bold", 30, 1191, 822)
+    ' where the sleeves stand: past the left edge, two, the focused one, two, past the right edge
+    m.wallH = 599
+    m.wallY = 248
+    m.wallXs = [-310, 96, 436, 789, 1193, 1533, 1930]
+    if m.px > 1
+        m.wallH = 600
+        m.wallXs = [-309, 96, 435, 789, 1194, 1533, 1929]
+        m.wallY = 249
+    end if
     m.wall = []
     m.wallShown = invalid ' the shelf and the index in the middle
     m.wallSlide = m.top.createChild("Animation")
@@ -823,7 +932,7 @@ sub initWall()
         node = m.covers.createChild("VaultSleeve")
         node.id = "wall" + i.ToStr()
         node.w = 342
-        node.h = 599
+        node.h = m.wallH
         c = { node: node, mv: invalid }
         for each f in ["translation", "scale"]
             c[f] = m.wallSlide.createChild("Vector2DFieldInterpolator")
@@ -831,8 +940,8 @@ sub initWall()
         end for
         m.wall.push(c)
     end for
-    outline(m.wallFrame, 342, 599)
-    m.wallFrame.translation = [789, 248]
+    outline(m.wallFrame, 342, m.wallH, m.sz.edge)
+    m.wallFrame.translation = [789, m.wallY]
 end sub
 
 sub clearWall()
@@ -857,7 +966,6 @@ sub moveWall(animate as Boolean)
     m.wallShown = [m.cur, shelf.focus]
 
     m.wallSlide.control = "stop"
-    xs = [-310, 96, 436, 789, 1193, 1533, 1930]
     small = 291 / 342
     for off = -3 to 3
         i = shelf.focus + off
@@ -865,10 +973,10 @@ sub moveWall(animate as Boolean)
         c.mv = invalid
         if i >= 0 and i < n then c.mv = shelf.list[i]
         dress(c.node, c.mv)
-        target = [xs[off + 3], 284]
+        target = [m.wallXs[off + 3], m.wallY + 36]
         size = [small, small]
         if off = 0
-            target = [789, 248]
+            target = [789, m.wallY]
             size = [1.0, 1.0]
         end if
         from = c.node.translation

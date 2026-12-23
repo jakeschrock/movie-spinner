@@ -258,6 +258,27 @@ sub vaultCycle(f as Object, id as String, dir as Integer, full as Object, decade
     f[id] = choices[i].v
 end sub
 
+' A long title on two lines, split between words where the longer line is shortest
+function twoLines(text as String) as Object
+    words = text.Split(" ")
+    best = [text]
+    shortest = Len(text)
+    for cut = 1 to words.Count() - 1
+        first = ""
+        second = ""
+        for i = 0 to words.Count() - 1
+            if i < cut then first = first + " " + words[i] else second = second + " " + words[i]
+        end for
+        longest = Len(first) - 1
+        if Len(second) - 1 > longest then longest = Len(second) - 1
+        if longest < shortest
+            shortest = longest
+            best = [Mid(first, 2), Mid(second, 2)]
+        end if
+    end for
+    return best
+end function
+
 ' ---------------------------------------------------------------- where things sit
 
 function VAULT_SLOTS() as Integer ' spines showing on a shelf

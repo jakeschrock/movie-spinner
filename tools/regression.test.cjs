@@ -458,3 +458,11 @@ sub main()
 end sub`);
   assert.deepEqual(r, ['openOptions', 'openOptions', 'vaultKey', 'playerKey', 'tvKey', '', 'overlayKey']);
 });
+
+test('long spine titles split evenly between words', () => {
+  const r = runBrs(roku('VaultLogic') + `
+sub main()
+    print FormatJson([twoLines("DEAD POETS SOCIETY"), twoLines("ZODIAC"), twoLines("THE BLUE SHIFT FOREVER")])
+end sub`);
+  assert.deepEqual(r, [['DEAD POETS', 'SOCIETY'], ['ZODIAC'], ['THE BLUE', 'SHIFT FOREVER']]);
+});

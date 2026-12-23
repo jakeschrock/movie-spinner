@@ -83,6 +83,34 @@ def build():
             surface(i, side == 'spine').save(web / name, optimize=True)
             shutil.copyfile(web / name, tv / name)
 
+    tv_skins()
+
+
+def tv_skins():
+    """The wear and the light in one see-through picture per style, already at the sizes the TV's Vault draws
+    them: the TV shrinks pictures roughly, which made torn edges look like dashes. 720 is for TVs that draw
+    apps at 1280 x 720."""
+    tv = ROOT / 'roku' / 'app' / 'images'
+    strengths = [0.16, 0.34, 0.45, 0.56, 0.38, 0.58, 0.50, 0.68]  # rrWearStrength in common.brs
+    sizes = {'spine': ('shelf', .55, {1080: (46, 251), 720: (30, 168)}),
+             'front': ('cover', 1, {1080: (342, 599), 720: (228, 400)})}
+
+    def load(name, size, strength):
+        a = np.asarray(Image.open(tv / name).convert('RGBA')).astype(float) / 255
+        a[..., 3] *= strength
+        a[..., :3] *= a[..., 3:]  # so see-through pixels don't bleed their color into the edges
+        return np.dstack([np.asarray(Image.fromarray(a[..., c].astype('float32')).resize(size, Image.BOX))
+                          for c in range(4)])
+
+    for side, (name, light, outs) in sizes.items():
+        for res, size in outs.items():
+            under = load(f'box_{side}_light.png', size, light)
+            for i, strength in enumerate(strengths):
+                over = load(f'{side}-{i}.png', size, strength)
+                a = over + under * (1 - over[..., 3:])
+                a[..., :3] /= np.maximum(a[..., 3:], 1e-6)
+                Image.fromarray((a.clip(0, 1) * 255).round().astype('uint8')).save(tv / f'{name}-{i}-{res}.png', optimize=True)
+
 
 if __name__ == '__main__':
     build()

@@ -47,6 +47,29 @@ function rrFontMetrics(kind as String) as Object
     return { line: 1.2, capMid: 0.627, capH: 0.72, space: 0.25 }
 end function
 
+' One of this TV's pixels, in the app's 1920 x 1080 measure: some TVs draw apps at 1280 x 720, where a
+' line thinner than 1.5, or an edge between two pixels, comes out broken or doubled
+function rrPixel() as Float
+    if CreateObject("roDeviceInfo").GetDisplaySize().h <= 720 then return 1.5
+    return 1.0
+end function
+
+' The nearest whole pixel
+function rrSnap(v as Float, px as Float) as Float
+    return Int(v / px + 0.5) * px
+end function
+
+' A rectangle on whole pixels, never thinner than one
+function rrCrisp(parent as Object, px as Float, color as String, x as Float, y as Float, w as Float, h as Float) as Object
+    x0 = rrSnap(x, px)
+    y0 = rrSnap(y, px)
+    w = rrSnap(x + w, px) - x0
+    h = rrSnap(y + h, px) - y0
+    if w < px then w = px
+    if h < px then h = px
+    return rrRect(parent, color, x0, y0, w, h)
+end function
+
 ' How far below the top of its label a line's capital letters start
 function rrCapTop(kind as String, size as Integer) as Float
     fm = rrFontMetrics(kind)

@@ -26,8 +26,7 @@
       <Rectangle id="paper" color="0xFFF6DDFF"/>
       <Label id="format" color="0x080F24FF" text="VHS    /    STEREO"/>
       <Label id="cat" color="0x080F24FF" horizAlign="right"/>
-      <Poster id="wear"/>
-      <Poster id="light"/>
+      <Poster id="skin"/>
     </Group>
   </children>
 </component>

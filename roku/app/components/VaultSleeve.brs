@@ -1,10 +1,11 @@
 ' A flat VHS sleeve for browsing (see VaultSleeve.xml). Measured on a 400 x 700 box, like the front textures.
 
 sub init()
-    for each id in ["all", "shadow", "body", "brand", "rule", "well", "typed", "art", "paper", "format", "cat", "wear", "light"]
+    for each id in ["all", "shadow", "body", "brand", "rule", "well", "typed", "art", "paper", "format", "cat", "skin"]
         m[id] = m.top.findNode(id)
     end for
     m.k = ""
+    m.px = rrPixel()
     m.art.observeField("loadStatus", "onArtStatus")
     layout()
 end sub
@@ -14,33 +15,22 @@ sub layout()
     h = m.top.h
     u = h / 700
     m.small = h < 200 ' Finder's thumbnails: too small to print on
-    paperH = Int(40 * u + 0.5)
-    edge = Int(8 * u + 0.5)
-    if edge < 2 then edge = 2
-    artW = Int(w - 2 * edge)
-    artH = Int(artW * 1.5)
-    artY = Int(h - paperH - edge - artH)
+    paperH = rrSnap(40 * u, m.px)
+    edge = rrSnap(8 * u, m.px)
+    if edge < 2 * m.px then edge = 2 * m.px
+    artW = rrSnap(w - 2 * edge, m.px)
+    artH = rrSnap(artW * 1.5, m.px)
+    artY = rrSnap(h - paperH - edge - artH, m.px)
     place(m.shadow, 5, 8, w, h)
     place(m.body, 0, 0, w, h)
-    place(m.rule, edge, artY - edge, artW, Int(edge / 2 + 0.5))
+    place(m.rule, edge, artY - edge, artW, rrSnap(edge / 2, m.px))
     place(m.well, edge, artY, artW, artH)
     place(m.art, edge, artY, artW, artH)
     m.art.loadWidth = artW
     m.art.loadHeight = artH
     place(m.typed, edge + 8 * u, artY, artW - 16 * u, artH)
     place(m.paper, 0, h - paperH, w, paperH)
-    ' the shared textures are kept small: they're faint, and every sleeve uses the same few
-    lw = 200
-    lh = 350
-    if m.small
-        lw = 64
-        lh = 112
-    end if
-    for each p in [m.wear, m.light]
-        place(p, 0, 0, w, h)
-        p.loadWidth = lw
-        p.loadHeight = lh
-    end for
+    place(m.skin, 0, 0, w, h)
 
     for each l in [m.brand, m.format, m.cat, m.typed]
         l.visible = not m.small
@@ -79,16 +69,16 @@ sub onTape()
     end if
     m.all.visible = k <> ""
     if k = ""
-        m.wear.uri = ""
-        m.light.uri = ""
+        m.skin.uri = ""
         return
     end if
     m.body.color = tape.sleeve
     m.rule.color = tape.accent
-    m.light.uri = "pkg:/images/box_front_light.png"
-    m.wear.uri = "pkg:/images/front-" + tape.wear.ToStr() + ".png"
-    m.wear.opacity = rrWearStrength(tape.wear)
     if m.small then return
+    ' the cardboard's wear and light, sized for this TV
+    res = "1080"
+    if m.px > 1 then res = "720"
+    m.skin.uri = "pkg:/images/cover-" + tape.wear.ToStr() + "-" + res + ".png"
     m.brand.text = "F L I C K   P I C K    •    V I D E O"
     m.brand.color = tape.ink
     m.typed.text = UCase(tape.t)
