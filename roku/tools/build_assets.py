@@ -18,6 +18,7 @@ Everything is made here from code, locally and for free:
     roku/.venv/bin/pip install fonttools pillow numpy
     roku/.venv/bin/python roku/tools/build_assets.py
 """
+import sleeves
 import functools
 import math
 import random
@@ -1107,7 +1108,7 @@ def build_pictures():
         pic.save(out / f'{name}.png', optimize=True)
     vhs_logo().save(out / 'vhs_logo.png', optimize=True)
     tracking_band().save(out / 'tracking_band.png', optimize=True)
-    wear(420, 700, 7).save(out / 'wear_front.png', optimize=True)
+    sleeves.build()
     wear(600, 900, 11).save(out / 'wear_back.png', optimize=True)
     t = tile()
     t.save(out / 'icon_focus_fhd.png', optimize=True)

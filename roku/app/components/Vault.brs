@@ -4,7 +4,7 @@
 
 sub init()
     m.c = rrColors()
-    for each id in ["tally", "view", "stack", "empty", "vTitle", "vMeta", "slideV", "slideVI", "later", "cover", "coverFade", "coverFadeI"]
+    for each id in ["tally", "view", "stack", "empty", "vTitle", "vMeta", "cassette", "cassetteLabel", "slideV", "slideVI", "later", "cover", "coverFade", "coverFadeI"]
         m[id] = m.top.findNode(id)
     end for
     m.fonts = {}
@@ -124,7 +124,8 @@ sub onMovies()
     for each mv in movies
         flags = ""
         if mv.w then flags = "w"
-        if mv.lg <> "" then flags = flags + "l"
+        if mv.staff then flags = flags + "s"
+        flags = flags + ":" + mv.lg + ":" + mv.th
         parts.push(mv.k + ":" + mv.t + ":" + flags + ":" + rrJoin(mv.g, ","))
     end for
     sig = parts.Join("|")
@@ -174,6 +175,7 @@ sub onMovies()
         s = s + 1
     end for
     if m.shelves.Count() = 0
+        m.cassette.visible = false
         m.vTitle.text = ""
         m.vMeta.text = ""
         return
@@ -227,10 +229,10 @@ sub buildShelf(shelf as Object, s as Integer)
 
     ' the shelf board: a sliver of its top, then its laminate front edge with a label channel
     fy = SPINE_FLOOR()
-    rrRect(g, "0x4A3524FF", 0, fy, 1920, 5)
-    rrRect(g, "0xA89D86FF", 0, fy + 5, 1920, 19)
+    rrRect(g, "0x241C19FF", 0, fy, 1920, 5)
+    rrRect(g, "0x958A87FF", 0, fy + 5, 1920, 19)
     rrRect(g, "0xE8DFCCFF", 0, fy + 5, 1920, 1)
-    rrRect(g, "0x8E836CFF", 0, fy + 17, 1920, 7)
+    rrRect(g, "0x665E66FF", 0, fy + 17, 1920, 7)
     under = rrRect(g, "0x000000FF", 0, fy + 24, 1920, 8)
     under.opacity = 0.45
     chan = name + " · A–Z"
@@ -346,14 +348,14 @@ function design(mv as Object) as Object
     kind = kinds[Int(rr() * 4)]
     layouts = ["band", "band", "rule", "stripes", "frame"]
     layout = layouts[Int(rr() * 5)]
-    dots = ["#ff3fa4", "#39ff6a", "#ffb000", "#ff4b2b"]
+    dots = ["#ffd528", "#ffc11b", "#ff851d", "#e73620"]
     d = {
         sleeve: rrColor(a), ink: rrColor(pair[1]), accent: rrColor(b), light: not isDark(a)
         bandInk: "0x111111FF", mark: mark, font: kind[0], size: kind[1], upper: kind[2]
-        layout: layout, h: 280 + Int(rr() * 5)
-        barcode: rr() < 0.45, barRot: rr() * 3 - 1.5
-        dot: rr() < 0.3, dotColor: rrColor(dots[Int(rr() * 4)])
-        crease: rr() < 0.3, creaseY: 50 + Int(rr() * 160), creaseRot: rr() * 6 - 3
+        layout: layout, h: 278 + Int(rr() * 10)
+        barRot: rr() * 12 - 6
+        dotColor: rrColor(dots[Int(rr() * 4)])
+        wear: rrSleeveStyle(h)
         lean: rrLongMod(h, 11) = 3
         catNo: (10000 + rrLongMod(h, 89999)).ToStr()
     }
@@ -417,18 +419,25 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     ' the studio's mark at the top, and the layout's printing around the title
     top = 60
     bottom = H - 72
+    hasPhoto = mv.th <> "" and m.top.serverUri <> ""
+    if hasPhoto
+        bottom = bottom - 40
+        art = t.createChild("Poster")
+        art.setFields({ translation: [3, H - 106], width: W - 6, height: 37, loadWidth: 88, loadHeight: 80, loadDisplayMode: "scaleToZoom" })
+        art.uri = m.top.serverUri + "/photo/:/transcode?width=88&height=80&minSize=1&url=" + rrEscape(mv.th) + "&X-Plex-Token=" + rrEscape(m.top.token)
+    end if
     if d.layout = "band"
         rrRect(t, d.accent, 0, 0, W, 52)
         spineLabel(t, d.mark, "spine", 28, d.bandInk, 0, 4, W, 44)
     else
         spineLabel(t, d.mark, "spine", 28, d.ink, 0, 4, W, 44)
         if d.layout = "rule"
-            for each y in [50, 56, bottom + 3, bottom + 9]
+            for each y in [50, 56, bottom - 2, bottom + 3]
                 rrRect(t, d.accent, 0, y, W, 3)
             end for
             top = 64
         else if d.layout = "stripes"
-            for each y in [49, 54, 59, bottom + 2, bottom + 7, bottom + 12]
+            for each y in [49, 54, 59, bottom - 7, bottom - 2, bottom + 3]
                 rrRect(t, d.accent, 0, y, W, 3)
             end for
             top = 66
@@ -491,29 +500,43 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     ' shelf light and the card's shading
     sh = t.createChild("Poster")
     sh.setFields({ uri: "pkg:/images/box_spine_light.png", width: W, height: H, opacity: 0.55 })
-    if d.crease
-        c = rrRect(t, "0xFFFAEBFF", -2, d.creaseY, W + 4, 3)
-        c.setFields({ opacity: 0.3, rotation: d.creaseRot * 0.01745, scaleRotateCenter: [W / 2 + 2, 1] })
-    end if
+    surface = t.createChild("Poster")
+    surface.setFields({ uri: "pkg:/images/spine-" + d.wear.ToStr() + ".png", width: W, height: H, opacity: rrWearStrength(d.wear) })
 
-    ' store stickers: a price barcode, a colored dot, NEW RELEASE on new arrivals
-    if d.barcode
-        bc = t.createChild("Group")
-        bc.setFields({ translation: [4, H - 26], rotation: d.barRot * 0.01745, scaleRotateCenter: [21, 11] })
-        rrRect(bc, "0xFBFAF5FF", 0, 0, W - 8, 22)
-        x = 4
-        for each bw in [1, 2, 1, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1]
-            if x + bw <= W - 12 then rrRect(bc, "0x111111FF", x, 4, bw, 14)
-            x = x + bw + 2
-        end for
-    end if
-    if d.dot then spineLabel(t, "●", "spine", 18, d.dotColor, W - 20, 3, 18, 20)
-    if isNew(mv)
-        nw = t.createChild("Group")
-        nw.setFields({ translation: [-1, 6], rotation: 0.026, scaleRotateCenter: [26, 19] })
-        rrRect(nw, "0xFF5A1FFF", 0, 0, W + 2, 38)
-        spineLabel(nw, "NEW", "black", 13, "0x111111FF", 0, 3, W + 2, 16)
-        spineLabel(nw, "RELEASE", "black", 10, "0x111111FF", 0, 20, W + 2, 14)
+    ' One label per spine. Watchlist and arrival labels take precedence.
+    sticker = rrSticker(rrKeyHash(mv.k), isNew(mv), mv.staff)
+    if sticker <> ""
+        labelGroup = t.createChild("Group")
+        labelGroup.setFields({ translation: [3, 7], rotation: d.barRot * 0.01745, scaleRotateCenter: [22, 17] })
+        if sticker = "barcode" or sticker = "number" or sticker = "residue" then labelGroup.translation = [3, H - 26]
+        if sticker = "barcode"
+            rrRect(labelGroup, "0xFBFAF5FF", 0, 0, 44, 22)
+            x = 3
+            for each bw in [1, 2, 1, 3, 1, 1, 2, 1, 3, 1, 2, 1, 1]
+                if x + bw <= 42 then rrRect(labelGroup, "0x111111FF", x, 3, bw, 11)
+                x = x + bw + 2
+            end for
+            spineLabel(labelGroup, d.catNo, "bold", 8, "0x201915FF", 0, 13, 44, 9)
+        else if sticker = "number"
+            rrRect(labelGroup, "0xEAD4A4FF", 1, 0, 42, 22)
+            spineLabel(labelGroup, (100 + rrLongMod(rrKeyHash(mv.k), 900)).ToStr(), "italic", 16, "0x302418FF", 0, 0, 44, 22)
+        else if sticker = "residue"
+            rrRect(labelGroup, "0xE4C7A59A", 0, 3, 21, 9)
+            rrRect(labelGroup, "0xEDDABB88", 3, 1, 11, 14)
+        else if sticker = "repair"
+            rrRect(labelGroup, "0xFCEAC545", 6, -6, 31, 21)
+            rrRect(labelGroup, "0xFFFFFF88", 7, 13, 30, 1)
+        else if sticker = "dot"
+            spineLabel(labelGroup, "●", "spine", 19, d.dotColor, 24, 20, 18, 22)
+        else if sticker = "staff"
+            rrRect(labelGroup, "0xFFE796FF", 0, 0, 44, 37)
+            spineLabel(labelGroup, "Staff", "italic", 15, "0x992C18FF", 0, 1, 44, 17)
+            spineLabel(labelGroup, "Pick!", "italic", 15, "0x992C18FF", 0, 17, 44, 18)
+        else if sticker = "new"
+            rrRect(labelGroup, "0xFF7127FF", 0, 0, 44, 37)
+            spineLabel(labelGroup, "NEW", "black", 14, "0x111111FF", 0, 2, 44, 17)
+            spineLabel(labelGroup, "ARRIVAL", "black", 10, "0x111111FF", 0, 18, 44, 15)
+        end if
     end if
     if mv.w
         seen = rrRect(t, "0x000000FF", 0, 0, W, H)
@@ -652,6 +675,9 @@ sub placeFrame(h as Integer)
 end sub
 
 sub showDetails(mv as Object)
+    m.cassette.visible = true
+    m.cassetteLabel.text = UCase(mv.t)
+    m.cassetteLabel.font = font("italic", 13)
     m.vTitle.text = UCase(mv.t)
     parts = []
     if mv.y > 0 then parts.push(mv.y.ToStr())

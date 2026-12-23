@@ -1408,6 +1408,7 @@ sub onWatchlistLoaded(e as Object)
         m.watch.titles = titles
         m.watch.at = m.uptime.TotalSeconds()
         if m.watch.at < 1 then m.watch.at = 1
+        if m.ui = "vault" and m.server <> invalid then sendVault()
     else
         m.watch.error = r.error
     end if
@@ -2015,6 +2016,7 @@ sub openVault()
 end sub
 
 sub showVault()
+    loadWatchlist(false)
     m.vault.visible = true
     m.vault.fade = "in"
     m.ui = "vault"
@@ -2025,7 +2027,7 @@ end sub
 sub sendVault()
     list = []
     for each mv in m.movies
-        list.push({ k: mv.k, t: mv.t, st: mv.st, y: mv.y, d: mv.d, r: mv.r, g: mv.g, w: mv.w, a: mv.a, rt: mv.rt, lg: mv.lg })
+        list.push({ k: mv.k, t: mv.t, st: mv.st, y: mv.y, d: mv.d, r: mv.r, g: mv.g, w: mv.w, a: mv.a, rt: mv.rt, lg: mv.lg, th: mv.th, staff: onWatchlist(mv) })
     end for
     m.vault.serverUri = m.server.uri
     m.vault.token = m.server.token

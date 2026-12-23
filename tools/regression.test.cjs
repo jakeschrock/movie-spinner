@@ -227,3 +227,24 @@ sub main()
 end sub`);
   assert.deepEqual(result, [1, [[3, 'old'], [4, '9'], [5, 'old'], [6, 'old']], 0]);
 });
+
+test('phone and Roku agree on editions, wear and store stickers', () => {
+  const ids = [...Array.from({ length: 120 }, (_, i) => String(i)), '112355', '7632432'];
+  const actual = runBrs(roku('common') + `
+sub main()
+    out = []
+    for each k in ${JSON.stringify(ids)}
+        h = rrKeyHash(k)
+        out.push([rrEdition(h), rrSleeveStyle(h), rrSticker(h, false, false), rrSticker(h, false, true), rrSticker(h, true, true)])
+    end for
+    print FormatJson(out)
+end sub`);
+  const expected = vm.runInNewContext(between(app, 'function sleeveHash', 'function fillVhsBox') + `
+    ids.map(k => {
+      const h = sleeveHash(k);
+      return [sleeveEdition(h), sleeveStyle(h), storeSticker(h, false, false), storeSticker(h, false, true), storeSticker(h, true, true)];
+    })`, { ids });
+  assert.deepEqual(actual, JSON.parse(JSON.stringify(expected)));
+  assert.equal(new Set(actual.map(row => row[0])).size, 4);
+  assert.ok(actual.every(row => row[3] === 'staff' && row[4] === 'new'));
+});

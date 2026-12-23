@@ -767,7 +767,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 /* Back: tagline, title, two "stills", the summary, credits, and the rating, specs and barcode strip */
 .vhs-back {
   position: absolute; inset: 0; overflow: hidden; border-radius: 1px 3px 1px 2px;
-  background: var(--sleeve); color: var(--ink);
+  --body: #fff5df; background: #111d3b; color: #ff5549;
   display: flex; flex-direction: column; gap: 2.5cqw; padding: 6cqw 6.5cqw 5cqw;
   font-family: Helvetica, Arial, sans-serif; text-transform: none; text-align: left;
 }
@@ -784,53 +784,79 @@ dialog label { font-weight: 400; font-size: 19px; }
   transform: scaleX(-1);
 }
 .vhs-back > * { position: relative; flex: none; }
-.vhs-back-tag { font: italic 700 4.4cqw/1.2 Helvetica, Arial, sans-serif; opacity: .9; }
-.vhs-back-tag:empty { display: none; }
-.vhs-back-title {
-  font: 800 9cqw/.95 "HelveticaNeue-CondensedBold", "Arial Narrow", Impact, sans-serif;
-  text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere;
+.vhs-back-tag {
+  color: var(--body); font: italic bold 5cqw/1.1 Georgia, serif; text-align: center;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.vhs-stills { display: flex; gap: 2.5cqw; height: 24cqw; }
+.vhs-back-tag:empty { display: none; }
+.vhs-back-title, .vhs-back-logo { order: -1; text-align: center; }
+.vhs-back-title {
+  font: 900 var(--title-size)/1 "HelveticaNeue-CondensedBold", Impact, sans-serif;
+  text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;
+  max-height: calc(3 * var(--title-size)); overflow: hidden;
+}
+.vhs-back-logo { width: 100%; height: 19cqw; object-fit: contain; }
+.vhs-stills { display: flex; gap: 2cqw; height: 32cqw; }
 .vhs-stills[hidden] { display: none; }
 .vhs-stills span {
-  flex: 1; background: #222 var(--still) no-repeat; background-size: 260%;
-  box-shadow: 0 0 0 .6cqw var(--ink); filter: saturate(var(--sat, .78)) sepia(var(--sepia, .16));
+  flex: 1; background: #161518 var(--still) center / cover no-repeat;
+  border: .45cqw solid var(--body); filter: saturate(var(--sat)) sepia(var(--sepia));
 }
-.vhs-stills span:first-child { background-position: 20% 30%; transform: rotate(-1.5deg); }
-.vhs-stills span:last-child { background-position: 80% 70%; transform: rotate(1deg); }
-/* From the backdrop (a wide frame from the film): its left and right make two different shots */
-.vhs-box[data-still="backdrop"] .vhs-stills span { background-size: auto 190%; }
-.vhs-box[data-still="backdrop"] .vhs-stills span:first-child { background-position: 2% 40%; }
-.vhs-box[data-still="backdrop"] .vhs-stills span:last-child { background-position: 98% 55%; }
-/* From the poster: the upper middle, where the art is, and not the dark edges */
-.vhs-box[data-still="poster"] .vhs-stills span { background-size: 190%; }
-.vhs-box[data-still="poster"] .vhs-stills span:first-child { background-position: 35% 22%; }
-.vhs-box[data-still="poster"] .vhs-stills span:last-child { background-position: 62% 48%; }
+[data-edition="classic"] .vhs-stills span:first-child { background-image: var(--poster-photo, var(--still)); background-position: 35% 35%; }
+[data-edition="classic"] .vhs-stills span:last-child { background-position: 80% 60%; }
+[data-edition="classic"][data-still="poster"] .vhs-stills span:last-child { display: none; }
+[data-edition="classic"] .vhs-back-title, [data-edition="cinema"] .vhs-back-title { font-style: italic; }
+.vhs-stills span + span { display: none; }
+[data-edition="classic"][data-still="backdrop"][data-pair] .vhs-stills span + span { display: block; }
+[data-edition="cinema"] .vhs-back { background: #0d0c0b; }
+[data-edition="cinema"] .vhs-stills { order: -2; margin: -6cqw -6.5cqw -5cqw; height: 46cqw; }
+[data-edition="cinema"] .vhs-stills span { border: none; box-shadow: inset 0 -10cqw 8cqw -4cqw #0d0c0b; }
+[data-edition="cinema"] .vhs-back-logo, [data-edition="cinema"] .vhs-back-title { z-index: 1; }
+[data-edition="early"] .vhs-back {
+  --body: #141f35; color: #142852; background: #f3e7ce;
+}
+[data-edition="early"] .vhs-back-title { padding-top: 4cqw; border-top: 1.8cqw solid; box-shadow: 0 -1.6cqw #e57626; }
+[data-edition="early"] .vhs-back-tag { border-top: .65cqw solid #e57626; padding-top: 2cqw; }
+[data-edition="early"] .vhs-back-specs { border-top: 1cqw solid #152955; box-shadow: 0 -1cqw #e57626; }
+[data-edition="early"] .vhs-stills { height: 23cqw; }
+[data-edition="collector"] .vhs-back {
+  --body: #f9ebca; color: #ecc576; background: #062720;
+  outline: .9cqw double #d3ac64; outline-offset: -3cqw;
+}
+[data-edition="collector"] .vhs-back-title { font-family: Georgia, serif; font-weight: 500; letter-spacing: .25cqw; }
+[data-edition="collector"] .vhs-back-tag, [data-edition="collector"] .vhs-back-credits { color: inherit; }
+[data-edition="collector"] .vhs-stills { height: 27cqw; }
+[data-edition="collector"] .vhs-stills span { border-color: currentColor; }
 .vhs-back-sum {
   flex: 1 1 0; min-height: 0; overflow: hidden; color: var(--body);
-  font: 500 var(--sum-size, 5cqw)/1.28 Helvetica, Arial, sans-serif; letter-spacing: .005em;
+  font: 500 5.55cqw/1.22 Georgia, serif;
 }
+.vhs-back-sum.short { font-size: 6.15cqw; line-height: 1.26; }
 .vhs-notch-gap { float: left; width: 0; }
 .vhs-back-sum.clipped { -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
-.vhs-back-credits { color: var(--body); font: 600 3.3cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .02em; opacity: .85; text-align: center; text-wrap: balance; }
+.vhs-back-credits {
+  color: var(--body); font: 600 3.55cqw/1.2 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  text-transform: uppercase; text-align: center; text-wrap: balance; max-height: 12.8cqw; overflow: hidden;
+}
 .vhs-back-credits:empty { display: none; }
-/* One centered line of specs, then the rating, scores and barcode spread evenly across the foot */
 .vhs-back-specs {
-  font: 700 3cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .03em;
-  color: var(--body); text-align: center; white-space: nowrap; opacity: .85;
-  padding-top: 2cqw; border-top: .4cqw solid color-mix(in srgb, var(--body) 35%, transparent);
+  font: 700 3.6cqw/1.3 Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--body); text-align: center; white-space: nowrap;
+  padding-top: 2cqw; border-top: .4cqw solid currentColor;
 }
-.vhs-back-foot { display: flex; align-items: center; justify-content: space-between; gap: 2.5cqw; }
-.vhs-back-rating {
-  padding: 1cqw 1.6cqw; border: .6cqw solid currentColor;
-  font: 900 4.4cqw/1 Helvetica, Arial, sans-serif; white-space: nowrap;
-}
-.vhs-back-scores { font: 900 4.2cqw/1 Helvetica, Arial, sans-serif; color: var(--body); white-space: nowrap; }
+.vhs-back-foot { display: flex; align-items: center; justify-content: space-between; gap: 1cqw; color: var(--body); }
+.vhs-back-foot > * { min-width: 0; }
+.vhs-back-foot .vhs-spine-logo { margin: 0; font-size: 4cqw; }
+.vhs-back-rating { padding: .8cqw; border: .5cqw solid; font: 900 4cqw/1 Helvetica, sans-serif; white-space: nowrap; }
+.vhs-back-scores { font: 900 3.6cqw/1 Helvetica, sans-serif; white-space: nowrap; }
 .vhs-barcode {
-  width: 24cqw; height: 12cqw; padding: 1.2cqw 1.6cqw 2.6cqw;
-  background: var(--bars) content-box no-repeat, #f4f1e8;
+  width: 23cqw; padding: 1cqw; text-align: center; color: #171613; background: #faf5e6;
+  font: bold 2.45cqw/1 monospace; white-space: nowrap;
 }
-
+.vhs-barcode::before { content: ""; display: block; height: 7cqw; margin-bottom: .5cqw; background: var(--bars); }
+/* WebKit clips descendants of filtered buttons when the back zooms past the button. */
+.vhs-box.reading { filter: none; overflow: visible; }
+.vhs-back { box-shadow: 3px 6px 12px #03062988; }
 .vhs-box.reading + .vhs-tap { visibility: hidden; }
 .vhs-tap { color: var(--muted); font-size: 18px; text-transform: uppercase; margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) { .vhs-slot, .vhs-box, .vhs-slot.show .vhs-box { transition: none; } }
@@ -914,7 +940,7 @@ dialog label { font-weight: 400; font-size: 19px; }
   background: var(--spine-wear) center / 100% 100% no-repeat;
 }
 .vlt-tape.seen .vlt-sp { filter: saturate(.78) brightness(.95); }
-.vlt-still { flex: none; width: 100%; height: 31px; object-fit: cover; margin-bottom: 4px; }
+.vlt-still { flex: none; width: 90%; height: 33px; object-fit: cover; margin-bottom: 4px; border: .5px solid #efe2c399; }
 
 /* Printed on the spine */
 .vlt-logo { display: flex; flex-direction: column; align-items: center; margin-top: 7px; line-height: 1; }
@@ -962,15 +988,20 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vf10 { font-family: Baskerville, 'Baskerville Old Face', Georgia, serif; font-weight: 600; letter-spacing: .03em; }
 .vf11 { font-family: 'Gill Sans', 'Gill Sans MT', Optima, sans-serif; font-weight: 700; letter-spacing: .05em; }
 /* Store stickers: printed, slightly glossy, a little crooked */
-.vlt-stk { position: absolute; z-index: 6; box-shadow: 0 .5px 1px rgba(0,0,0,.45); }
+.vlt-stk { transform: rotate(var(--rot)); position: absolute; z-index: 6; box-shadow: 0 .5px 1px rgba(0,0,0,.45); }
 .vlt-stk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,.35), transparent 45%); border-radius: inherit; }
 .vlt-barcode { left: 3px; right: 3px; bottom: 3px; height: 15px; background: #fbfaf5; padding: 2px 2px 3px; transform: rotate(var(--rot, 0deg)); }
 .vlt-barcode span { display: block; height: 100%; background: repeating-linear-gradient(90deg, #111 0 1px, transparent 1px 2px, #111 2px 2.5px, transparent 2.5px 4px, #111 4px 5.5px, transparent 5.5px 6.5px); }
-.vlt-dot { width: 10px; height: 10px; border-radius: 50%; right: 1px; top: 3px; background: var(--dc); }
-.vlt-new { left: -1px; right: -1px; top: 4px; height: 24px; background: #ff5a1f; color: #111; transform: rotate(-1.5deg);
+.vlt-dot { width: 8px; height: 8px; border-radius: 50%; right: 2px; top: 18px; background: var(--dc); }
+.vlt-new { left: 1px; right: 1px; top: 5px; height: 21px; background: #ff7127; color: #111; border-radius: 2px;
   font: 900 5px/1.05 Helvetica, Arial, sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; letter-spacing: .03em; }
-.vlt-staff { left: 2px; right: 2px; top: 6px; height: 22px; background: #fff36b; color: #b31212; transform: rotate(2deg);
+.vlt-staff { left: 2px; right: 2px; top: 6px; height: 22px; background: #fff36b; color: #b31212; border-radius: 2px;
   font: 700 5.5px/1 'Marker Felt', 'Chalkboard SE', cursive; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+.vlt-number, .vlt-residue { left: 4px; right: 4px; bottom: 4px; text-align: center; background: #e2cba1; color: #392c20;
+  font: 700 8px/13px 'Marker Felt', cursive; clip-path: polygon(0 5%,100% 0,95% 30%,100% 48%,94% 100%,0 91%,5% 45%); }
+.vlt-residue { right: 13px; height: 7px; opacity: .66; bottom: 9px; }
+.vlt-repair { left: 4px; right: 2px; top: -3px; height: 14px; border: .5px solid #fff5; background: linear-gradient(60deg,#ffda8444,#fff1 48%,#fff9 52%,#fff2 57%); }
 
 /* The pulled tape's card, above the tab bar */
 .vlt-peek { position: fixed; z-index: 20; left: 12px; right: 12px; max-width: 520px; margin: 0 auto;

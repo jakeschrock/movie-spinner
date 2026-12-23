@@ -167,6 +167,51 @@ function rrKeyHash(k as String) as Dynamic
     return h
 end function
 
+' Match sleeveStyle in app.js. Long integers keep the second product exact.
+function rrSleeveStyle(h as Dynamic) as Integer
+    seed = ((rrLongMod(h, 65521) + 1) * 7919&) mod 65537&
+    roll = rrLongMod((seed * (seed + 47&)) mod 65537&, 100)
+    if roll < 45 then return 0
+    if roll < 68 then return 1
+    if roll < 80 then return 4
+    if roll < 90 then return 2
+    if roll < 95 then return 6
+    if roll < 97 then return 5
+    if roll < 99 then return 3
+    return 7
+end function
+
 function rrLongMod(h as Dynamic, n as Integer) as Integer
     return (h mod n).ToStr().ToInt()
+end function
+
+function rrWearStrength(style as Integer) as Float
+    strengths = [0.16, 0.34, 0.45, 0.56, 0.38, 0.58, 0.50, 0.68]
+    return strengths[style]
+end function
+
+' Same print run and store markings as the phone, including for sequential Plex ids.
+function rrPrintRoll(h as Dynamic, factor as Integer) as Integer
+    seed = ((rrLongMod(h, 65521) + 1) * factor) mod 65537&
+    return rrLongMod((seed * (seed + 47&)) mod 65537&, 100)
+end function
+
+function rrEdition(h as Dynamic) as String
+    roll = rrPrintRoll(h, 3571)
+    if roll < 40 then return "classic"
+    if roll < 70 then return "cinema"
+    if roll < 90 then return "early"
+    return "collector"
+end function
+
+function rrSticker(h as Dynamic, fresh as Boolean, staff as Boolean) as String
+    if fresh then return "new"
+    if staff then return "staff"
+    roll = rrPrintRoll(h, 11003)
+    if roll < 8 then return "dot"
+    if roll < 13 then return "barcode"
+    if roll < 16 then return "number"
+    if roll < 18 then return "residue"
+    if roll < 20 then return "repair"
+    return ""
 end function

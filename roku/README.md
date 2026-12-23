@@ -40,7 +40,9 @@ it talks to Plex for account linking, server discovery and your watchlist, and t
 - **Watch the trailer** plays the movie's trailer from Plex: a trailer file you keep beside the movie, or one
   of Plex's online trailers (they come through your server; Plex Pass). Plex doesn't count it as watching the
   movie. A movie Plex has no trailer for says so on the button.
-- **▶ (Right)** turns the box over to read the back: tagline, story, cast, specs and scores.
+- **▶ (Right)** turns the box over to read the story, cast, specs and scores.
+  Each title has the same back-cover design on both devices, drawn from classic rental,
+  cinematic, early VHS and collector’s editions.
 - **Spin again** won't give you a tape you've already had out tonight (while there are others).
   **◀** brings back the tape before (round to the newest after the first). **Back to the VCR** (or the
   remote's Back) returns to the VCR's keys. While a tape is out, the VCR's display shows its title.
@@ -50,8 +52,8 @@ it talks to Plex for account linking, server discovery and your watchlist, and t
 - **The Vault** (the VAULT key): your whole library as tapes on video-store shelves, one shelf per
   genre, A–Z along each, like the phone's Vault tab. A movie goes on its first genre that has at least 3 tapes;
   the rest are on "Other". Each spine has the same sleeve colors and studio as the movie's VHS box, its title
-  logo from Plex (typed when Plex has none), and the store's stickers (NEW RELEASE on movies added in the last
-  two weeks). Seen tapes are a little faded. **OK** takes the tape out: the VCR rewinds it (be kind!) and it
+  logo from Plex (typed when Plex has none), a poster thumbnail and at most one store sticker. NEW ARRIVAL marks movies added in the last
+  two weeks. Staff Pick marks older watchlist titles. Seen tapes are a little faded. **OK** takes the tape out: the VCR rewinds it (be kind!) and it
   pops up as the pick, with Watch now and the rest; **Back to the Vault** returns to the same spot.
 - The movie list reloads every 5 minutes while you're choosing, so new movies show up.
 

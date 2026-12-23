@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 55; // keep in step with CACHE in sw.js
+const APP_VERSION = 56; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -529,6 +529,21 @@ function dressCover(el, h) {
   return style;
 }
 
+// Independent print runs shared with the Roku renderer (common.brs).
+function sleeveEdition(h) {
+  const seed = (h % 65521 + 1) * 3571 % 65537;
+  const roll = (seed * (seed + 47) % 65537) % 100;
+  return roll < 40 ? 'classic' : roll < 70 ? 'cinema' : roll < 90 ? 'early' : 'collector';
+}
+function storeSticker(h, fresh, staff) {
+  if (fresh) return 'new';
+  if (staff) return 'staff';
+  const seed = (h % 65521 + 1) * 11003 % 65537;
+  const roll = (seed * (seed + 47) % 65537) % 100;
+  return roll < 8 ? 'dot' : roll < 13 ? 'barcode' : roll < 16 ? 'number' :
+    roll < 18 ? 'residue' : roll < 20 ? 'repair' : '';
+}
+
 function fillVhsBox(k) {
   const m = movieByKey(k);
   if (!m) return;
@@ -573,40 +588,58 @@ function fillVhsBox(k) {
   const noArt = $('#vhsNoArt');
   const src = posterUrl(m, 400);
   const stills = $('#vhsStills');
-  img.onerror = () => { img.hidden = true; noArt.textContent = m.t; stills.dataset.art = ''; fillVhsBack(m); };
-  const cssUrl = (u) => `url("${u.replace(/["\\]/g, '')}")`;
-  let hasBackdrop = false;
+  d.edition = sleeveEdition(h);
+  d.still = '';
+  stills.dataset.art = '';
+  box.style.removeProperty('--poster-photo');
+  delete d.pair;
+  const cssUrl = (url) => `url(${JSON.stringify(url)})`;
+  img.onerror = () => { img.hidden = true; noArt.textContent = m.t; fillVhsBack(m); };
   img.onload = () => {
     img.hidden = false; noArt.textContent = '';
-    if (hasBackdrop) return;
-    // No backdrop: crop two "stills" from the poster
-    box.style.setProperty('--still', cssUrl(img.src));
-    box.dataset.still = 'poster';
-    stills.dataset.art = 'yes'; fillVhsBack(m);
+    box.style.setProperty('--poster-photo', cssUrl(img.src));
+    d.pair = 'yes';
+    if (d.still !== 'backdrop') {
+      box.style.setProperty('--still', cssUrl(img.src));
+      d.still = 'poster';
+    }
+    stills.dataset.art = 'yes';
+    fillVhsBack(m);
   };
-  stills.dataset.art = '';
-  box.dataset.still = '';
-  // Real frames from the film when Plex has a backdrop: the left and right of it
   const bgSrc = backdropUrl(m);
   if (bgSrc) {
     const bg = new Image();
     bg.onload = () => {
-      if (box.dataset.k !== String(m.k)) return; // a newer pick took the box
-      hasBackdrop = true;
+      if (box.dataset.k !== String(m.k)) return;
       box.style.setProperty('--still', cssUrl(bg.src));
-      box.dataset.still = 'backdrop';
-      stills.dataset.art = 'yes'; fillVhsBack(m);
+      d.still = 'backdrop';
+      stills.dataset.art = 'yes';
+      fillVhsBack(m);
     };
     bg.src = bgSrc;
+  }
+  const logo = $('#vhsBackLogo');
+  const title = $('#vhsBackTitle');
+  title.hidden = false;
+  logo.hidden = true;
+  logo.removeAttribute('src');
+  const logoSrc = logoBlobs.get(logoKey(m)) || logoUrl(m);
+  if (logoSrc && (d.edition === 'classic' || d.edition === 'cinema')) {
+    logo.onload = () => {
+      if (box.dataset.k !== String(m.k) || !logo.naturalWidth) return;
+      title.hidden = true;
+      logo.hidden = false;
+      fillVhsBack(m);
+    };
+    logo.src = logoSrc;
   }
   img.hidden = true;
   noArt.textContent = src ? '' : m.t;
   img.removeAttribute('src');
   if (src) img.src = src;
 
-  // The back: same sleeve colors, the body text in plain black or off-white so it reads easily
-  const lum = parseInt(sleeve.slice(1, 3), 16) + parseInt(sleeve.slice(3, 5), 16) + parseInt(sleeve.slice(5, 7), 16);
-  box.style.setProperty('--body', lum > 380 ? '#1c1a17' : '#ebe7dc');
+  $('#vhsBarcode').textContent = `0 ${$('#vhsCatNo').textContent} ${String(h % 100000).padStart(5, '0')}`;
+  box.style.setProperty('--title-size', m.t.length > 32 ? '6cqw' : m.t.length > 18 ? '8cqw' : '10cqw');
   $('#vhsBackTag').textContent = m.tl || '';
   $('#vhsBackTitle').textContent = m.t;
   $('#vhsBackRating').textContent = m.r || 'NR';
@@ -630,19 +663,12 @@ function fillVhsBox(k) {
   fillVhsBack(m);
   turnVhsTo(VHS_REST + Math.round((vhsTurn - VHS_REST) / 360) * 360, { animate: false }); // a new pick shows its front
 }
-// Fit the summary on the back: drop the stills if it's long, then shrink the type until it all fits.
+// Preserve a readable excerpt on long descriptions. Tapping opens the full text.
 function fillVhsBack(m) {
   const sum = $('#vhsBackSum');
   const stills = $('#vhsStills');
   sum.textContent = m.s || 'No description on this tape.';
-  const fits = () => sum.scrollHeight <= sum.clientHeight + 1;
-  const tryFit = (lo) => {
-    for (let size = 6; size >= lo; size -= .25) {
-      $('#vhsBox').style.setProperty('--sum-size', `${size}cqw`);
-      if (fits()) return true;
-    }
-    return false;
-  };
+  sum.classList.toggle('short', sum.textContent.length < 205);
   // Wrap the text around the thumb notch cut into the back's left edge, wherever it lands in the summary
   const wrapNotch = () => {
     sum.querySelectorAll('.vhs-notch-gap').forEach((el) => el.remove());
@@ -664,9 +690,11 @@ function fillVhsBack(m) {
   };
   stills.hidden = stills.dataset.art !== 'yes';
   wrapNotch();
-  if (!tryFit(5) && !stills.hidden) { stills.hidden = true; wrapNotch(); }
-  const ok = tryFit(4.2);
-  sum.classList.toggle('clipped', !ok);
+  if (sum.clientHeight < $('#vhsBox').offsetWidth * .34 && !stills.hidden) {
+    stills.hidden = true;
+    wrapNotch();
+  }
+  sum.classList.toggle('clipped', sum.scrollHeight > sum.clientHeight + 1);
 }
 
 /* Drag the box sideways to spin it. Let go and it settles on its front or its back. */
@@ -1207,7 +1235,7 @@ function spineHtml(m) {
   const ttl = `<span class="vlt-tw"><span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`
     + (lg ? `<img class="vlt-lg" data-src="${esc(lg)}" data-key="${esc(logoKey(m))}" alt="" decoding="async">` : '')
     + '</span>';
-  const still = layout === 'art' || layout === 'rule' ? posterUrl(m, 64) : '';
+  const still = posterUrl(m, 64);
   const photo = still ? `<img class="vlt-still" src="${esc(still)}" loading="lazy" decoding="async" alt="" onerror="this.remove()">` : '';
   const foot = `${photo}<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
   const inner = {
@@ -1217,14 +1245,13 @@ function spineHtml(m) {
     stripes: `<span class="vlt-s"></span>${logo}${ttl}<span class="vlt-s lo"></span>${foot}`,
     frame: `${logo}${ttl}${foot}`,
   }[layout];
-  // Store stickers: new arrivals get NEW RELEASE, your Plex watchlist gets a staff pick
-  let stk = '';
-  if (r() < .16) stk += `<span class="vlt-stk vlt-barcode" style="--rot:${(r() * 3 - 1.5).toFixed(1)}deg"><span></span></span>`;
-  if (r() < .22) stk += `<span class="vlt-stk vlt-dot" style="--dc:${pick(['#ffd528', '#ffc11b', '#ff851d', '#e73620'])}"></span>`;
-  if (isNew(m)) stk += '<span class="vlt-stk vlt-new">NEW<br>RELEASE</span>';
-  else if (onWatchlist(m)) stk += '<span class="vlt-stk vlt-staff">Staff<br>pick!</span>';
+  const sticker = storeSticker(h, isNew(m), onWatchlist(m));
+  const labels = { new: 'NEW<br>ARRIVAL', staff: 'Staff<br>Pick!', number: 100 + h % 900,
+    barcode: '<span></span>', dot: '', repair: '', residue: '' };
+  const angle = (r() * 12 - 6).toFixed(1);
+  const stk = sticker ? `<span aria-hidden="true" class="vlt-stk vlt-${sticker}" style="--rot:${angle}deg;--dc:${pick(['#ffc027', '#ffda32', '#f68932'])}">${labels[sticker]}</span>` : '';
   const cls = `vlt-tape${m.w ? ' seen' : ''}${h % 11 === 3 ? ' lean' : ''}${isDark(a) ? '' : ' light'}`;
-  return `<div class="${cls}${lg ? ' lg-wait' : ''}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${194 + Math.round(r() * 6)}px">`
+  return `<div class="${cls}${lg ? ' lg-wait' : ''}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}${sticker === 'new' ? ', New arrival' : sticker === 'staff' ? ', Staff pick' : ''}" style="--h:${194 + Math.round(r() * 6)}px">`
     + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${stk}</div></div>`;
 }
 
@@ -1391,7 +1418,7 @@ function renderVault() {
   }
   // For the staff-pick stickers; at most one try every 5 minutes, so a failed load can't loop
   if (Date.now() - vaultWatchlistTry > 5 * 60 * 1000) { vaultWatchlistTry = Date.now(); loadWatchlist(); }
-  const sig = `${watchlist.ids.size}|${watchlist.titles.size}|${lib.movies.map((m) => `${m.k}:${m.t}:${m.w}:${m.a}:${m.lg ? 1 : 0}:${m.g.join(',')}`).join('|')}`;
+  const sig = `${watchlist.ids.size}|${watchlist.titles.size}|${lib.movies.map((m) => `${m.k}:${m.t}:${m.w}:${m.a}:${m.lg || ''}:${m.th || ''}:${onWatchlist(m) ? 1 : 0}:${m.g.join(',')}`).join('|')}`;
   if (sig === vaultDrawn) return; // already on the shelves
   vaultDrawn = sig;
   closeVaultPeek();

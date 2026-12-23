@@ -14,13 +14,14 @@ The phone app uses plain HTML/CSS/JS with no build step or separate account.
 - **Spin tab**: press PLAY (or tap the VCR). It searches through your movies on its green display, slows
   down, and the tray pops up with the pick's tape, with tape-motor and eject sounds made in the browser.
   Choose All movies, Haven't seen or Watchlist. Filter by genre, holiday (Christmas or Halloween),
-  length, decade and Rotten Tomatoes score. Drag the box to turn it over. Tap it for the poster, year,
+  length, decade and Rotten Tomatoes score. Drag the box to see its back cover. Each title keeps one of four printed designs across phone and Roku. Tap it for the poster, year,
   runtime and plot, with **Spin again**, **Find similar** and **Add to watchlist**.
 - **Movies tab**: your whole Plex movie list with posters, search, and sort (A–Z, Newest, Year, Unwatched).
   Movies added in the last 14 days get a **New** tag. Tap a movie to read about it, open it in Plex,
   or switch off **On the wheel** to leave it out of spins.
 - **Vault tab**: swipe through shelves by genre. Tap a tape to pull it out, then choose Plex or Info.
-  The phone saves title logos for future visits.
+  Spines show poster art when available. New Arrival marks movies added in the last two weeks,
+  and Staff Pick marks older watchlist titles. The phone saves title logos for future visits.
 - **TV tab**: the Roku's TV guide channels (below), watched on the phone. The same guide as on the TV:
   the highlighted program's picture and details on top, then a row per channel that scrolls sideways through
   the next 12 hours, with a gold line at now. Tap a program to see it; tap the channel number, **▶ Watch**, or

@@ -35,7 +35,8 @@
       <Label id="backTitle" translation="[40,60]" width="520" horizAlign="center" wrap="true" maxLines="2"/>
       <Poster id="backLogo" translation="[60,60]" width="480" height="104" loadDisplayMode="scaleToFit" loadWidth="960" loadHeight="208" visible="false"/>
       <Group id="photo" translation="[30,190]">
-        <Rectangle width="540" height="250" color="0xF4F1EAFF"/>
+        <Rectangle id="photoMat" width="540" height="250" color="0xF4F1EAFF"/>
+        <Poster id="insetPhoto" translation="[5,5]" width="260" height="180" loadDisplayMode="scaleToZoom" loadWidth="372" loadHeight="560"/>
         <Poster id="still" translation="[7,7]" width="526" height="236" loadDisplayMode="scaleToZoom" loadWidth="1052" loadHeight="472"/>
       </Group>
       <Label id="backSum" translation="[40,460]" width="520" wrap="true" lineSpacing="4"/>

@@ -5,7 +5,7 @@
      "take" means OK on a tape (current() says which), "close" means Back. -->
 <component name="Vault" extends="Group">
   <interface>
-    <!-- short movie records (k t st y d r g w a rt lg), from MainScene -->
+    <!-- short movie records (k t st y d r g w a rt lg th staff), from MainScene -->
     <field id="movies" type="array" onChange="onMovies"/>
     <field id="serverUri" type="string"/>
     <field id="token" type="string"/>
@@ -34,8 +34,13 @@
       text="NO TAPES ON THE SHELVES YET"/>
 
     <!-- the focused tape -->
-    <ShadowText id="vTitle" translation="[96,950]" width="1728" size="58" shadow="4" color="0xFFE14DFF"/>
-    <RichLine id="vMeta" translation="[96,1014]" width="1728" size="38" color="0xC9D0FFFF"/>
+    <Group id="cassette" translation="[96,951]" visible="false">
+      <Poster uri="pkg:/images/cassette.jpg" width="220" height="120"/>
+      <Label id="cassetteLabel" translation="[68,39]" width="84" height="37" color="0x201915FF"
+        wrap="true" maxLines="2" horizAlign="center" vertAlign="center"/>
+    </Group>
+    <ShadowText id="vTitle" translation="[344,950]" width="1480" size="58" shadow="4" color="0xFFE14DFF"/>
+    <RichLine id="vMeta" translation="[344,1014]" width="1480" size="38" color="0xC9D0FFFF"/>
 
     <!-- fades the Vault in and out: one plain rectangle (fading the whole Vault blacks out the TV) -->
     <Rectangle id="cover" width="1920" height="1080" color="0x1A2BB4FF" opacity="0"/>

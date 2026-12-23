@@ -85,7 +85,7 @@ function paintFront(job as Object, g as Object, poster as Object) as Object
     textAt(bm, "HI-FI", 384, 646, ink, "bold", 15, "r")
     textAt(bm, "STEREO", 384, 664, ink, "bold", 11, "r")
     overlay(bm, "pkg:/images/box_front_light.png", g.w, g.h, -1)
-    overlay(bm, "pkg:/images/wear_front.png", g.w, g.h, -256 + job.wear)
+    overlay(bm, "pkg:/images/front-" + job.wear + ".png", g.w, g.h, -256 + job.wearAlpha)
     bm.Finish()
     return bm
 end function
@@ -133,6 +133,7 @@ function paintSpine(job as Object, g as Object, logo as Object) as Object
     tinted(bm, "pkg:/images/vhs_logo.png", 17, 600, 76, 32, ink)
     textAt(bm, job.catNo, mid, 660, ink, "bold", 15, "c")
     overlay(bm, "pkg:/images/box_spine_light.png", g.d, g.h, -1)
+    overlay(bm, "pkg:/images/spine-" + job.wear + ".png", g.d, g.h, -256 + job.wearAlpha)
     bm.Finish()
     return bm
 end function
