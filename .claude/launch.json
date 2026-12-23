@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "roku-preview",
+      "runtimeExecutable": "roku/.venv/bin/python",
+      "runtimeArgs": ["roku/preview/serve.py"],
+      "port": 8793
+    }
+  ]
+}

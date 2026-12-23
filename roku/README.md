@@ -143,6 +143,12 @@ doesn't ask again. A Roku holds one app installed this way at a time, and turnin
   `TvGuide.brs` is the TV guide and its player, `TvSchedule.brs` works out what's on each channel when).
   Only the tapes on and near the screen are built, a few dozen at a time.
 - Check it: `cd roku && npm install && npm run lint` (BrighterScript, a free linter).
+- **Try it on the Mac first**: `roku/.venv/bin/python roku/preview/serve.py`, then open http://localhost:8793 (in the Claude
+  app, ask to start `roku-preview`). It runs this folder's app, unedited, in the free brs-engine simulator with a clickable
+  remote, made-up movies and channels, and a test card for every video. It never contacts Plex or a TV. After a change, press
+  "Restart with latest code". It can't show: real TV speed or picture memory, how sharp edges look on the bedroom TV (720p mode
+  uses that TV's layout, but is still drawn at 1080p), resuming or joining a channel partway (the simulator always plays from
+  the start), or whether a real file plays. Check those on the bedroom TV.
 - Install the change: `roku/tools/sideload.sh` puts it on every TV in `.roku-dev`. Bump `build_version` in
   `app/manifest` too. Installing opens the app, so a TV that's in another app (say, playing Netflix) is skipped;
   install there later with `roku/tools/sideload.sh bedroom`.

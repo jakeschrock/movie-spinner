@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flick Pick TV preview</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --line: #3a3d46; --key: #24262d; --ink: #eceef2; --dim: #a2a7b3; --accent: #ffd23e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #121317; color: var(--ink); font: 14px/1.4 -apple-system, system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  #tv { position: relative; width: min(100%, calc((100vh - 210px) * 16 / 9)); min-width: min(100%, 420px); aspect-ratio: 16 / 9;
+        background: #000; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 6px #000, 0 0 0 7px var(--line); }
+  #display { width: 100%; height: 100%; display: block; }
+  #player { display: none; }
+  #power { position: absolute; inset: 0; width: 100%; border: 0; background: #000; color: var(--ink); font: inherit; font-size: 18px; cursor: pointer; }
+  #power small { display: block; margin-top: 6px; color: var(--dim); font-size: 13px; }
+  #remote { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: center; }
+  .pad { display: grid; grid-template-columns: repeat(3, 46px); grid-auto-rows: 36px; gap: 4px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 76px); grid-auto-rows: 36px; gap: 6px; }
+  button.k, .tools button, .tools select { background: var(--key); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; font: inherit; cursor: pointer; }
+  button.k { touch-action: none; user-select: none; }
+  button.k:active, button.k.on { background: var(--accent); color: #17181c; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tools { display: grid; gap: 6px; }
+  .tools button, .tools select { height: 36px; padding: 0 12px; }
+  #info { color: var(--dim); text-align: center; max-width: 760px; }
+  #info b { color: var(--ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="tv">
+  <canvas id="display" width="1920" height="1080"></canvas>
+  <video id="player" crossorigin="anonymous" playsinline></video>
+  <button id="power">Turn on the TV<small>Made-up movies, nothing goes to your Plex or your TVs</small></button>
+</div>
+<div id="remote">
+  <div class="pad">
+    <span></span><button class="k" data-k="up" aria-label="Up">▲</button><span></span>
+    <button class="k" data-k="left" aria-label="Left">◀</button><button class="k" data-k="select">OK</button><button class="k" data-k="right" aria-label="Right">▶</button>
+    <span></span><button class="k" data-k="down" aria-label="Down">▼</button><span></span>
+  </div>
+  <div class="keys">
+    <button class="k" data-k="back">Back</button><button class="k" data-k="info">✱</button><button class="k" data-k="instantreplay">Replay</button>
+    <button class="k" data-k="rev">◀◀</button><button class="k" data-k="play">▶‖</button><button class="k" data-k="fwd">▶▶</button>
+  </div>
+  <div class="tools">
+    <button id="restart">Restart with latest code</button>
+    <select id="screen" aria-label="Which TV to act like">
+      <option value="1080p">Living room (1080p)</option>
+      <option value="720p">Bedroom layout (720p)</option>
+    </select>
+  </div>
+</div>
+<div id="info"><span id="version"></span><br>Keyboard: arrows, Enter = OK, Esc = Back, 8 or * = ✱, Space = ▶‖, [ and ] = ◀◀ ▶▶</div>
+
+<script src="brs.api.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $('version').textContent = t; };
+const screenMode = localStorage.getItem('previewScreen') === '720p' ? '720p' : '1080p';
+$('screen').value = screenMode;
+$('screen').onchange = (e) => { localStorage.setItem('previewScreen', e.target.value); location.reload(); };
+$('restart').onclick = () => location.reload();
+
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'select', Escape: 'back',
+  Backspace: 'back', '*': 'info', 8: 'info', ' ': 'play', '[': 'rev', ']': 'fwd' };
+let held = '';
+function down(k) { if (held) up(); held = k; send(() => brs.sendKeyDown(k)); }
+function up() { const k = held; if (k) send(() => brs.sendKeyUp(k)); held = ''; }
+// The simulator loses presses that come quicker than it draws, so they wait their turn
+const queue = [];
+let pacing = null;
+function send(f) {
+  queue.push(f);
+  if (pacing) return;
+  const next = () => { const g = queue.shift(); if (g) { g(); pacing = setTimeout(next, 60); } else pacing = null; };
+  next();
+}
+addEventListener('keydown', (e) => {
+  const k = KEYS[e.key];
+  if (!k || e.metaKey || e.ctrlKey || !$('power').hidden || e.target.tagName === 'SELECT') return;
+  e.preventDefault();
+  if (!e.repeat) down(k);
+});
+addEventListener('keyup', (e) => { if (KEYS[e.key]) up(); });
+addEventListener('blur', up);
+for (const b of document.querySelectorAll('button.k')) {
+  b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); down(b.dataset.k); };
+  b.onpointerup = b.onpointercancel = up;
+}
+
+async function start() {
+  const info = await (await fetch('app.json')).json();
+  const when = new Date(info.changed * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const ready = `Build ${info.build}, code last changed ${when}`;
+  say(ready);
+  brs.subscribe('preview', (event, data) => {
+    if (event === 'closed') { $('power').hidden = false; $('power').firstChild.textContent = 'The app closed. Turn it on again'; }
+    if (event === 'error') say(ready + '. The app hit an error: ' + (data?.message || data));
+  });
+  await brs.initialize({
+    developerId: 'flickpickpreview', friendlyName: 'Preview TV', displayMode: screenMode, corsProxy: location.origin + '/proxy/',
+    tmpVolSize: 64 * 1024 * 1024,
+    extensions: new Map([[brs.SupportedExtension.SceneGraph, './brs-sg.js']]),
+  }, { debugToConsole: true, disableKeys: true, disableGamePads: true });
+  $('power').onclick = async () => {
+    $('power').hidden = true;
+    brs.execute('app.zip', await (await fetch('app.zip')).arrayBuffer(), { clearDisplayOnExit: true });
+  };
+}
+if (!window.crossOriginIsolated) say('Open this at http://localhost:8793 (the simulator needs that exact address)');
+else start().catch((e) => say('The simulator could not start: ' + e.message));
+</script>
+</body>
+</html>

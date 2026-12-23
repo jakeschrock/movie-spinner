@@ -13,7 +13,12 @@ Only needed on a Mac where you'll work on the relay or the Roku app. The web app
 | Roku linter (`roku/node_modules`, BrighterScript) | Whichever Mac works on the Roku app | `cd ~/Projects/"Flick Pick"/roku && npm install` (needs Node: `brew install node` if `npm` is missing) | `roku/node_modules/.bin/bsc` exists |
 | BrightScript interpreter for the offline tests | Whichever Mac runs the tests | With Node/npm installed, run `npm install --prefix "$HOME/Library/Application Support/Flick Pick/tests" --ignore-scripts --no-audit --no-fund --save-exact brs@0.45.0` | From the project folder, `node --test tools/regression.test.cjs` |
 | Roku asset-builder Python env (`roku/.venv`) | Same, only if rebuilding fonts/pictures/sounds | `cd ~/Projects/"Flick Pick" && /usr/bin/python3 -m venv roku/.venv && roku/.venv/bin/pip install fonttools pillow numpy` | `roku/.venv/bin/python -c "import fontTools, PIL, numpy"` works |
+| Roku preview (runs the TV app in a browser tab; `.claude/launch.json` calls it `roku-preview`) | Whichever Mac works on the Roku app | Needs `roku/.venv` (row above) and `ffmpeg` (`brew install ffmpeg`, for the test movie). Then `npm install --prefix "$HOME/Library/Application Support/Flick Pick/preview" --ignore-scripts --no-audit --no-fund --save-exact brs-engine@2.7.3 brs-scenegraph@0.7.3` | `roku/.venv/bin/python roku/preview/serve.py` opens at http://localhost:8793 |
 | TV list for sideloading (`roku/.roku-dev`) | Same | It syncs through Synology; if missing, add one line per TV: name, IP, developer password (see roku/README.md). Jake supplies the passwords | `roku/.roku-dev` exists |
 | Pillow (only for `tools/make_icons.py`) | Only if regenerating icons | `/usr/bin/python3 -m pip install --user Pillow` | `/usr/bin/python3 -c "import PIL"` works |
 
 `node_modules`, `.venv`, `.wrangler`, `out` and `.cache` are excluded from Synology sync, so each Mac installs its own.
+
+## Trying Roku changes
+
+Before putting a Roku change on a TV, start `roku-preview` in the browser pane, press "Turn on the TV", and let Jake try it there. What it can't show is listed in roku/README.md under "Change it".
