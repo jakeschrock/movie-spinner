@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 53; // keep in step with CACHE in sw.js
+const APP_VERSION = 54; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -480,6 +480,19 @@ function seededRandom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+function sleeveHash(k) {
+  return [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+}
+
+// Same buckets as rrSleeveStyle on Roku. Keep wear independent of studio and layout.
+function sleeveStyle(h) {
+  const seed = (h % 65521 + 1) * 7919 % 65537;
+  const roll = (seed * (seed + 47) % 65537) % 100;
+  if (roll < 20) return 0;
+  if (roll < 75) return 1 + roll % 4;
+  if (roll < 95) return 5 + roll % 2;
+  return 7;
+}
 function fillVhsBox(k) {
   const m = movieByKey(k);
   if (!m) return;
@@ -493,7 +506,7 @@ function fillVhsBox(k) {
   const labelFs = Math.min(lines === 1 ? 11 : 6, 116 / Math.max(1, (m.t.length / lines) * .8));
   $('#vhsSideTitle').style.setProperty('--label-fs', labelFs.toFixed(2) + 'cqw');
   // Each movie gets its own sleeve and its own history of wear, the same every time.
-  const h = [...String(k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const h = sleeveHash(k);
   const rnd = seededRandom(h);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   const [sleeve, ink] = SLEEVES[h % SLEEVES.length];
@@ -510,17 +523,17 @@ function fillVhsBox(k) {
   $('#vhsFrontStudio').textContent = studio.replace('<br>', ' ');
   $('#vhsCatNo').textContent = String(10000 + (h % 89999));
 
-  // Wear: kept light, so the box reads clean
-  d.wear = pick(['light', 'light', 'medium']);
-  box.style.setProperty('--wear-x', rnd() < .5 ? 1 : -1); // so the scuffs aren't in the same spots
-  box.style.setProperty('--wear-y', rnd() < .5 ? 1 : -1);
-  const fade = (rnd() ** 1.5) * .6; // most are mildly faded, a few sat in a sunny window
-  box.style.setProperty('--sat', (.88 - fade * .35).toFixed(2));
-  box.style.setProperty('--sepia', (.08 + fade * .3).toFixed(2));
-  box.style.setProperty('--bright', (.98 - fade * .1).toFixed(2));
-  box.style.setProperty('--sun', (fade * .2).toFixed(2));
-  d.tape = ''; // no old tape or creases: the box stays minimal
-  d.crease = '';
+  const style = sleeveStyle(h);
+  const fade = [0, .04, .1, .12, .28, .15, .36, .44][style];
+  box.style.setProperty('--front-wear', `url("img/sleeves/front-${style}.png")`);
+  // Keep torn price labels and repair tape off the synopsis.
+  box.style.setProperty('--back-wear', `url("img/sleeves/front-${[0, 1, 2, 2, 4, 2, 6, 6][style]}.png")`);
+  box.style.setProperty('--spine-wear', `url("img/sleeves/spine-${style}.png")`);
+  box.style.setProperty('--sat', 1 - fade * .65);
+  box.style.setProperty('--sepia', fade * .32);
+  box.style.setProperty('--shine', style === 0 ? .36 : .14);
+  d.price = style > 0 && style < 5 && rnd() < .34 ? 'yes' : 'no';
+  d.peel = style >= 5 ? 'yes' : 'no';
 
   const img = $('#vhsPoster');
   const noArt = $('#vhsNoArt');
@@ -638,16 +651,23 @@ function showVhsAngle(deg) {
   const c = Math.cos(a), s = Math.sin(a);
   vhsShown = deg;
   box.style.setProperty('--ry', `${deg.toFixed(2)}deg`);
-  box.classList.toggle('show-front', c > 0);
-  box.classList.toggle('show-back', c < 0);
-  box.classList.toggle('show-spine', s > 0); // the left spine faces you when turned right
-  box.classList.toggle('show-side', s < 0);
   // Turned to the back, the box grows over the VCR for reading
   const back = Math.max(0, Math.min(1, (1 - Math.cos(((deg - VHS_REST) * Math.PI) / 180)) / 2));
   const w = box.offsetWidth || 1;
   const big = Math.max(1, Math.min(1.45, (document.documentElement.clientWidth - 32) / w));
-  box.style.setProperty('--zoom', (1 + (big - 1) * back).toFixed(3));
-  box.classList.toggle('reading', back > .5);
+  const zoom = 1 + (big - 1) * back;
+  box.style.setProperty('--zoom', zoom.toFixed(3));
+  // Perspective hides a face just before it turns fully edge-on. Keep the nearest
+  // corner below the header as it swings toward the camera.
+  const distance = 1500; // perspective in .vhs-3d
+  const ratio = w / (distance + .13 * w);
+  const near = w * (.5 * Math.abs(s) + .13 * Math.abs(c) - .13);
+  box.style.setProperty('--drop', `${(50 * near / distance).toFixed(2)}%`);
+  box.classList.toggle('show-front', c > .13 * ratio);
+  box.classList.toggle('show-back', c < -.13 * ratio);
+  box.classList.toggle('show-spine', s > .5 * ratio);
+  box.classList.toggle('show-side', s < -.5 * ratio);
+  box.classList.toggle('reading', back > .12 || Math.abs(s) > .65);
 }
 function turnVhsTo(deg, { animate = true } = {}) {
   cancelAnimationFrame(vhsAnim);
@@ -1131,7 +1151,7 @@ function vaultShelves(movies) {
 }
 
 function spineHtml(m) {
-  const h = [...String(m.k)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const h = sleeveHash(m.k);
   const rnd = seededRandom(h);
   const [mark, studio] = STUDIOS[Math.floor(rnd() * STUDIOS.length)]; // same first draw as the VHS box
   const [a, ink] = SLEEVES[h % SLEEVES.length];
@@ -1145,15 +1165,15 @@ function spineHtml(m) {
   const layout = pick(isDark(a) ? ['band', 'band', 'rule', 'art', 'art', 'stripes', 'frame'] : ['band', 'band', 'rule', 'stripes', 'frame']);
   const vars = [`--a:${a}`, `--b:${b}`, `--c:${pick(['#c84a1a', '#2a6fb0', '#7a1f6b', '#c79a2a'])}`, `--ink:${ink}`,
     `--bi:${isDark(b) ? '#f2efe6' : '#111'}`,
-    `--wx:${r() < .5 ? -1 : 1}`, `--wy:${r() < .5 ? -1 : 1}`, `--wo:${(.3 + r() * .6).toFixed(2)}`,
-    `--sun:${r() < .25 ? (.06 + r() * .1).toFixed(2) : 0}`, `--gy:${Math.round(25 + r() * 40)}%`,
-    `--edge:${(.15 + r() * .45).toFixed(2)}`];
+    `--spine-wear:url(img/sleeves/spine-${sleeveStyle(h)}.png)`, `--gy:${Math.round(25 + r() * 40)}%`];
   const logo = `<span class="vlt-logo"><span class="vlt-mk">${mark}</span><span class="vlt-st">${studio}</span></span>`;
   const lg = logoUrl(m);
   const ttl = `<span class="vlt-tw"><span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`
     + (lg ? `<img class="vlt-lg" data-src="${esc(lg)}" data-key="${esc(logoKey(m))}" alt="" decoding="async">` : '')
     + '</span>';
-  const foot = `<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
+  const still = layout === 'art' || layout === 'rule' ? posterUrl(m, 64) : '';
+  const photo = still ? `<img class="vlt-still" src="${esc(still)}" loading="lazy" decoding="async" alt="" onerror="this.remove()">` : '';
+  const foot = `${photo}<span class="vlt-foot"><span class="vlt-rating">${esc(spineRating(m.r))}</span><span class="vlt-vhs">VHS</span><span class="vlt-cat">${10000 + (h % 89999)}</span></span>`;
   const inner = {
     band: `<span class="vlt-band">${logo}</span>${ttl}${foot}`,
     rule: `${logo}<span class="vlt-r"></span>${ttl}<span class="vlt-r lo"></span>${foot}`,
@@ -1163,14 +1183,13 @@ function spineHtml(m) {
   }[layout];
   // Store stickers: new arrivals get NEW RELEASE, your Plex watchlist gets a staff pick
   let stk = '';
-  if (r() < .45) stk += `<span class="vlt-stk vlt-barcode" style="--rot:${(r() * 3 - 1.5).toFixed(1)}deg"><span></span></span>`;
-  if (r() < .3) stk += `<span class="vlt-stk vlt-dot" style="--dc:${pick(['#ff3fa4', '#39ff6a', '#ffb000', '#ff4b2b'])}"></span>`;
+  if (r() < .16) stk += `<span class="vlt-stk vlt-barcode" style="--rot:${(r() * 3 - 1.5).toFixed(1)}deg"><span></span></span>`;
+  if (r() < .22) stk += `<span class="vlt-stk vlt-dot" style="--dc:${pick(['#ffd528', '#ffc11b', '#ff851d', '#e73620'])}"></span>`;
   if (isNew(m)) stk += '<span class="vlt-stk vlt-new">NEW<br>RELEASE</span>';
   else if (onWatchlist(m)) stk += '<span class="vlt-stk vlt-staff">Staff<br>pick!</span>';
-  const crease = r() < .3 ? `<span class="vlt-crease" style="--cy:${Math.round(30 + r() * 120)}px;--cr:${(r() * 6 - 3).toFixed(1)}deg"></span>` : '';
   const cls = `vlt-tape${m.w ? ' seen' : ''}${h % 11 === 3 ? ' lean' : ''}${isDark(a) ? '' : ' light'}`;
-  return `<div class="${cls}${lg ? ' lg-wait' : ''}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${183 + Math.round(r() * 2)}px">`
-    + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${crease}${stk}</div></div>`;
+  return `<div class="${cls}${lg ? ' lg-wait' : ''}" role="button" tabindex="0" data-k="${esc(m.k)}" aria-label="${esc(m.t)}" style="--h:${194 + Math.round(r() * 6)}px">`
+    + `<div class="vlt-sp L-${layout}" style="${vars.join(';')}">${inner}${stk}</div></div>`;
 }
 
 // Title logos are saved on the phone for good, so after the first time they show at once.
@@ -1343,7 +1362,7 @@ function renderVault() {
   box.innerHTML = vaultShelves(lib.movies).map(([g, list]) => `<section class="vlt-shelf">
     <div class="vlt-sign"><span class="vlt-sign-lbl">${esc(g)}</span><small>${list.length} tape${list.length === 1 ? '' : 's'} ›</small></div>
     <div class="vlt-bay"><div class="vlt-row">${list.map(spineHtml).join('')}</div>
-    <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">3 DAY</span></div></div></section>`).join('');
+    <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">$1.99</span></div></div></section>`).join('');
   fitSpineTitles(box);
   logoQueue.length = 0;
   logoLater.length = 0;
@@ -1364,7 +1383,11 @@ function pullTape(el) {
   if (vaultPulled) vaultPulled.classList.toggle('pulled', false);
   vaultPulled = el;
   el.classList.add('pulled');
-  $('#vaultPeekArt').innerHTML = thumbHtml(m, 160);
+  $('#vaultPeekArt').innerHTML = thumbHtml(m, 200);
+  $('#vaultPeekArt').style.setProperty('--front-wear', `url("img/sleeves/front-${sleeveStyle(sleeveHash(m.k))}.png")`);
+  const label = $('#cassetteTitle');
+  label.textContent = m.t;
+  label.style.fontSize = m.t.length > 36 ? '3.5cqw' : m.t.length > 19 ? '4.5cqw' : '6cqw';
   $('#vaultPeekTitle').textContent = m.t;
   $('#vaultPeekMeta').textContent = metaLine(m);
   $('#vaultPeekPlex').href = plexWebUrl(m);
