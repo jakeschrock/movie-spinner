@@ -659,7 +659,7 @@ dialog label { font-weight: 400; font-size: 19px; }
     linear-gradient(rgba(255,220,150,.08), rgba(120,90,40,.12)),
     linear-gradient(100deg, rgba(255,255,255,.1), transparent 30%), /* matte: only a soft light */
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay; opacity: .45;
+  mix-blend-mode: overlay; opacity: .25;
   box-shadow: inset 0 0 8px rgba(0,0,0,.25);
 }
 .vhs-front::after {
@@ -671,12 +671,17 @@ dialog label { font-weight: 400; font-size: 19px; }
   background: linear-gradient(158deg, #fff0 2%, rgba(255,250,230,var(--shine)) 9%, transparent 21%),
     linear-gradient(90deg, #0006, #fff3 1.2%, transparent 3%, transparent 98%, #0006);
 }
-.vhs-box[data-price="yes"] .vhs-scuffs::before {
-  content: "$1.99"; position: absolute; top: 3%; right: 4%; width: 19cqw; height: 19cqw;
-  display: grid; place-items: center; transform: rotate(-13deg); border-radius: 50%;
-  background: linear-gradient(155deg, #ffec90, #f8c530 64%, #d49e26); color: #291d15;
-  font: 900 6.2cqw/1 'Arial Narrow', sans-serif; letter-spacing: -.35cqw;
-  box-shadow: 0 .45cqw .65cqw #0008, inset 0 .35cqw #fff6;
+.vhs-front::after, .vhs-spine::after, .vlt-sp::after, .vlt-peek-art::after {
+  opacity: var(--wear-opacity);
+  transform: var(--wear-flip);
+}
+.vhs-scuffs::before, .vlt-peek-art::before {
+  content: var(--price, none); position: absolute; top: var(--price-y); left: var(--price-x);
+  width: 16cqw; height: 16cqw; z-index: 1; text-shadow: none;
+  display: grid; place-items: center; transform: rotate(var(--price-angle)); border-radius: var(--price-radius);
+  background: linear-gradient(155deg, #fff5, transparent 60%, #59361026), var(--price-color); color: #291d15;
+  font: 900 5cqw/1 'Arial Narrow', sans-serif; letter-spacing: -.3cqw;
+  box-shadow: 0 .4cqw .55cqw #0006, inset 0 .3cqw #fff6;
 }
 .vhs-noart {
   position: absolute; inset: 0; display: grid; place-items: center; padding: 12%;
@@ -689,7 +694,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 /* Spine: the sleeve color with a studio badge, a big condensed title, the VHS logo and a catalog number */
 .vhs-spine {
   position: absolute; top: 0; bottom: 0; left: 37%; width: 26%;
-  background: var(--sleeve); color: var(--ink); border-radius: 1px;
+  background: linear-gradient(90deg,#0007,#0003 80%,#0006), var(--sleeve); color: var(--ink); border-radius: 1px;
   display: flex; flex-direction: column; align-items: center;
   padding: 5cqw 0 6cqw; overflow: hidden;
 }
@@ -699,7 +704,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 }
 .vhs-spine::after { /* edge wear, and darker because it's turned away from the light */
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: var(--spine-wear) center / 100% 100%, linear-gradient(90deg,#0007,#0003 80%,#0006);
+  background: var(--spine-wear) center / 100% 100%;
 }
 .vhs-studio {
   display: flex; flex-direction: column; align-items: center; gap: .5cqw; margin-bottom: 4cqw;
@@ -774,7 +779,7 @@ dialog label { font-weight: 400; font-size: 19px; }
   mix-blend-mode: overlay; opacity: .4; box-shadow: inset 0 0 8px rgba(0,0,0,.25);
 }
 .vhs-back::after {
-  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .62;
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: calc(.55 * var(--wear-opacity));
   background: var(--back-wear) center / 100% 100%;
   transform: scaleX(-1);
 }
@@ -896,7 +901,7 @@ dialog label { font-weight: 400; font-size: 19px; }
 .vlt-sp { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--a); color: var(--ink);
   display: flex; flex-direction: column; align-items: center; text-transform: none;
   border-radius: 2px 1px 1px 2px;
-  box-shadow: inset 1px 0 0 rgba(235,228,210,var(--edge,.35)), inset -1px 0 0 rgba(235,228,210,calc(var(--edge,.35) * .7)); }
+  box-shadow: inset 1px 0 0 rgba(235,228,210,var(--edge,.16)), inset -1px 0 0 rgba(235,228,210,calc(var(--edge,.16) * .7)); }
 /* shelf light, sun fade and paper grain */
 .vlt-sp::before { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
   background:
@@ -983,7 +988,7 @@ dialog label { font-weight: 400; font-size: 19px; }
   text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;
 }
 .vlt-peek-art::after { content: ""; position: absolute; inset: 0; background: var(--front-wear) center / 100% 100%; }
-.vlt-peek-art { width: 25%; aspect-ratio: 2/3; flex: none; background: #111; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.vlt-peek-art { container-type: inline-size; width: 25%; aspect-ratio: 2/3; flex: none; background: #111; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .vlt-peek-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .vlt-peek-text { min-width: 0; flex: none; overflow-wrap: anywhere; }
 .vlt-peek-title { margin: 0; font-size: 28px; line-height: 1; color: var(--accent); text-transform: uppercase; }

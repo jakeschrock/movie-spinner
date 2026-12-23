@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 54; // keep in step with CACHE in sw.js
+const APP_VERSION = 55; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -488,11 +488,47 @@ function sleeveHash(k) {
 function sleeveStyle(h) {
   const seed = (h % 65521 + 1) * 7919 % 65537;
   const roll = (seed * (seed + 47) % 65537) % 100;
-  if (roll < 20) return 0;
-  if (roll < 75) return 1 + roll % 4;
-  if (roll < 95) return 5 + roll % 2;
+  // Reserve the two taped textures (3 and 7) for three copies in a hundred.
+  if (roll < 45) return 0;
+  if (roll < 68) return 1;
+  if (roll < 80) return 4;
+  if (roll < 90) return 2;
+  if (roll < 95) return 6;
+  if (roll < 97) return 5;
+  if (roll < 99) return 3;
   return 7;
 }
+
+function sleeveFinish(h) {
+  const style = sleeveStyle(h);
+  const random = seededRandom(h ^ 0x31fb421d);
+  const strength = [.18, .38, .5, .62, .42, .65, .55, .76][style] * (.7 + .4 * random());
+  const flip = `scale(${random() < .5 ? -1 : 1},${random() < .5 ? -1 : 1})`;
+  return { style, strength: strength.toFixed(2), flip };
+}
+
+// Both the Spin box and the pulled Vault cover use this movie's print and sticker.
+function dressCover(el, h) {
+  const { style, strength, flip } = sleeveFinish(h);
+  el.style.setProperty('--front-wear', `url("img/sleeves/front-${style}.png")`);
+  el.style.setProperty('--wear-opacity', strength);
+  el.style.setProperty('--wear-flip', flip);
+  const random = seededRandom(h ^ 0x27d4eb2d);
+  const sticker = style !== 3 && style < 5 && random() < .04;
+  if (!sticker) {
+    el.style.setProperty('--price', 'none');
+  } else {
+    const pick = (values) => values[Math.floor(random() * values.length)];
+    el.style.setProperty('--price', pick(['"99¢"', '"$1.49"', '"$1.99"', '"$2.49"', '"$2.99"']));
+    el.style.setProperty('--price-x', (pick([3, 76]) + random() * 4) + '%');
+    el.style.setProperty('--price-y', (58 + random() * 17) + '%');
+    el.style.setProperty('--price-angle', (random() * 32 - 16) + 'deg');
+    el.style.setProperty('--price-color', pick(['#f8c530', '#e8d9ac', '#ef9554']));
+    el.style.setProperty('--price-radius', pick(['50%', '12%']));
+  }
+  return style;
+}
+
 function fillVhsBox(k) {
   const m = movieByKey(k);
   if (!m) return;
@@ -523,16 +559,14 @@ function fillVhsBox(k) {
   $('#vhsFrontStudio').textContent = studio.replace('<br>', ' ');
   $('#vhsCatNo').textContent = String(10000 + (h % 89999));
 
-  const style = sleeveStyle(h);
-  const fade = [0, .04, .1, .12, .28, .15, .36, .44][style];
-  box.style.setProperty('--front-wear', `url("img/sleeves/front-${style}.png")`);
+  const style = dressCover(box, h);
+  const fade = [0, .02, .05, .08, .12, .09, .18, .24][style];
   // Keep torn price labels and repair tape off the synopsis.
   box.style.setProperty('--back-wear', `url("img/sleeves/front-${[0, 1, 2, 2, 4, 2, 6, 6][style]}.png")`);
   box.style.setProperty('--spine-wear', `url("img/sleeves/spine-${style}.png")`);
   box.style.setProperty('--sat', 1 - fade * .65);
   box.style.setProperty('--sepia', fade * .32);
   box.style.setProperty('--shine', style === 0 ? .36 : .14);
-  d.price = style > 0 && style < 5 && rnd() < .34 ? 'yes' : 'no';
   d.peel = style >= 5 ? 'yes' : 'no';
 
   const img = $('#vhsPoster');
@@ -1163,9 +1197,11 @@ function spineHtml(m) {
   const fi = Math.floor(r() * SPINE_FONTS.length);
   const [size, upper] = SPINE_FONTS[fi];
   const layout = pick(isDark(a) ? ['band', 'band', 'rule', 'art', 'art', 'stripes', 'frame'] : ['band', 'band', 'rule', 'stripes', 'frame']);
+  const finish = sleeveFinish(h);
   const vars = [`--a:${a}`, `--b:${b}`, `--c:${pick(['#c84a1a', '#2a6fb0', '#7a1f6b', '#c79a2a'])}`, `--ink:${ink}`,
     `--bi:${isDark(b) ? '#f2efe6' : '#111'}`,
-    `--spine-wear:url(img/sleeves/spine-${sleeveStyle(h)}.png)`, `--gy:${Math.round(25 + r() * 40)}%`];
+    `--wear-opacity:${finish.strength}`, `--wear-flip:${finish.flip}`,
+    `--spine-wear:url(img/sleeves/spine-${finish.style}.png)`, `--gy:${Math.round(25 + r() * 40)}%`];
   const logo = `<span class="vlt-logo"><span class="vlt-mk">${mark}</span><span class="vlt-st">${studio}</span></span>`;
   const lg = logoUrl(m);
   const ttl = `<span class="vlt-tw"><span class="vlt-ttl vf${fi}" data-fs="${size}" style="font-size:${size}px">${esc(upper ? m.t.toUpperCase() : m.t)}</span>`
@@ -1362,7 +1398,7 @@ function renderVault() {
   box.innerHTML = vaultShelves(lib.movies).map(([g, list]) => `<section class="vlt-shelf">
     <div class="vlt-sign"><span class="vlt-sign-lbl">${esc(g)}</span><small>${list.length} tape${list.length === 1 ? '' : 's'} ›</small></div>
     <div class="vlt-bay"><div class="vlt-row">${list.map(spineHtml).join('')}</div>
-    <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">$1.99</span></div></div></section>`).join('');
+    <div class="vlt-board"><span class="vlt-chan">${esc(g)} · A–Z</span><span class="vlt-chan price">3 DAY</span></div></div></section>`).join('');
   fitSpineTitles(box);
   logoQueue.length = 0;
   logoLater.length = 0;
@@ -1384,7 +1420,7 @@ function pullTape(el) {
   vaultPulled = el;
   el.classList.add('pulled');
   $('#vaultPeekArt').innerHTML = thumbHtml(m, 200);
-  $('#vaultPeekArt').style.setProperty('--front-wear', `url("img/sleeves/front-${sleeveStyle(sleeveHash(m.k))}.png")`);
+  dressCover($('#vaultPeekArt'), sleeveHash(m.k));
   const label = $('#cassetteTitle');
   label.textContent = m.t;
   label.style.fontSize = m.t.length > 36 ? '3.5cqw' : m.t.length > 19 ? '4.5cqw' : '6cqw';
