@@ -55,6 +55,30 @@
 </div>
 <div id="info"><span id="version"></span><br>Keyboard: arrows, Enter = OK, Esc = Back, 8 or * = ✱, Space = ▶‖, [ and ] = ◀◀ ▶▶</div>
 
+<script>
+// The simulator sends finished pictures faster than the page can show them, and handling every one left no time
+// to show any: motion looked like a slideshow. So only the newest is handled, once each time the screen refreshes.
+const listen = Worker.prototype.addEventListener;
+Worker.prototype.addEventListener = function (type, fn, options) {
+  if (type !== 'message') return listen.call(this, type, fn, options);
+  let newest = null, waiting = false;
+  listen.call(this, type, (e) => {
+    if (!(e.data instanceof ImageData)) {
+      if (typeof e.data === 'string' && e.data.startsWith('end')) newest = null; // the app closed
+      return fn.call(this, e);
+    }
+    newest = e;
+    if (waiting) return;
+    waiting = true;
+    // just after a refresh, because the simulator blanks the picture until the next one
+    requestAnimationFrame(() => setTimeout(() => {
+      waiting = false;
+      if (newest) fn.call(this, newest);
+      newest = null;
+    }));
+  }, options);
+};
+</script>
 <script src="brs.api.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);

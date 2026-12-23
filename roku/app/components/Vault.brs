@@ -68,16 +68,17 @@ end function
 ' x, y: the first spine in its bay; w, h: a spine; pitch: from one spine to the next; edge: the focus outline;
 ' shelf: from one shelf to the next; clipX, clipW: the 21 slots
 function shelfSizes(px as Float) as Object
-    if px > 1 then return { x: 12, y: 87, w: 45, h: 252, k: 1.0, lean: 0, pitch: 51, edge: 9, shelf: 384, clipX: 12, clipW: 1068 }
-    return { x: 20, y: 87, w: 46, h: 251, k: 1.0, lean: 0, pitch: 50, edge: 8, shelf: 385, clipX: 18, clipW: 1052 }
+    if px > 1 then return { x: 12, y: 87, w: 45, h: 252, k: 1.0, pitch: 51, edge: 9, shelf: 384, clipX: 12, clipW: 1068 }
+    return { x: 20, y: 87, w: 46, h: 251, k: 1.0, pitch: 50, edge: 8, shelf: 385, clipX: 18, clipW: 1052 }
 end function
 
-' The tape in your hand: the same spine, k times the size, leaning toward you: its top is nearer, so it's
-' wider there (by lean on each side) than at the foot, and its top edge (lid high) shows.
+' The tape in your hand. Its foot stays the size it is on the shelf, and its top is twice as wide, because it
+' has tipped that much nearer to you. w, h: the size its spine is drawn, flat, before it's tilted (about what its
+' title comes out at). face: how high it stands once tilted. lid: how much of its top edge shows.
 ' Pictures of these sizes are made by tv_skins() in roku/tools/sleeves.py.
 function pulledSizes(px as Float) as Object
-    if px > 1 then return { w: 69, h: 366, k: 69 / 45, lean: 7.5, lid: 36 }
-    return { w: 70, h: 366, k: 70 / 46, lean: 7, lid: 36 }
+    if px > 1 then return { w: 66, h: 369, k: 66 / 45, foot: 45, top: 90, face: 351, lid: 45 }
+    return { w: 68, h: 371, k: 68 / 46, foot: 46, top: 92, face: 352, lid: 46 }
 end function
 
 function BAY_W() as Integer
@@ -498,7 +499,7 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
     d = design(mv)
     W = 50
     H = 273
-    slab(t, d.sleeve)
+    rrRect(t, d.sleeve, 0, 0, m.sz.w, m.sz.h)
 
     ' the studio's mark at the top, and the layout's printing around the title
     at = spineRoom(mv, d)
@@ -552,15 +553,15 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
     res = "1080"
     if m.px > 1 then res = "720"
     skin = t.createChild("Poster")
-    skin.setFields({ uri: "pkg:/images/" + skinName + "-" + d.wear.ToStr() + "-" + res + ".png", translation: [-m.sz.lean, 0], width: m.sz.w + 2 * m.sz.lean, height: m.sz.h })
+    skin.setFields({ uri: "pkg:/images/" + skinName + "-" + d.wear.ToStr() + "-" + res + ".png", width: m.sz.w, height: m.sz.h })
 
     ' One label per spine. Watchlist and arrival labels take precedence.
     sticker = rrSticker(rrKeyHash(mv.k), isNew(mv), mv.staff)
     if sticker <> "" then stick(t, sticker, mv, d)
     if mv.w
-        slab(t, "0x00000029")
+        rrRect(t, "0x00000029", 0, 0, m.sz.w, m.sz.h)
     end if
-    return { art: art, tg: tg, title: title }
+    return { art: art, tg: tg, title: title, span: at.span }
 end function
 
 ' A title logo, which takes the place of what's under it once it's in
@@ -570,7 +571,7 @@ sub spineLogo(tg as Object, id as String, uri as String, span as Float, d as Obj
     ' logos are made for dark backgrounds, so on a light sleeve they're printed in black, as on the phone
     p.id = id
     if d.light then p.blendColor = "0x000000FF"
-    m.logoTitles[id] = { under: under, ink: d.light, at: p.translation, w: p.width, h: p.height }
+    m.logoTitles[id] = { on: tg.getParent().id, under: under, ink: d.light, at: p.translation, w: p.width, h: p.height }
     p.observeField("loadStatus", "onLogo")
     p.uri = uri
 end sub
@@ -584,32 +585,9 @@ function spotY(y as Float) as Float
     return rrSnap(y * m.sz.h / 273, m.px)
 end function
 
-' How much wider than its foot a leaning spine is at y (in screen measure), on each side. It runs a pixel
-' under the yellow outline, whose smooth slanted edge covers the steps.
-function leanAt(y as Float) as Float
-    if m.sz.lean = 0 then return 0
-    return rrSnap(m.sz.lean * (1 - y / m.sz.h) + m.px, m.px)
-end function
-
-' The whole spine in one color: in a few pieces when it leans
-sub slab(parent as Object, color as String)
-    n = 1
-    if m.sz.lean > 0 then n = 4
-    for i = 0 to n - 1
-        y0 = rrSnap(m.sz.h * i / n, m.px)
-        y1 = rrSnap(m.sz.h * (i + 1) / n, m.px)
-        rrRect(parent, color, -leanAt(y0), y0, m.sz.w + 2 * leanAt(y0), y1 - y0)
-    end for
-end sub
-
 sub printed(parent as Object, color as String, x as Float, y as Float, w as Float, h as Float)
     kx = m.sz.w / 50
     ky = m.sz.h / 273
-    if x = 0 and w = 50 and m.sz.lean > 0 ' right across a leaning spine
-        out = leanAt(spotY(y))
-        rrRect(parent, color, -out, spotY(y), m.sz.w + 2 * out, rrAtLeast(rrSnap(h * ky, m.px), m.px))
-        return
-    end if
     ' a rule keeps the same thickness wherever it falls
     rrRect(parent, color, spot(x), spotY(y), rrAtLeast(rrSnap(w * kx, m.px), m.px), rrAtLeast(rrSnap(h * ky, m.px), m.px))
 end sub
@@ -764,6 +742,9 @@ sub onLogo(e as Object)
         for each u in lt.under
             u.visible = false
         end for
+        for each pl in m.pull
+            if pl.spine.id = lt.on then copyAgain(pl, pl.title)
+        end for
     else if st = "failed"
         p.visible = false
     end if
@@ -878,15 +859,15 @@ end sub
 ' back in while the next comes out. They're over the shelves, not in them, so nothing cuts them off. At rest
 ' they're never scaled, so the lettering is as sharp as the TV can make it.
 
-' The focused tape tips out from standing upright in its slot, hinged at its foot: first its top comes toward
-' you, then the whole tape comes closer. It ends up half as big again, wider at the top than the foot, its top
-' edge in view, with a soft shadow behind. There are two of these, so one can stand back up while the next tips
-' out. They're over the shelves, not in them, so nothing cuts them off. At rest they're never scaled, so the
-' lettering is as sharp as the TV can make it.
-'   node: its foot's place on the shelf, which slides along with the row
-'   tip:  the tape, growing from the middle of its foot
-'   trim: the spine, squeezed until its top is as wide as the tilt so far makes it
-'   bars: the yellow outline while its sides swing out; frame is the same outline, drawn sharper, at rest
+' The focused tape tips out from standing upright in its slot, as if a finger pulled its top toward you: its foot
+' stays put and stays the same size, while the nearer a part is to its top, the closer it comes and the bigger
+' it gets. The TV can't tilt a picture in depth, so the spine is drawn flat once, out of sight, and shown in
+' slices, each a little wider than the one below. There are two of these, so one can stand back up while the
+' next tips out. They're over the shelves, not in them, so nothing cuts them off.
+'   node:   the middle of its foot on the shelf, which slides along with the row
+'   spine:  the flat drawing, out of sight; copies says which slices have a copy of each of its parts
+'   bars:   the yellow outline while its sides swing out; frame is the same outline, smoother, at rest
+'   moves:  every field that changes as it tips, with its values from upright (first) to tilted (last)
 sub initPulls()
     m.pull = []
     m.held = 0
@@ -895,95 +876,206 @@ sub initPulls()
     if m.px > 1 then res = "720"
     b = m.big
     e = m.sz.edge
-    m.swing = Atn(b.lean / (b.h + e))
+
+    ' where the slices are cut, from foot (0) to top (1): finest along the title
+    m.cuts = [0, 0.1, 0.2, 0.3, 0.39]
+    for i = 1 to 9
+        m.cuts.push(0.39 + 0.39 * i / 9)
+    end for
+    m.cuts.append([0.835, 0.89, 0.945, 1])
+    slices = m.cuts.Count() - 1
+    steps = []
+    for i = 0 to 5
+        steps.push(tilted(i / 5))
+    end for
+
     for i = 0 to 1
         n = i.ToStr()
         g = m.pulls.createChild("Group")
         g.id = "pull" + n
         g.visible = false
-        tip = g.createChild("Group")
-        tip.id = "pullTip" + n
-        body = tip.createChild("Group")
-        body.translation = [-b.w / 2, -b.h]
-        shade = body.createChild("Poster")
-        shade.setFields({ id: "pullShade" + n, uri: "pkg:/images/pull-shade.png", translation: [-40, -40], width: b.w + 120, height: b.h + 110 })
-        lid = body.createChild("Group")
+        pl = { node: g, moves: [], slices: [], copies: {}, shelf: invalid, tape: "", going: false, spots: invalid, title: invalid, mv: invalid }
+
+        pl.shade = g.createChild("Poster")
+        pl.shade.setFields({ id: "pullShade" + n, uri: "pkg:/images/pull-shade.png", translation: [-b.top / 2 - 40, -b.face - 40], width: b.top + 120, height: b.face + 110, scaleRotateCenter: [b.top / 2 + 40, b.face + 40] })
+        lid = g.createChild("Group")
         lid.id = "pullLid" + n
-        lid.translation = [b.w / 2, 0]
-        size = { translation: [-b.w / 2 - e - b.lean, -b.lid - e], width: b.w + 2 * (e + b.lean), height: b.lid + e }
         for each part in ["rim", "lid", "shine"]
             p = lid.createChild("Poster")
-            p.setFields(size)
+            p.setFields({ translation: [-b.top / 2 - e, -b.lid - e], width: b.top + 2 * e, height: b.lid + e })
             p.uri = "pkg:/images/pull-" + part + "-" + res + ".png"
             if part = "rim" then p.blendColor = m.yellow
-            if part = "lid" then lidTop = p
+            if part = "lid" then pl.lidTop = p
         end for
-        back = rrRect(body, m.ink, 0, 0, b.w, b.h) ' plain sleeve, beside the foot while the spine is squeezed
-        trim = body.createChild("Group")
-        trim.id = "pullTrim" + n
-        trim.translation = [b.w / 2, 0]
-        spine = trim.createChild("Group")
-        spine.id = "pullSpine" + n
-        spine.translation = [-b.w / 2, 0]
-        bars = body.createChild("Group")
-        rrRect(bars, m.yellow, -e, b.h, b.w + 2 * e, e)
-        sides = []
-        for each side in [["pullLeft", -e, 0], ["pullRight", b.w + e, -e]]
-            bar = bars.createChild("Group")
-            bar.id = side[0] + n
-            bar.translation = [side[1], b.h + e]
-            p = bar.createChild("Poster")
-            p.setFields({ translation: [side[2] - m.px, -b.h - e], width: e + 2 * m.px, height: b.h + e, blendColor: m.yellow })
-            p.uri = "pkg:/images/pull-side-" + res + ".png"
-            sides.push(bar)
-        end for
-        frame = body.createChild("Poster")
-        frame.setFields({ translation: [-e - b.lean, 0], width: b.w + 2 * (e + b.lean), height: b.h + e, blendColor: m.yellow })
-        frame.uri = "pkg:/images/pull-frame-" + res + ".png"
+        pl.spine = g.createChild("Group")
+        pl.spine.translation = [0, -4000]
 
-        anim = m.pulls.createChild("Animation")
-        anim.easeFunction = "inOutQuad"
-        moves = {}
-        for each f in [["at", "Vector2DFieldInterpolator", tip.id + ".translation"], ["size", "Vector2DFieldInterpolator", tip.id + ".scale"],
-            ["lid", "Vector2DFieldInterpolator", lid.id + ".scale"], ["trim", "Vector2DFieldInterpolator", trim.id + ".scale"],
-            ["left", "FloatFieldInterpolator", sides[0].id + ".rotation"], ["right", "FloatFieldInterpolator", sides[1].id + ".rotation"],
-            ["shade", "FloatFieldInterpolator", shade.id + ".opacity"]]
-            fi = anim.createChild(f[1])
-            fi.fieldToInterp = f[2]
-            moves[f[0]] = fi
+        ' a slice's own corner is the middle of its lower edge; it shows a line more below, so no gaps open up
+        for j = 0 to slices - 1
+            slice = g.createChild("Group")
+            slice.id = "pull" + n + "Slice" + j.ToStr()
+            high = (m.cuts[j + 1] - m.cuts[j]) * b.h
+            slice.clippingRect = [-b.w / 2, -high, b.w, high + 2]
+            sheet = slice.createChild("Group")
+            sheet.translation = [-b.w / 2, -b.h * (1 - m.cuts[j])]
+            pl.slices.push({ sheet: sheet, from: b.h * (1 - m.cuts[j + 1]), to: b.h * (1 - m.cuts[j]) + 2 })
+            sizes = []
+            places = []
+            for each st in steps
+                sizes.push(st.sizes[j])
+                places.push(st.places[j])
+            end for
+            moves(pl, slice, "scale", sizes)
+            moves(pl, slice, "translation", places)
         end for
-        anim.observeField("state", "onPullState")
-        ride = m.pulls.createChild("Animation")
-        ride.easeFunction = "outCubic" ' as the shelves slide
-        rideI = ride.createChild("Vector2DFieldInterpolator")
-        rideI.setFields({ key: [0.0, 1.0], fieldToInterp: g.id + ".translation" })
-        m.pull.push({ node: g, tip: tip, shade: shade, lid: lid, lidTop: lidTop, back: back, trim: trim, spine: spine, bars: bars, left: sides[0], right: sides[1], frame: frame, anim: anim, moves: moves, ride: ride, rideI: rideI, shelf: invalid, tape: "", going: false, spots: invalid, mv: invalid })
+
+        pl.bars = g.createChild("Group")
+        rrRect(pl.bars, m.yellow, -b.foot / 2 - e, 0, b.foot + 2 * e, e)
+        parts = [[lid, "translation", "lidAt"], [lid, "scale", "lidSize"], [pl.shade, "opacity", "shade"], [pl.shade, "scale", "shadeSize"]]
+        for each side in [["left", -b.foot / 2 - e, 0], ["right", b.foot / 2 + e, -e]]
+            bar = pl.bars.createChild("Group")
+            bar.id = "pullBar" + side[0] + n
+            bar.translation = [side[1], e]
+            p = bar.createChild("Poster")
+            p.setFields({ translation: [side[2] - m.px, -b.face - e], width: e + 2 * m.px, height: b.face + e, blendColor: m.yellow })
+            p.uri = "pkg:/images/pull-side-" + res + ".png"
+            parts.push([bar, "rotation", side[0]])
+            parts.push([bar, "scale", "barSize"])
+        end for
+        for each part in parts
+            values = []
+            for each st in steps
+                values.push(st[part[2]])
+            end for
+            moves(pl, part[0], part[1], values)
+        end for
+        pl.frame = g.createChild("Poster")
+        pl.frame.setFields({ translation: [-b.top / 2 - e, -b.face], width: b.top + 2 * e, height: b.face + e, blendColor: m.yellow })
+        pl.frame.uri = "pkg:/images/pull-frame-" + res + ".png"
+
+        pl.anim = m.pulls.createChild("Animation")
+        pl.anim.easeFunction = "inOutQuad"
+        for each mo in pl.moves
+            kind = "Vector2DFieldInterpolator"
+            if mo.field = "opacity" or mo.field = "rotation" then kind = "FloatFieldInterpolator"
+            mo.i = pl.anim.createChild(kind)
+            mo.i.setFields({ key: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], fieldToInterp: mo.node.id + "." + mo.field })
+        end for
+        pl.anim.observeField("state", "onPullState")
+        pl.ride = m.pulls.createChild("Animation")
+        pl.ride.easeFunction = "outCubic" ' as the shelves slide
+        pl.rideI = pl.ride.createChild("Vector2DFieldInterpolator")
+        pl.rideI.setFields({ key: [0.0, 1.0], fieldToInterp: g.id + ".translation" })
+        m.pull.push(pl)
     end for
 end sub
 
-' How everything is at one point of the tilt: 0 is upright, 1 is leaning all the way
+sub moves(pl as Object, node as Object, field as String, values as Object)
+    pl.moves.push({ node: node, field: field, values: values })
+end sub
+
+' How everything is at one point of the tilt, 0 (upright) to 1 (about 40 degrees), as it would look with your
+' eyes a little above its foot. near says how much bigger its top looks than its foot: twice, by the end.
 function tilted(t as Float) as Object
-    full = m.big.w + 2 * m.big.lean
+    b = m.big
+    high = m.sz.h * Cos(0.7 * t)
+    near = 0.5 * Sin(0.7 * t) / Sin(0.7)
+    eye = 2 * m.sz.h * Cos(0.7) - b.face
+    ups = []
+    for each u in m.cuts
+        up = (high * u - eye) / (1 - near * u) + eye
+        if t = 1 then up = rrSnap(up, m.px)
+        ups.push(up)
+    end for
+    out = { sizes: [], places: [], shade: t }
+    last = m.cuts.Count() - 1
+    for j = 0 to last - 1
+        ' as wide as its upper edge should be: what sticks out is under the outline
+        wide = b.foot / (1 - near * m.cuts[j + 1])
+        out.sizes.push([wide / b.w, (ups[j + 1] - ups[j]) / ((m.cuts[j + 1] - m.cuts[j]) * b.h)])
+        out.places.push([0, -ups[j]])
+    end for
+    top = b.foot / (1 - near)
     edge = 2 * m.sz.edge
-    return {
-        lid: [(m.big.w + 2 * m.big.lean * t + edge) / (full + edge), 0.1 + 0.9 * t]
-        trim: [(m.big.w + 2 * m.big.lean * t) / full, 1]
-        left: m.swing * t
-        right: -m.swing * t
-        shade: t
-    }
+    swing = Atn((top - b.foot) / 2 / ups[last])
+    out.left = swing
+    out.right = -swing
+    out.barSize = [1, (ups[last] / Cos(swing) + m.sz.edge) / (b.face + m.sz.edge)]
+    out.shadeSize = [top / b.top, ups[last] / b.face]
+    out.lidAt = [0, -ups[last]]
+    out.lidSize = [(top + edge) / (b.top + edge), 0.1 + 1.8 * near]
+    return out
 end function
 
-' Leaning toward you and still, with the sharper outline
+' One of the values along the way, for a tape that's turned back before it's all the way out
+function along(values as Object, t as Float) as Dynamic
+    i = Int(t * 5)
+    if i > 4 then i = 4
+    f = t * 5 - i
+    a = values[i]
+    b = values[i + 1]
+    if type(a) = "roArray" then return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+    return a + (b - a) * f
+end function
+
+' The same node again. A copied picture only loads when it's told its address.
+function copyOf(node as Object) as Object
+    twin = node.clone(true)
+    loadAgain(twin)
+    return twin
+end function
+
+sub loadAgain(node as Object)
+    if node.subtype() = "Poster"
+        uri = node.uri
+        node.uri = ""
+        node.uri = uri
+    end if
+    for each child in node.getChildren(-1, 0)
+        loadAgain(child)
+    end for
+end sub
+
+' Copies of the flat drawing's parts, in the slices they reach
+sub copyParts(pl as Object)
+    pl.copies = {}
+    parts = pl.spine.getChildren(-1, 0)
+    for i = 0 to parts.Count() - 1
+        part = parts[i]
+        part.id = "part" + i.ToStr()
+        y0 = 0
+        y1 = m.big.h
+        if part.isSameNode(pl.title)
+            y1 = part.translation[1]
+            y0 = y1 - pl.spots.span
+        else
+            r = part.boundingRect()
+            if r.height > 0
+                y0 = r.y
+                y1 = r.y + r.height
+            end if
+        end if
+        copies = []
+        for each slice in pl.slices
+            if y0 < slice.to and y1 > slice.from
+                copies.push({ sheet: slice.sheet, at: slice.sheet.getChildCount() })
+                slice.sheet.appendChild(copyOf(part))
+            end if
+        end for
+        pl.copies[part.id] = copies
+    end for
+end sub
+
+' One part has changed: its pictures are in
+sub copyAgain(pl as Object, part as Object)
+    if part = invalid or not pl.copies.DoesExist(part.id) then return
+    for each c in pl.copies[part.id]
+        c.sheet.replaceChild(copyOf(part), c.at)
+    end for
+end sub
+
+' Tilted toward you and still, with the smoother outline
 sub settle(pl as Object)
-    still = tilted(1)
-    pl.tip.translation = [0, 20]
-    pl.tip.scale = [1, 1]
-    pl.lid.scale = still.lid
-    pl.trim.scale = still.trim
-    pl.left.rotation = still.left
-    pl.right.rotation = still.right
-    pl.shade.opacity = 1
     pl.frame.visible = true
     pl.bars.visible = false
 end sub
@@ -1035,8 +1127,9 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
     m.sz = m.big
     pl.spots = drawSpine(pl.spine, mv, "pull", uris)
     m.sz = keep
+    pl.title = pl.spots.tg
+    copyParts(pl)
     pl.lidTop.blendColor = design(mv).sleeve
-    pl.back.color = design(mv).sleeve
     shelf.built[pl.tape].visible = false
 
     home = slotAt(shelf, shelf.focus, true)
@@ -1045,6 +1138,9 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
     m.pulls.appendChild(pl.node) ' in front of the one going back
     if not animate
         rideAlong(pl, footOf(home), footOf(home))
+        for each mo in pl.moves
+            mo.node.setField(mo.field, mo.values[5])
+        end for
         settle(pl)
         return
     end if
@@ -1055,24 +1151,12 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
     if start[1] < 177 then start[1] = home[1]
     rideAlong(pl, footOf(start), footOf(home))
 
-    ' its top tips out first, while its foot stays put; then it all comes closer
-    up = tilted(0)
-    out = tilted(1)
-    small = [m.sz.w / m.big.w, m.sz.h / m.big.h]
-    pl.tip.translation = [0, 0]
-    pl.tip.scale = small
-    pl.lid.scale = up.lid
-    pl.trim.scale = up.trim
-    pl.left.rotation = 0
-    pl.right.rotation = 0
-    pl.shade.opacity = 0
+    for each mo in pl.moves
+        mo.node.setField(mo.field, mo.values[0])
+        mo.i.keyValue = mo.values
+    end for
     pl.bars.visible = true
     pl.frame.visible = false
-    pl.moves.at.setFields({ key: [0.0, 0.3, 1.0], keyValue: [[0, 0], [0, 0], [0, 20]] })
-    pl.moves.size.setFields({ key: [0.0, 0.3, 1.0], keyValue: [small, [small[0] * 1.06, small[1] * 1.01], [1, 1]] })
-    for each part in ["lid", "trim", "left", "right", "shade"]
-        pl.moves[part].setFields({ key: [0.0, 0.7, 1.0], keyValue: [up[part], out[part], out[part]] })
-    end for
     pl.anim.duration = 0.5
     pl.anim.control = "start"
 end sub
@@ -1090,12 +1174,13 @@ sub slideBack(pl as Object)
     pl.bars.visible = true
     pl.frame.visible = false
     rideAlong(pl, footOf(slotAt(pl.shelf, i, false)), footOf(slotAt(pl.shelf, i, true)))
-    up = tilted(0)
-    now = { lid: pl.lid.scale, trim: pl.trim.scale, left: pl.left.rotation, right: pl.right.rotation, shade: pl.shade.opacity }
-    pl.moves.at.setFields({ key: [0.0, 0.8, 1.0], keyValue: [pl.tip.translation, [0, 0], [0, 0]] })
-    pl.moves.size.setFields({ key: [0.0, 0.8, 1.0], keyValue: [pl.tip.scale, [m.sz.w / m.big.w, m.sz.h / m.big.h], [m.sz.w / m.big.w, m.sz.h / m.big.h]] })
-    for each part in now
-        pl.moves[part].setFields({ key: [0.0, 1.0], keyValue: [now[part], up[part]] })
+    t = pl.shade.opacity ' how far out it had come
+    for each mo in pl.moves
+        back = []
+        for k = 5 to 0 step -1
+            back.push(along(mo.values, t * k / 5))
+        end for
+        mo.i.keyValue = back
     end for
     pl.anim.duration = 0.3
     pl.going = true
@@ -1123,7 +1208,12 @@ sub putBack(pl as Object)
     pl.node.visible = false
     m.logoTitles.Delete("lg" + pl.spine.id)
     m.logoTitles.Delete("big" + pl.spine.id)
+    pl.title = invalid
+    pl.copies = {}
     pl.spine.removeChildren(pl.spine.getChildren(-1, 0))
+    for each slice in pl.slices
+        slice.sheet.removeChildren(slice.sheet.getChildren(-1, 0))
+    end for
 end sub
 
 ' The remote has settled: its pictures again, at the size they're now shown, over the small ones
@@ -1138,6 +1228,7 @@ sub sharpen(pl as Object)
         p = spots.art.createChild("Poster")
         p.setFields({ width: spot(47) - spot(3), height: spotY(204) - spotY(167), loadDisplayMode: "scaleToZoom" })
         p.uri = uris.poster
+        copyAgain(pl, spots.art)
     end if
     if uris.logo <> ""
         d = design(pl.mv)
