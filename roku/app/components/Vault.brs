@@ -878,6 +878,15 @@ end sub
 ' back in while the next comes out. They're over the shelves, not in them, so nothing cuts them off. At rest
 ' they're never scaled, so the lettering is as sharp as the TV can make it.
 
+' The focused tape tips out from standing upright in its slot, hinged at its foot: first its top comes toward
+' you, then the whole tape comes closer. It ends up half as big again, wider at the top than the foot, its top
+' edge in view, with a soft shadow behind. There are two of these, so one can stand back up while the next tips
+' out. They're over the shelves, not in them, so nothing cuts them off. At rest they're never scaled, so the
+' lettering is as sharp as the TV can make it.
+'   node: its foot's place on the shelf, which slides along with the row
+'   tip:  the tape, growing from the middle of its foot
+'   trim: the spine, squeezed until its top is as wide as the tilt so far makes it
+'   bars: the yellow outline while its sides swing out; frame is the same outline, drawn sharper, at rest
 sub initPulls()
     m.pull = []
     m.held = 0
@@ -886,16 +895,22 @@ sub initPulls()
     if m.px > 1 then res = "720"
     b = m.big
     e = m.sz.edge
+    m.swing = Atn(b.lean / (b.h + e))
     for i = 0 to 1
         n = i.ToStr()
         g = m.pulls.createChild("Group")
         g.id = "pull" + n
         g.visible = false
-        shade = g.createChild("Poster")
+        tip = g.createChild("Group")
+        tip.id = "pullTip" + n
+        body = tip.createChild("Group")
+        body.translation = [-b.w / 2, -b.h]
+        shade = body.createChild("Poster")
         shade.setFields({ id: "pullShade" + n, uri: "pkg:/images/pull-shade.png", translation: [-40, -40], width: b.w + 120, height: b.h + 110 })
-        lid = g.createChild("Group")
+        lid = body.createChild("Group")
         lid.id = "pullLid" + n
-        size = { translation: [-e - b.lean, -b.lid - e], width: b.w + 2 * (e + b.lean), height: b.lid + e }
+        lid.translation = [b.w / 2, 0]
+        size = { translation: [-b.w / 2 - e - b.lean, -b.lid - e], width: b.w + 2 * (e + b.lean), height: b.lid + e }
         for each part in ["rim", "lid", "shine"]
             p = lid.createChild("Poster")
             p.setFields(size)
@@ -903,24 +918,86 @@ sub initPulls()
             if part = "rim" then p.blendColor = m.yellow
             if part = "lid" then lidTop = p
         end for
-        spine = g.createChild("Group")
+        back = rrRect(body, m.ink, 0, 0, b.w, b.h) ' plain sleeve, beside the foot while the spine is squeezed
+        trim = body.createChild("Group")
+        trim.id = "pullTrim" + n
+        trim.translation = [b.w / 2, 0]
+        spine = trim.createChild("Group")
         spine.id = "pullSpine" + n
-        ' the yellow outline, over the spine's slanted sides
-        p = g.createChild("Poster")
-        p.setFields({ translation: [-e - b.lean, 0], width: b.w + 2 * (e + b.lean), height: b.h + e, blendColor: m.yellow })
-        p.uri = "pkg:/images/pull-frame-" + res + ".png"
+        spine.translation = [-b.w / 2, 0]
+        bars = body.createChild("Group")
+        rrRect(bars, m.yellow, -e, b.h, b.w + 2 * e, e)
+        sides = []
+        for each side in [["pullLeft", -e, 0], ["pullRight", b.w + e, -e]]
+            bar = bars.createChild("Group")
+            bar.id = side[0] + n
+            bar.translation = [side[1], b.h + e]
+            p = bar.createChild("Poster")
+            p.setFields({ translation: [side[2] - m.px, -b.h - e], width: e + 2 * m.px, height: b.h + e, blendColor: m.yellow })
+            p.uri = "pkg:/images/pull-side-" + res + ".png"
+            sides.push(bar)
+        end for
+        frame = body.createChild("Poster")
+        frame.setFields({ translation: [-e - b.lean, 0], width: b.w + 2 * (e + b.lean), height: b.h + e, blendColor: m.yellow })
+        frame.uri = "pkg:/images/pull-frame-" + res + ".png"
+
         anim = m.pulls.createChild("Animation")
-        anim.easeFunction = "outQuad"
+        anim.easeFunction = "inOutQuad"
         moves = {}
-        for each f in [["at", "Vector2DFieldInterpolator", g.id + ".translation"], ["size", "Vector2DFieldInterpolator", g.id + ".scale"],
-            ["lid", "Vector2DFieldInterpolator", lid.id + ".scale"], ["shade", "FloatFieldInterpolator", shade.id + ".opacity"]]
+        for each f in [["at", "Vector2DFieldInterpolator", tip.id + ".translation"], ["size", "Vector2DFieldInterpolator", tip.id + ".scale"],
+            ["lid", "Vector2DFieldInterpolator", lid.id + ".scale"], ["trim", "Vector2DFieldInterpolator", trim.id + ".scale"],
+            ["left", "FloatFieldInterpolator", sides[0].id + ".rotation"], ["right", "FloatFieldInterpolator", sides[1].id + ".rotation"],
+            ["shade", "FloatFieldInterpolator", shade.id + ".opacity"]]
             fi = anim.createChild(f[1])
             fi.fieldToInterp = f[2]
             moves[f[0]] = fi
         end for
         anim.observeField("state", "onPullState")
-        m.pull.push({ node: g, shade: shade, lid: lid, lidTop: lidTop, spine: spine, anim: anim, moves: moves, shelf: invalid, tape: "", back: false, spots: invalid, mv: invalid })
+        ride = m.pulls.createChild("Animation")
+        ride.easeFunction = "outCubic" ' as the shelves slide
+        rideI = ride.createChild("Vector2DFieldInterpolator")
+        rideI.setFields({ key: [0.0, 1.0], fieldToInterp: g.id + ".translation" })
+        m.pull.push({ node: g, tip: tip, shade: shade, lid: lid, lidTop: lidTop, back: back, trim: trim, spine: spine, bars: bars, left: sides[0], right: sides[1], frame: frame, anim: anim, moves: moves, ride: ride, rideI: rideI, shelf: invalid, tape: "", going: false, spots: invalid, mv: invalid })
     end for
+end sub
+
+' How everything is at one point of the tilt: 0 is upright, 1 is leaning all the way
+function tilted(t as Float) as Object
+    full = m.big.w + 2 * m.big.lean
+    edge = 2 * m.sz.edge
+    return {
+        lid: [(m.big.w + 2 * m.big.lean * t + edge) / (full + edge), 0.1 + 0.9 * t]
+        trim: [(m.big.w + 2 * m.big.lean * t) / full, 1]
+        left: m.swing * t
+        right: -m.swing * t
+        shade: t
+    }
+end function
+
+' Leaning toward you and still, with the sharper outline
+sub settle(pl as Object)
+    still = tilted(1)
+    pl.tip.translation = [0, 20]
+    pl.tip.scale = [1, 1]
+    pl.lid.scale = still.lid
+    pl.trim.scale = still.trim
+    pl.left.rotation = still.left
+    pl.right.rotation = still.right
+    pl.shade.opacity = 1
+    pl.frame.visible = true
+    pl.bars.visible = false
+end sub
+
+' The row (or the stack of shelves) is sliding: the tape keeps its place on it
+sub rideAlong(pl as Object, start as Object, home as Object)
+    pl.ride.control = "stop"
+    pl.node.translation = home
+    if start[0] = home[0] and start[1] = home[1] then return
+    pl.node.translation = start
+    pl.rideI.keyValue = [start, home]
+    pl.ride.duration = 0.18
+    if start[1] <> home[1] then pl.ride.duration = 0.22
+    pl.ride.control = "start"
 end sub
 
 ' Where a tape's slot is on the screen: now, or once everything has stopped sliding
@@ -939,9 +1016,9 @@ function slotAt(shelf as Object, i as Integer, settled as Boolean) as Object
     return [stack[0] + row + at[0], stack[1] + s * m.sz.shelf + at[1]]
 end function
 
-' Is the focused shelf the lower one? (only the last shelf ever is)
-function onLowerShelf() as Boolean
-    return m.cur > m.topShelf
+' The middle of a tape's foot, from the corner of its slot
+function footOf(at as Object) as Object
+    return [at[0] + m.sz.w / 2, at[1] + m.sz.h]
 end function
 
 sub pullOut(pl as Object, shelf as Object, animate as Boolean)
@@ -959,41 +1036,48 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
     pl.spots = drawSpine(pl.spine, mv, "pull", uris)
     m.sz = keep
     pl.lidTop.blendColor = design(mv).sleeve
+    pl.back.color = design(mv).sleeve
     shelf.built[pl.tape].visible = false
 
-    ' it stops over its slot: from the upper shelf it hangs down over the next, from the lower it stands up
     home = slotAt(shelf, shelf.focus, true)
-    x = rrSnap(home[0] + (m.sz.w - m.big.w) / 2, m.px)
-    y = home[1] + 9
-    if onLowerShelf() then y = rrSnap(home[1] + 271 - m.big.h, m.px)
+    pl.going = false
     pl.node.visible = true
     m.pulls.appendChild(pl.node) ' in front of the one going back
     if not animate
-        pl.node.translation = [x, y]
-        pl.node.scale = [1, 1]
-        pl.lid.scale = [1, 1]
-        pl.shade.opacity = 1
+        rideAlong(pl, footOf(home), footOf(home))
+        settle(pl)
         return
     end if
 
-    ' it starts in its slot, wherever that is as the shelves slide, and glides out, leaning over as it comes
+    ' it starts upright in its slot, wherever that is as the shelves slide
     start = slotAt(shelf, shelf.focus, false)
     if Abs(start[0] - home[0]) > 2 * m.sz.pitch then start[0] = home[0]
     if start[1] < 177 then start[1] = home[1]
+    rideAlong(pl, footOf(start), footOf(home))
+
+    ' its top tips out first, while its foot stays put; then it all comes closer
+    up = tilted(0)
+    out = tilted(1)
     small = [m.sz.w / m.big.w, m.sz.h / m.big.h]
-    pl.moves.at.setFields({ key: [0.0, 1.0], keyValue: [start, [x, y]] })
-    pl.moves.size.setFields({ key: [0.0, 1.0], keyValue: [small, [1, 1]] })
-    pl.moves.lid.setFields({ key: [0.0, 0.15, 1.0], keyValue: [[1, 0], [1, 0], [1, 1]] })
-    pl.moves.shade.setFields({ key: [0.0, 1.0], keyValue: [0.0, 1.0] })
-    pl.node.translation = start
-    pl.node.scale = small
-    pl.lid.scale = [1, 0]
+    pl.tip.translation = [0, 0]
+    pl.tip.scale = small
+    pl.lid.scale = up.lid
+    pl.trim.scale = up.trim
+    pl.left.rotation = 0
+    pl.right.rotation = 0
     pl.shade.opacity = 0
+    pl.bars.visible = true
+    pl.frame.visible = false
+    pl.moves.at.setFields({ key: [0.0, 0.3, 1.0], keyValue: [[0, 0], [0, 0], [0, 20]] })
+    pl.moves.size.setFields({ key: [0.0, 0.3, 1.0], keyValue: [small, [small[0] * 1.06, small[1] * 1.01], [1, 1]] })
+    for each part in ["lid", "trim", "left", "right", "shade"]
+        pl.moves[part].setFields({ key: [0.0, 0.7, 1.0], keyValue: [up[part], out[part], out[part]] })
+    end for
     pl.anim.duration = 0.5
     pl.anim.control = "start"
 end sub
 
-' The tape before shrinks back into its slot, if that's still in sight
+' The tape before stands back up in its slot, if that's still in sight
 sub slideBack(pl as Object)
     if pl.shelf = invalid then return
     i = pl.tape.ToInt()
@@ -1003,28 +1087,35 @@ sub slideBack(pl as Object)
         return
     end if
     pl.anim.control = "stop"
-    home = slotAt(pl.shelf, i, true)
-    small = [m.sz.w / m.big.w, m.sz.h / m.big.h]
-    pl.moves.at.setFields({ key: [0.0, 1.0], keyValue: [pl.node.translation, home] })
-    pl.moves.size.setFields({ key: [0.0, 1.0], keyValue: [pl.node.scale, small] })
-    pl.moves.lid.setFields({ key: [0.0, 0.8, 1.0], keyValue: [pl.lid.scale, [1, 0], [1, 0]] })
-    pl.moves.shade.setFields({ key: [0.0, 1.0], keyValue: [pl.shade.opacity, 0.0] })
+    pl.bars.visible = true
+    pl.frame.visible = false
+    rideAlong(pl, footOf(slotAt(pl.shelf, i, false)), footOf(slotAt(pl.shelf, i, true)))
+    up = tilted(0)
+    now = { lid: pl.lid.scale, trim: pl.trim.scale, left: pl.left.rotation, right: pl.right.rotation, shade: pl.shade.opacity }
+    pl.moves.at.setFields({ key: [0.0, 0.8, 1.0], keyValue: [pl.tip.translation, [0, 0], [0, 0]] })
+    pl.moves.size.setFields({ key: [0.0, 0.8, 1.0], keyValue: [pl.tip.scale, [m.sz.w / m.big.w, m.sz.h / m.big.h], [m.sz.w / m.big.w, m.sz.h / m.big.h]] })
+    for each part in now
+        pl.moves[part].setFields({ key: [0.0, 1.0], keyValue: [now[part], up[part]] })
+    end for
     pl.anim.duration = 0.3
-    pl.back = true
+    pl.going = true
     pl.anim.control = "start"
 end sub
 
 sub onPullState()
     for each pl in m.pull
-        if pl.back and pl.anim.state = "stopped" then putBack(pl)
+        if pl.shelf <> invalid and pl.anim.state = "stopped"
+            if pl.going then putBack(pl) else settle(pl)
+        end if
     end for
 end sub
 
 ' At once: the tape is on the shelf again, and this one lets go of its pictures
 sub putBack(pl as Object)
     if pl.shelf = invalid then return
-    pl.back = false
+    pl.going = false
     pl.anim.control = "stop"
+    pl.ride.control = "stop"
     tape = pl.shelf.built[pl.tape]
     if tape <> invalid then tape.visible = true
     pl.shelf = invalid
@@ -1058,18 +1149,16 @@ sub sharpen(pl as Object)
     m.sz = keep
 end sub
 
-' The tape in your hand can hang over a shelf's sign (at the left) or its count (at the right): the next
-' shelf's, or its own on the lower shelf. They move out of its way, and back after.
+' The tape in your hand stands taller than its shelf, so it can cover the shelf's sign (at the left) or its
+' count (at the right). They move out of its way, and back after.
 sub stepAside(shelf as Object, animate as Boolean)
     slot = shelf.focus - shelf.first
-    covered = m.cur + 1
-    if onLowerShelf() then covered = m.cur
     for s = 0 to m.shelves.Count() - 1
         sh = m.shelves[s]
         if sh.node <> invalid
             want = [0, 0]
-            if s = covered and slot <= 4 then want[0] = 312
-            if s = covered and slot >= 17 then want[1] = -243
+            if s = m.cur and slot <= 4 then want[0] = 312
+            if s = m.cur and slot >= 17 then want[1] = -243
             if want[0] <> sh.asideAt[0] or want[1] <> sh.asideAt[1]
                 sh.asideAt = want
                 sh.aside.control = "stop"

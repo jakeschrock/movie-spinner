@@ -53,8 +53,8 @@ it talks to Plex for account linking, server discovery and your watchlist, and t
   genre, A–Z along each, like the phone's Vault tab. A movie goes on its first genre that has at least 3 tapes;
   the rest are on "Other". Each spine has the same sleeve colors and studio as the movie's VHS box, its title
   logo from Plex (typed when Plex has none, or when the logo is too wide to read on a spine), a poster
-  thumbnail and at most one store sticker. The focused tape is pulled off the shelf toward you, half as big again
-  and leaning in (wider at the top, with its top edge showing), and slides back when you move on. Its box, year, length, rating, genre, score, seen mark and the start of its story show on the left. NEW ARRIVAL marks movies added in the last
+  thumbnail and at most one store sticker. The focused tape tips out from its slot toward you, hinged at its foot,
+  until it's half as big again (wider at the top, with its top edge showing), and stands back up when you move on. Its box, year, length, rating, genre, score, seen mark and the start of its story show on the left. NEW ARRIVAL marks movies added in the last
   two weeks. Staff Pick marks older watchlist titles. Seen tapes are a little faded. **OK** takes the tape out: the VCR rewinds it (be kind!) and it
   pops up as the pick, with Watch now and the rest; **Back to the Vault** returns to the same spot.
   - **✱ Find & Filter** (from either view) narrows the shelves by seen or watchlist, shelf, runtime and decade,

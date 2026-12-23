@@ -170,6 +170,10 @@ def pulled_edges(tv):
         save('frame', shape((full, h + e),
                             (255, [(0, 0), (full, 0), (full - lean, h + e), (lean, h + e)]),
                             (0, [(e, -1), (full - e, -1), (full - e - lean, h), (e + lean, h)])))
+        # one side of the outline, which the app swings out as the tape tips; clear edges keep it smooth
+        side = Image.new('L', (e + 2, h + e))
+        side.paste(255, (1, 0, e + 1, h + e))
+        save('side', side)
     # the shadow falls down and to the right, farther from the top, which is farther from the shelf;
     # it's soft, so one small picture does for every TV
     w, h, lean, lid, _ = PULLED[1080]
