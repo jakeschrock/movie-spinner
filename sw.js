@@ -4,7 +4,7 @@
 // Requests to Plex (plex.tv and your server) are never touched here.
 // Bump CACHE (and APP_VERSION in app.js) when you change files.
 // The app's saved title logos live in their own store ('rental-roulette-logos'), kept across updates.
-const CACHE = 'movie-spinner-v52';
+const CACHE = 'movie-spinner-v53';
 const ASSETS = [
   './',
   './index.html',
@@ -44,7 +44,10 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'rental-roulette-logos').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => {
+        const old = /^movie-spinner-v(\d+)$/.exec(k);
+        return old && Number(old[1]) < Number(CACHE.split('-v')[1]);
+      }).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

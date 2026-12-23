@@ -575,13 +575,22 @@ function tvProgram(x as Object) as Dynamic
     }
 end function
 
+' A missing or truncated list must not replace a complete channel. Plex can omit an empty array.
+function tvComplete(mc as Dynamic, field as String) as Boolean
+    if mc = invalid then return false
+    items = mc[field]
+    if items = invalid then return str0(mc["size"]) = "0" and num0(mc["totalSize"]) = 0
+    if type(items) <> "roArray" then return false
+    return items.Count() >= num0(mc["size"]) and items.Count() >= num0(mc["totalSize"])
+end function
+
 ' What's in a collection: each show's (or season's) episodes, and any episodes or movies in it directly
 function tvCollection(p as Object, h as Object, key as String) as Object
     out = { eps: [], failed: 0 }
     res = request("GET", p.uri + "/library/collections/" + key + "/children", h, 30000)
     mc = invalid
     if res.code = 200 then mc = container(res.body)
-    if mc = invalid
+    if not tvComplete(mc, "Metadata")
         out.failed = 1
         return out
     end if
@@ -593,7 +602,7 @@ function tvCollection(p as Object, h as Object, key as String) as Object
             r2 = request("GET", p.uri + "/library/metadata/" + str0(x["ratingKey"]) + path, h, 60000)
             mc2 = invalid
             if r2.code = 200 then mc2 = container(r2.body)
-            if mc2 = invalid
+            if not tvComplete(mc2, "Metadata")
                 out.failed = out.failed + 1
             else
                 for each e in arr0(mc2["Metadata"])
@@ -609,50 +618,53 @@ function tvCollection(p as Object, h as Object, key as String) as Object
     return out
 end function
 
-' Every channel, in channel-number order. A number used twice moves the second one up to the next free number.
+' Return complete channels and the keys the guide should keep from its previous read.
 ' oneShow: everything on it is the same show (the guide then names episodes, not the show, in its grid).
 function tvChannels(p as Object) as Object
     h = plexHeaders(p, p.token)
     res = request("GET", p.uri + "/library/sections", h, 20000)
     if res.code <> 200 then return failed(res, "Couldn’t read your Plex libraries")
     mc = container(res.body)
-    if mc = invalid then return { ok: false, error: "Plex sent something odd" }
+    if not tvComplete(mc, "Directory") then return { ok: false, error: "Plex sent something odd" }
     found = []
+    failedSections = {}
+    failedChannels = {}
+    failedParts = 0
     for each d in arr0(mc["Directory"])
         t = str0(d["type"])
         if t = "show" or t = "movie"
-            r2 = request("GET", p.uri + "/library/sections/" + str0(d["key"]) + "/collections", h, 20000)
+            section = str0(d["key"])
+            r2 = request("GET", p.uri + "/library/sections/" + section + "/collections", h, 20000)
             mc2 = invalid
             if r2.code = 200 then mc2 = container(r2.body)
-            if mc2 <> invalid
+            if tvComplete(mc2, "Metadata")
                 for each c in arr0(mc2["Metadata"])
                     nm = tvChannelName(str0(c["title"]))
-                    if nm <> invalid then found.push({ key: str0(c["ratingKey"]), num: nm.num, name: nm.name })
+                    if nm <> invalid then found.push({ key: str0(c["ratingKey"]), section: section, num: nm.num, name: nm.name })
                 end for
+            else
+                failedSections[section] = true
+                failedParts = failedParts + 1
             end if
         end if
     end for
-    found.SortBy("name", "i")
-    found.SortBy("num")
     out = []
-    used = {}
-    failedParts = 0
     for each ch in found
-        num = ch.num
-        while used.DoesExist(num.ToStr())
-            num = num + 1
-        end while
-        used[num.ToStr()] = true
         got = tvCollection(p, h, ch.key)
-        failedParts = failedParts + got.failed
-        shows = {}
-        for each e in got.eps
-            shows[e.s] = true
-        end for
-        oneShow = shows.Count() = 1 and not shows.DoesExist("")
-        out.push({ key: ch.key, num: num, name: ch.name, eps: got.eps, oneShow: oneShow })
+        if got.failed > 0
+            failedParts = failedParts + got.failed
+            failedChannels[ch.key] = true
+        else
+            shows = {}
+            for each e in got.eps
+                shows[e.s] = true
+            end for
+            ch.oneShow = shows.Count() = 1 and not shows.DoesExist("")
+            ch.eps = got.eps
+            out.push(ch)
+        end if
     end for
-    return { ok: true, channels: out, failedParts: failedParts }
+    return { ok: true, channels: out, failedParts: failedParts, failedSections: failedSections, failedChannels: failedChannels }
 end function
 
 ' Plex has no Christmas genre, so spot them by the words in the title, tagline and summary

@@ -4,7 +4,7 @@ The TV version of Flick Pick. Press SPIN on the VCR, it searches through your Pl
 with tonight's tape, and **Watch now** plays it right there on the TV from your Plex server.
 
 It's a private app that you install on your own Roku (Roku calls this "sideloading"). Nothing to pay for, no AI:
-it talks only to plex.tv (to link your account) and to your Plex server on your home network.
+it talks to Plex for account linking, server discovery and your watchlist, and to your Plex server for your library and playback.
 
 ## What it does
 - **The intro**: opening the app, the VCR fills the screen, its PLAY key is pressed in with a click (and stays down), and as Jake's tune plays its display shuffles
@@ -20,7 +20,7 @@ it talks only to plex.tv (to link your account) and to your Plex server on your 
   - **Channels 2–13** pick a genre: 2 is any genre, 3–13 your library's biggest genres. The lit channel is
     the genre you're spinning; landing on one shows its genre and how many movies it has.
   - The **SPIN SETUP** flap opens the spin setup over the VCR; the **PLEX** flap opens Options.
-- **Spin setup**: Show (All movies / Haven't seen / Watchlist), Genre, Length, Decade and Rotten Tomatoes score.
+- **Spin setup**: Show (All movies / Haven't seen / Watchlist), Genre, Holiday (Christmas or Halloween), Length, Decade and Rotten Tomatoes score.
   Each choice says how many movies it has ("HORROR · 42"), and only choices that some movie has are offered,
   same as the phone. OK on a row opens all its choices in a list. Each TV remembers its Show choice.
   The watchlist comes from your plex.tv account (Plex's Discover service), matched to your library like the phone.
@@ -69,8 +69,10 @@ any episode would.
 - **What's on** is shuffled per channel and worked out from the clock, so every TV agrees on what's on now,
   and nothing is stored anywhere. When a channel has played everything once, it reshuffles and goes round
   again. Adding or removing a show changes that channel's whole schedule.
-- The app reads the channels from Plex once the movies are in, again each time the guide opens and every half
-  hour while it's open, so new or changed collections show up by themselves. ✱ in the guide reads them now.
+- The app reads channels after loading movies, when opening a guide over 60 seconds old, and every half
+  hour while browsing. A failed read keeps affected channels at their last complete version for this session.
+  New incomplete channels stay out of the guide until they load. The open guide retries on its next
+  15-second tick. ✱ in the guide reads the channels now.
 - **The guide**: the highlighted program's picture, details and story on top; below, a row per channel and
   90 minutes across, with a gold mark at the time now. ▲ ▼ change channel, ◀ ▶ move through time (as far
   as 12 hours ahead), ▶▶ jumps 90 minutes later, ◀◀ back to now, OK (or ▶‖) watches that channel, Back
@@ -84,7 +86,7 @@ any episode would.
   picture settings while a video plays, and the app never hears it.) It overrides each file's own default by saving the choice in Plex for that
   episode, the same as choosing subtitles in Plex's apps. Off is also quicker to tune in: burning subtitles
   into the picture makes Plex convert the video.
-- Watching a channel tells Plex nothing: episodes don't go on Continue Watching or get marked watched.
+- Watching a channel sends no playback progress or watched marks to Plex. Subtitle choices are saved as described above.
 
 ### Remote
 | Key | On the VCR | In the spin setup | With a pick |
@@ -153,8 +155,7 @@ They're made by `tools/build_assets.py`, with no image or sound files to downloa
   Brushed metal, plastic and paper get their texture from seeded noise, so every build draws them the same.
   The iPhone app uses the same VCR pictures: after rebuilding them, copy `app/images/vcr_*.png` to the
   web app's `img/vcr/` and bump its version (`CACHE` in `sw.js`, `APP_VERSION` in `app.js`).
-  Exception: the TV's VCR front says TV GUIDE on its first key, and the phone has no TV guide, so leave the
-  phone's `vcr_front.png` as it is unless the phone gets one too.
+  Exception: leave the phone's `vcr_front.png` as it is. The TV uses a TV GUIDE key and the phone uses the TV tab.
 - **Sounds**: the same VCR noises as the web app, saved as WAV files.
   `app/sounds/title.wav`, the intro's tune (at volume 75): Jake made it
   (`sounds/FlickPickIntro.mp3` in the project folder), converted with

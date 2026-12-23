@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = 52; // keep in step with CACHE in sw.js
+const APP_VERSION = 53; // keep in step with CACHE in sw.js
 
 /* ================= Helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -907,7 +907,7 @@ async function addToWatchlist(m, btn) {
   btn.disabled = true;
   try {
     const id = await discoverId(m);
-    if (!id) { toast('Plex couldn’t find this movie to add'); return; }
+    if (!id) { btn.disabled = false; toast('Plex couldn’t find this movie to add'); return; }
     await discoverFetch('/actions/addToWatchlist', { ratingKey: id }, 'PUT');
     watchlist.ids.add(id);
     btn.textContent = '✓ On your watchlist';
@@ -922,14 +922,14 @@ async function addToWatchlist(m, btn) {
 // Plex's "similar" list for a movie, kept to movies in your library. Empty if Plex has none.
 const plexSimilarCache = new Map();
 async function plexSimilar(k) {
-  if (plexSimilarCache.has(k)) return plexSimilarCache.get(k);
-  let keys = [];
+  const key = `${plex.server.id}:${k}`;
+  if (plexSimilarCache.has(key)) return plexSimilarCache.get(key);
   try {
     const j = await pms(`/library/metadata/${k}/similar`, { count: 30 });
-    keys = ((j.MediaContainer && j.MediaContainer.Metadata) || []).map((x) => String(x.ratingKey));
-  } catch { /* fall back to our own scoring */ }
-  plexSimilarCache.set(k, keys);
-  return keys;
+    const keys = (j.MediaContainer.Metadata || []).map((x) => String(x.ratingKey));
+    plexSimilarCache.set(key, keys);
+    return keys;
+  } catch { return []; } // use local scoring this time, try Plex again next time
 }
 
 // Score every other movie by what it shares with this one.
@@ -1385,8 +1385,7 @@ $('#vaultPeekInfo').addEventListener('click', () => {
 });
 
 /* ================= Plex ================= */
-// Everything here talks straight from this phone to plex.tv and your own server.
-// No relay, no AI, nothing to pay for.
+// Account calls go directly to Plex. Hosted server requests use the relay below.
 const PRODUCT = 'Flick Pick';
 const PLEX_TV = 'https://plex.tv/api/v2';
 
@@ -1465,7 +1464,10 @@ const NOT_REACHABLE = 'Can’t reach your Plex server from outside your home. In
 let connChecked = false; // found a working address this session
 async function serverUri() {
   if (connChecked && plex.server.uri) return plex.server.uri;
-  plex.server.uri = await findConnection(plex.server);
+  const server = plex.server;
+  const uri = await findConnection(server);
+  if (server !== plex.server) throw new Error('Server changed');
+  server.uri = uri;
   connChecked = true;
   savePlex();
   return plex.server.uri;
@@ -1473,11 +1475,12 @@ async function serverUri() {
 
 // A call to your Plex server. If the saved address stops answering (say, you left home), find another.
 async function pms(path, params = {}) {
-  const q = new URLSearchParams({ ...params, 'X-Plex-Token': plex.server.token }).toString();
+  const server = plex.server;
+  const q = new URLSearchParams({ ...params, 'X-Plex-Token': server.token }).toString();
   try {
     return await fetchJson(via(`${await serverUri()}${path}?${q}`), { timeout: 30000 });
   } catch (e) {
-    if (e.auth || !connChecked) throw e;
+    if (server !== plex.server || e.auth || !connChecked) throw e;
     connChecked = false;
     return fetchJson(via(`${await serverUri()}${path}?${q}`), { timeout: 30000 });
   }
@@ -1529,22 +1532,30 @@ function toMovie(x, section) {
   };
 }
 
-let refreshing = false;
+let refreshing = null;
 let syncError = '';
 async function refreshLibrary({ manual = false } = {}) {
-  if (!isConnected() || refreshing) return;
-  refreshing = true;
+  if (!isConnected()) return;
+  const { server, sections } = plex;
+  // Saving a selection replaces these objects, even when reselecting the same server.
+  if (refreshing?.server === server && refreshing.sections === sections) return;
+  const current = () => plex.server === server && plex.sections === sections;
+  refreshing = { server, sections };
   renderLibStatus();
   renderPlexOn();
   try {
     const before = new Set(lib.movies.map((m) => m.k));
     const movies = [];
-    for (const key of plex.sections) {
+    for (const key of sections) {
       const j = await pms(`/library/sections/${key}/all`, { type: 1, includeGuids: 0 });
+      if (!current()) return;
       for (const x of (j.MediaContainer && j.MediaContainer.Metadata) || []) movies.push(toMovie(x, key));
     }
     const added = before.size ? movies.filter((m) => !before.has(m.k)) : [];
-    try { lib.hol = await loadHolidayCollections(plex.sections); } catch (e) { /* keep the last ones */ }
+    let holidays = lib.hol;
+    try { holidays = await loadHolidayCollections(sections); } catch (e) { /* keep the last ones */ }
+    if (!current()) return;
+    lib.hol = holidays;
     holidaySets = null;
     lib.movies = movies;
     lib.at = Date.now();
@@ -1559,11 +1570,14 @@ async function refreshLibrary({ manual = false } = {}) {
     else if (manual) toast(`${movies.length} movies, all up to date`);
     if (!spinning) wheelSample = null;
   } catch (e) {
+    if (!current()) return;
     syncError = e.message === 'Failed to fetch' ? 'Can’t reach Plex' : e.message;
     if (manual) toast(syncError);
   } finally {
-    refreshing = false;
-    refreshViews();
+    if (current()) {
+      refreshing = null;
+      refreshViews();
+    }
   }
 }
 
@@ -1758,7 +1772,7 @@ $('#plexManualForm').addEventListener('submit', async (e) => {
   status.textContent = 'Connecting…';
   try {
     const { id } = await probe(url, '', 8000);
-    servers = [{ id, name: new URL(url).hostname, owned: true, token, conns: [{ uri: url, local: 1, relay: 0 }], online: true }];
+    servers = [{ id, name: new URL(url).hostname, owned: true, token, conns: [{ uri: url, local: useRelay ? 0 : 1, relay: 0 }], online: true }];
     status.textContent = '';
     renderPlexStep('pick');
     choosePickServer(id);
@@ -1792,7 +1806,7 @@ function renderPlexOn() {
   $('#plexOnServer').textContent = plex.server.name;
   $('#plexOnInfo').textContent = refreshing ? 'Updating from Plex…'
     : `${lib.movies.length} movies · updated ${ago(lib.at)}${syncError ? ` · ⚠️ ${syncError}` : ''}`;
-  $('#plexRefresh').disabled = refreshing;
+  $('#plexRefresh').disabled = !!refreshing;
 }
 function renderPlexBtn() {
   $('#plexBtn').classList.toggle('on', isConnected());
@@ -1822,6 +1836,8 @@ $('#plexSignOut').addEventListener('click', () => {
   accountName = '';
   plex.server = null;
   plex.sections = [];
+  refreshing = null;
+  plexSimilarCache.clear();
   savePlex();
   lib.movies = [];
   lib.at = 0;
@@ -2051,7 +2067,7 @@ const TV_KEY = 'movieSpinner.tv';
 const tv = load(TV_KEY, () => ({
   server: '',     // which server the channels were read from
   at: 0,          // when
-  channels: [],   // [{ key, num, name, oneShow, eps: [{ k, d, s, t, se, ep, y, th, r }] }]
+  channels: [],   // [{ key, section, num, name, oneShow, eps: [{ k, d, s, t, se, ep, y, th, r }] }]
   quality: 'auto',
   tsIp: '',       // the server's Tailscale address, for when you're away
 }));
@@ -2179,55 +2195,83 @@ function tvProgram(x) {
   };
 }
 const tvList = (j) => (j && j.MediaContainer && j.MediaContainer.Metadata) || [];
+// Empty collections are valid, but a missing or truncated response isn't a complete schedule.
+function tvItems(j, field = 'Metadata') {
+  const mc = j?.MediaContainer;
+  const items = mc?.[field] ?? (mc?.size === 0 ? [] : null);
+  if (!Array.isArray(items) || mc.size > items.length || mc.totalSize > items.length) {
+    throw new Error('Incomplete list from Plex');
+  }
+  return items;
+}
 async function tvCollection(key) {
   const out = { eps: [], failed: 0 };
   let kids;
-  try { kids = tvList(await pms(`/library/collections/${key}/children`)); } catch (e) { out.failed = 1; return out; }
+  try { kids = tvItems(await pms(`/library/collections/${key}/children`)); } catch (e) { out.failed = 1; return out; }
   // Read each show at once, but keep them in the collection's order
   const parts = await Promise.all(kids.map(async (x) => {
     if (x.type === 'show' || x.type === 'season') {
       try {
-        return tvList(await pms(`/library/metadata/${x.ratingKey}/${x.type === 'season' ? 'children' : 'allLeaves'}`)).map(tvProgram);
+        return tvItems(await pms(`/library/metadata/${x.ratingKey}/${x.type === 'season' ? 'children' : 'allLeaves'}`)).map(tvProgram);
       } catch (e) { out.failed++; return []; }
     }
     if (x.type === 'episode' || x.type === 'movie') return [tvProgram(x)];
     return [];
   }));
+  if (out.failed) return out;
   for (const p of parts) for (const e of p) if (e) out.eps.push(e);
   return out;
 }
 let tvReading = null;
 function readTvGuide() {
   if (!tvReading) {
+    const server = plex.server;
     tvReading = (async () => {
       const j = await pms('/library/sections');
-      const libs = ((j.MediaContainer && j.MediaContainer.Directory) || []).filter((d) => d.type === 'show' || d.type === 'movie');
+      const libs = tvItems(j, 'Directory').filter((d) => d.type === 'show' || d.type === 'movie');
+      const previous = new Map(tv.server === server.id ? tv.channels.map(ch => [ch.key, ch]) : []);
+      const missing = new Set();
       const found = [];
       for (const d of libs) {
-        const c = await pms(`/library/sections/${d.key}/collections`);
-        for (const x of tvList(c)) {
+        const section = String(d.key);
+        let collections;
+        try { collections = tvItems(await pms(`/library/sections/${section}/collections`)); }
+        catch { missing.add(section); continue; }
+        for (const x of collections) {
           const nm = tvRokuName(x.title);
-          if (nm) found.push({ key: String(x.ratingKey), ...nm });
+          if (nm) found.push({ key: String(x.ratingKey), section, ...nm });
         }
       }
-      found.sort((a, b) => a.num - b.num || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
-      const used = new Set();
-      for (const ch of found) { // two collections on one number: the second moves up, as on the Roku
-        while (used.has(ch.num)) ch.num++;
-        used.add(ch.num);
-      }
-      let failed = 0;
+      let failed = missing.size;
       const chans = [];
       for (let i = 0; i < found.length; i += 3) { // a few channels at a time
         const got = await Promise.all(found.slice(i, i + 3).map((ch) => tvCollection(ch.key)));
         got.forEach((g, n) => {
-          failed += g.failed;
+          const ch = found[i + n];
+          const old = previous.get(ch.key);
+          previous.delete(ch.key);
+          if (g.failed) {
+            failed += g.failed;
+            if (old) chans.push({ ...old, section: ch.section });
+            return;
+          }
           const shows = new Set(g.eps.map((e) => e.s));
-          chans.push({ ...found[i + n], eps: g.eps, oneShow: shows.size === 1 && !shows.has('') });
+          chans.push({ ...ch, eps: g.eps, oneShow: shows.size === 1 && !shows.has('') });
         });
       }
-      tv.server = plex.server.id;
-      tv.at = Date.now();
+      // Older phone caches have no section. Keep unmatched entries until all libraries answer.
+      for (const old of previous.values()) {
+        if (missing.has(old.section) || (!old.section && missing.size)) chans.push({ ...old });
+      }
+      chans.sort((a, b) => a.num - b.num || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
+      const used = new Set();
+      for (const ch of chans) {
+        while (used.has(ch.num)) ch.num++;
+        used.add(ch.num);
+      }
+      if (server !== plex.server) throw new Error('Server changed');
+      tv.server = server.id;
+      tv.at = failed ? 0 : Date.now(); // retry on the next guide tick, even with no previous copy
       tv.channels = chans;
       saveTv();
       tvChannelsReady();
@@ -2250,8 +2294,9 @@ async function refreshTvGuide(force) {
   $('#tvRead').textContent = 'Reading channels…';
   try {
     const failed = await readTvGuide();
-    $('#tvStatus').textContent = failed ? 'Some shows couldn’t be read from Plex, so a channel may be missing them.' : '';
+    $('#tvStatus').textContent = failed ? 'Some channels couldn’t update. Trying again shortly.' : '';
   } catch (e) {
+    tv.at = 0;
     $('#tvStatus').textContent = tvChannels.length ? '' : `Couldn’t read your channels: ${e.message === 'Failed to fetch' ? 'can’t reach your Plex server' : e.message}.`;
   }
   renderTvGuide();
@@ -2359,6 +2404,7 @@ function renderTvSel() {
     pic.onerror = () => { pic.hidden = true; };
   } else if (!src) pic.hidden = true;
   tvSummary(p.ep.k).then((s) => {
+    if (tvChannels[tvSel.row] !== ch) return;
     const cur = tvProgramAt(ch, Math.max(tvSel.t, tvNowS()));
     if (cur && cur.ep.k === p.ep.k) $('#tvIPlot').textContent = s;
   });
@@ -2413,18 +2459,18 @@ function tvGuideShown() {
   clearInterval(tvGuideTimer);
   tvChannelsReady();
   renderTvGuide();
-  refreshTvGuide(false);
+  refreshTvGuide(Date.now() - tv.at > 60000);
   if (isConnected()) findTvVideoUri();
   // Keep the clock, the time-now mark and the highlighted program current; redraw on the half hour
   tvGuideTimer = setInterval(() => {
     if ($('#view-tv').hidden) { clearInterval(tvGuideTimer); return; }
     if (document.visibilityState !== 'visible' || tvWatching) return;
+    if (!tvReading && Date.now() - tv.at > TV_READ_EVERY_MS) refreshTvGuide(false);
     if (tvHalfHour(tvNowS()) !== tvT0) { renderTvGuide(); return; }
     $('#tvClock').textContent = tvClockText(tvNowS());
     const line = $('#tvNowLine');
     if (line) line.style.left = `${TV_CH_W + tvX(tvNowS())}px`;
     renderTvSel();
-    if (Date.now() - tv.at > TV_READ_EVERY_MS) refreshTvGuide(false);
   }, 20000);
 }
 
@@ -2723,7 +2769,14 @@ $('#tvUp').addEventListener('click', (e) => { e.stopPropagation(); tvTune(tvRow 
 $('#tvDown').addEventListener('click', (e) => { e.stopPropagation(); tvTune(tvRow - 1); });
 $('#tvPause').addEventListener('click', (e) => {
   e.stopPropagation();
-  if (tvVideo.paused) { tvUserPaused = false; tvPlay(); } else { tvUserPaused = true; tvVideo.pause(); }
+  if (tvVideo.paused) {
+    tvUserPaused = false;
+    if (tvVideo.getAttribute('src')) tvPlay();
+    else tvStart(tvNowS());
+  } else {
+    tvUserPaused = true;
+    tvVideo.pause();
+  }
   renderTvBanner();
   tvShowUi();
 });

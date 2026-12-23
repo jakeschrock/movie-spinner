@@ -99,7 +99,7 @@ function load(p as Dynamic) as Dynamic
     m.loading = true
     m.top.status = "loading"
     m.hint.text = "LOOKING FOR CHANNEL CHANGES IN PLEX…"
-    tvTask("channels", {}, "onChannels")
+    m.channelTask = tvTask("channels", {}, "onChannels")
     return invalid
 end function
 
@@ -117,6 +117,9 @@ end function
 
 function reset(p as Dynamic) as Dynamic
     close(invalid)
+    if m.channelTask <> invalid then m.channelTask.unobserveField("result")
+    m.channelTask = invalid
+    m.loading = false
     m.server = invalid
     m.channels = []
     m.loaded = false
@@ -167,6 +170,7 @@ sub onChannels(e as Object)
     m.hint.text = guideHint()
     if not r.ok
         m.loadError = r.error
+        m.loadedAt = 0
         m.top.status = "error"
         if m.top.visible and m.mode = "guide" then renderAll()
         return
@@ -175,7 +179,21 @@ sub onChannels(e as Object)
     curKey = ""
     if m.row < m.channels.Count() then curKey = m.channels[m.row].key
     list = r.channels
+    if r.failedParts > 0
+        for each old in m.channels
+            if r.failedSections.DoesExist(old.section) or r.failedChannels.DoesExist(old.key) then list.push(old)
+        end for
+        m.loadError = "Some channels couldn’t update"
+    end if
+    ' Resolve number collisions after restoring channels from failed reads.
+    list.SortBy("name", "i")
+    list.SortBy("num")
+    used = {}
     for each ch in list
+        while used.DoesExist(ch.num.ToStr())
+            ch.num = ch.num + 1
+        end while
+        used[ch.num.ToStr()] = true
         tvPrepare(ch)
     end for
     m.channels = list
@@ -184,10 +202,10 @@ sub onChannels(e as Object)
         if list[i].key = curKey then m.row = i
         if list[i].key = m.watchKey then m.watchRow = i
     end for
-    m.loaded = true
-    m.loadedAt = tvNow()
+    m.loaded = (r.failedParts = 0)
+    if m.loaded then m.loadedAt = tvNow() else m.loadedAt = 0
     m.top.channelCount = list.Count()
-    m.top.status = ""
+    if m.loaded then m.top.status = "" else m.top.status = "error"
     if m.top.visible and m.mode = "guide"
         refocus()
         renderAll()
@@ -337,7 +355,7 @@ sub onTick()
         end if
     end if
     renderAll()
-    if m.loaded and now - m.loadedAt >= 1800 then load(invalid)
+    if now - m.loadedAt >= 1800 then load(invalid)
 end sub
 
 ' ---------------------------------------------------------------- the guide: drawing
