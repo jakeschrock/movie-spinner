@@ -18,6 +18,7 @@ sub init()
     m.px = rrPixel()
     m.sz = shelfSizes(m.px)
     m.big = pulledSizes(m.px)
+    m.low = footSizes(m.px)
     m.fonts = {}
     m.designs = {}
     m.logoTitles = {} ' a logo's id -> its typed title (hidden once the logo is in) and whether it's printed in black
@@ -79,6 +80,13 @@ end function
 function pulledSizes(px as Float) as Object
     if px > 1 then return { w: 66, h: 369, k: 66 / 45, foot: 45, top: 90, face: 351, lid: 45 }
     return { w: 68, h: 371, k: 68 / 46, foot: 46, top: 92, face: 352, lid: 46 }
+end function
+
+' The part below the title is drawn on its own, about the size it comes out at: thin lines drawn big and then
+' squeezed that small would break up.
+function footSizes(px as Float) as Object
+    if px > 1 then return { w: 51, h: 219, k: 51 / 45 }
+    return { w: 52, h: 218, k: 52 / 46 }
 end function
 
 function BAY_W() as Integer
@@ -494,8 +502,9 @@ end function
 
 ' A spine: a matte cardboard sleeve, seen edge-on. It's designed at 50 x 273; spot() and spotY() bring each
 ' measurement to this TV's size, and every printed line lands on whole pixels.
+' part: only what's in its "top" (down to the title) or its "foot"; both, if it isn't given.
 ' Returns where its pictures go, for sharpen().
-function drawSpine(t as Object, mv as Object, skinName as String, uris as Object) as Object
+function drawSpine(t as Object, mv as Object, skinName as String, uris as Object, part = "" as String) as Object
     d = design(mv)
     W = 50
     H = 273
@@ -506,7 +515,7 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
     top = at.top
     bottom = at.bottom
     art = invalid
-    if uris.poster <> ""
+    if uris.poster <> "" and part <> "top"
         art = t.createChild("Group")
         art.translation = [spot(3), spotY(H - 106)]
         p = art.createChild("Poster")
@@ -514,10 +523,12 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
         p.uri = uris.poster
     end if
     if d.layout = "band"
-        printed(t, d.accent, 0, 0, W, 52)
-        spineLabel(t, d.mark, "spine", 28, d.bandInk, 0, 4, W, 44)
+        if part <> "foot"
+            printed(t, d.accent, 0, 0, W, 52)
+            spineLabel(t, d.mark, "spine", 28, d.bandInk, 0, 4, W, 44)
+        end if
     else
-        spineLabel(t, d.mark, "spine", 28, d.ink, 0, 4, W, 44)
+        if part <> "foot" then spineLabel(t, d.mark, "spine", 28, d.ink, 0, 4, W, 44)
         if d.layout = "rule"
             for each y in [50, 56, bottom - 2, bottom + 3]
                 printed(t, d.accent, 0, y, W, 3)
@@ -532,22 +543,28 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
     end if
 
     ' the title (or its logo from Plex), reading up the spine
-    tg = t.createChild("Group")
-    tg.translation = [0, spotY(bottom)]
-    tg.rotation = 1.5708
-    title = spineTitle(tg, mv.t, d, at.span)
-    if uris.logo <> "" then spineLogo(tg, "lg" + t.id, uris.logo, at.span, d, [title])
+    tg = invalid
+    title = invalid
+    if part <> "foot"
+        tg = t.createChild("Group")
+        tg.translation = [0, spotY(bottom)]
+        tg.rotation = 1.5708
+        title = spineTitle(tg, mv.t, d, at.span)
+        if uris.logo <> "" then spineLogo(tg, "lg" + t.id, uris.logo, at.span, d, [title])
+    end if
 
     ' the foot: rating, VHS, catalog number
-    rating = spineRating(mv.r)
-    rw = Len(rating) * 9 + 10
-    if rw > W - 4 then rw = W - 4
-    printedFrame(t, d.ink, d.sleeve, (W - rw) / 2, H - 67, rw, 21, 1)
-    spineLabel(t, rating, "bold", 14, d.ink, 0, H - 67 + 2 * (m.px - 1), W, 21)
-    v = t.createChild("Poster")
-    v.setFields({ uri: "pkg:/images/vhs_logo.png", translation: [spot(5), spotY(H - 42)], width: spot(W - 5) - spot(5), height: spotY(H - 25) - spotY(H - 42), blendColor: d.ink })
-    cat = spineLabel(t, d.catNo, "text", 12, d.ink, 0, H - 23, W, 15)
-    cat.opacity = 0.8
+    if part <> "top"
+        rating = spineRating(mv.r)
+        rw = Len(rating) * 9 + 10
+        if rw > W - 4 then rw = W - 4
+        printedFrame(t, d.ink, d.sleeve, (W - rw) / 2, H - 67, rw, 21, 1)
+        spineLabel(t, rating, "bold", 14, d.ink, 0, H - 67 + 2 * (m.px - 1), W, 21)
+        v = t.createChild("Poster")
+        v.setFields({ uri: "pkg:/images/vhs_logo.png", translation: [spot(5), spotY(H - 42)], width: spot(W - 5) - spot(5), height: spotY(H - 25) - spotY(H - 42), blendColor: d.ink })
+        cat = spineLabel(t, d.catNo, "text", 12, d.ink, 0, H - 23, W, 15)
+        cat.opacity = 0.8
+    end if
 
     ' shelf light and the cardboard's wear, sized for this TV
     res = "1080"
@@ -557,7 +574,9 @@ function drawSpine(t as Object, mv as Object, skinName as String, uris as Object
 
     ' One label per spine. Watchlist and arrival labels take precedence.
     sticker = rrSticker(rrKeyHash(mv.k), isNew(mv), mv.staff)
-    if sticker <> "" then stick(t, sticker, mv, d)
+    where = "top"
+    if sticker = "barcode" or sticker = "number" or sticker = "residue" then where = "foot"
+    if sticker <> "" and (part = "" or part = where) then stick(t, sticker, mv, d)
     if mv.w
         rrRect(t, "0x00000029", 0, 0, m.sz.w, m.sz.h)
     end if
@@ -877,12 +896,13 @@ sub initPulls()
     b = m.big
     e = m.sz.edge
 
-    ' where the slices are cut, from foot (0) to top (1): finest along the title
-    m.cuts = [0, 0.1, 0.2, 0.3, 0.39]
+    ' where the slices are cut, from foot (0) to top (1): between the number, VHS, rating and poster, then finely
+    ' along the title and the mark
+    m.cuts = [0, 0.0913, 0.161, 0.2534, 0.39]
     for i = 1 to 9
         m.cuts.push(0.39 + 0.39 * i / 9)
     end for
-    m.cuts.append([0.835, 0.89, 0.945, 1])
+    m.cuts.append([0.82, 0.856, 0.892, 0.928, 0.964, 1])
     slices = m.cuts.Count() - 1
     steps = []
     for i = 0 to 5
@@ -909,16 +929,25 @@ sub initPulls()
         end for
         pl.spine = g.createChild("Group")
         pl.spine.translation = [0, -4000]
+        pl.base = g.createChild("Group")
+        pl.base.translation = [200, -4000]
 
         ' a slice's own corner is the middle of its lower edge; it shows a line more below, so no gaps open up
         for j = 0 to slices - 1
             slice = g.createChild("Group")
             slice.id = "pull" + n + "Slice" + j.ToStr()
-            high = (m.cuts[j + 1] - m.cuts[j]) * b.h
-            slice.clippingRect = [-b.w / 2, -high, b.w, high + 2]
+            f = flat(j)
+            high = (m.cuts[j + 1] - m.cuts[j]) * f.h
+            slice.clippingRect = [-f.w / 2, -high, f.w, high + m.px]
             sheet = slice.createChild("Group")
-            sheet.translation = [-b.w / 2, -b.h * (1 - m.cuts[j])]
-            pl.slices.push({ sheet: sheet, from: b.h * (1 - m.cuts[j + 1]), to: b.h * (1 - m.cuts[j]) + 2 })
+            sheet.translation = [-f.w / 2, -f.h * (1 - m.cuts[j])]
+            over = sheet
+            if j < 4 ' a long title can reach down here
+                over = slice.createChild("Group")
+                over.translation = sheet.translation
+                over.scale = [f.w / b.w, f.h / b.h]
+            end if
+            pl.slices.push({ sheet: sheet, over: over, low: j < 4, from: m.cuts[j] - m.px / f.h, to: m.cuts[j + 1] })
             sizes = []
             places = []
             for each st in steps
@@ -970,6 +999,12 @@ sub initPulls()
     end for
 end sub
 
+' The size a slice's part of the spine is drawn: the four lowest are the foot's
+function flat(j as Integer) as Object
+    if j < 4 then return m.low
+    return m.big
+end function
+
 sub moves(pl as Object, node as Object, field as String, values as Object)
     pl.moves.push({ node: node, field: field, values: values })
 end sub
@@ -990,9 +1025,10 @@ function tilted(t as Float) as Object
     out = { sizes: [], places: [], shade: t }
     last = m.cuts.Count() - 1
     for j = 0 to last - 1
-        ' as wide as its upper edge should be: what sticks out is under the outline
-        wide = b.foot / (1 - near * m.cuts[j + 1])
-        out.sizes.push([wide / b.w, (ups[j + 1] - ups[j]) / ((m.cuts[j + 1] - m.cuts[j]) * b.h)])
+        ' as wide as its upper edge should be and a little more: what sticks out is under the outline
+        wide = b.foot / (1 - near * m.cuts[j + 1]) + 4 * m.px
+        f = flat(j)
+        out.sizes.push([wide / f.w, (ups[j + 1] - ups[j]) / ((m.cuts[j + 1] - m.cuts[j]) * f.h)])
         out.places.push([0, -ups[j]])
     end for
     top = b.foot / (1 - near)
@@ -1018,51 +1054,63 @@ function along(values as Object, t as Float) as Dynamic
     return a + (b - a) * f
 end function
 
-' The same node again. A copied picture only loads when it's told its address.
+' The same node again, built from scratch: the TV's own clone() forgets where things go, how they're turned and
+' how words are lined up (though it says it didn't).
 function copyOf(node as Object) as Object
-    twin = node.clone(true)
-    loadAgain(twin)
-    return twin
-end function
-
-sub loadAgain(node as Object)
-    if node.subtype() = "Poster"
-        uri = node.uri
-        node.uri = ""
-        node.uri = uri
+    kind = node.subtype()
+    twin = CreateObject("roSGNode", kind)
+    if kind = "Rectangle"
+        twin.setFields({ translation: node.translation, width: node.width, height: node.height, color: node.color, opacity: node.opacity })
+        return twin
+    end if
+    twin.setFields({ rotation: node.rotation, scale: node.scale, scaleRotateCenter: node.scaleRotateCenter, translation: node.translation, opacity: node.opacity, visible: node.visible })
+    if kind = "Poster"
+        twin.setFields({ width: node.width, height: node.height, loadDisplayMode: node.loadDisplayMode, blendColor: node.blendColor })
+        twin.uri = node.uri
+    else if kind = "Label"
+        twin.setFields({ font: node.font, text: node.text, color: node.color, width: node.width, height: node.height, horizAlign: node.horizAlign, vertAlign: node.vertAlign })
     end if
     for each child in node.getChildren(-1, 0)
-        loadAgain(child)
+        twin.appendChild(copyOf(child))
     end for
-end sub
+    return twin
+end function
 
 ' Copies of the flat drawing's parts, in the slices they reach
 sub copyParts(pl as Object)
     pl.copies = {}
-    parts = pl.spine.getChildren(-1, 0)
-    for i = 0 to parts.Count() - 1
-        part = parts[i]
-        part.id = "part" + i.ToStr()
-        y0 = 0
-        y1 = m.big.h
-        if part.isSameNode(pl.title)
-            y1 = part.translation[1]
-            y0 = y1 - pl.spots.span
-        else
-            r = part.boundingRect()
-            if r.height > 0
+    for each low in [true, false]
+        from = pl.spine
+        high = m.big.h
+        if low
+            from = pl.base
+            high = m.low.h
+        end if
+        parts = from.getChildren(-1, 0)
+        for i = 0 to parts.Count() - 1
+            part = parts[i]
+            part.id = "part" + i.ToStr()
+            if low then part.id = "low" + part.id
+            isTitle = not low and part.isSameNode(pl.title)
+            if isTitle
+                y1 = part.translation[1]
+                y0 = y1 - pl.spots.span
+            else
+                r = part.boundingRect()
                 y0 = r.y
                 y1 = r.y + r.height
             end if
-        end if
-        copies = []
-        for each slice in pl.slices
-            if y0 < slice.to and y1 > slice.from
-                copies.push({ sheet: slice.sheet, at: slice.sheet.getChildCount() })
-                slice.sheet.appendChild(copyOf(part))
-            end if
+            copies = []
+            for each slice in pl.slices
+                if (slice.low = low or isTitle) and 1 - y1 / high < slice.to and 1 - y0 / high > slice.from
+                    sheet = slice.sheet
+                    if isTitle then sheet = slice.over
+                    copies.push({ sheet: sheet, at: sheet.getChildCount() })
+                    sheet.appendChild(copyOf(part))
+                end if
+            end for
+            pl.copies[part.id] = copies
         end for
-        pl.copies[part.id] = copies
     end for
 end sub
 
@@ -1124,8 +1172,11 @@ sub pullOut(pl as Object, shelf as Object, animate as Boolean)
     ' drawn at the big size, with the shelf's small pictures (they're loaded already) until the remote settles
     uris = spineArt(mv)
     keep = m.sz
+    m.sz = m.low
+    art = drawSpine(pl.base, mv, "pull", uris, "foot").art
     m.sz = m.big
-    pl.spots = drawSpine(pl.spine, mv, "pull", uris)
+    pl.spots = drawSpine(pl.spine, mv, "pull", uris, "top")
+    pl.spots.art = art
     m.sz = keep
     pl.title = pl.spots.tg
     copyParts(pl)
@@ -1211,8 +1262,10 @@ sub putBack(pl as Object)
     pl.title = invalid
     pl.copies = {}
     pl.spine.removeChildren(pl.spine.getChildren(-1, 0))
+    pl.base.removeChildren(pl.base.getChildren(-1, 0))
     for each slice in pl.slices
         slice.sheet.removeChildren(slice.sheet.getChildren(-1, 0))
+        if slice.low then slice.over.removeChildren(slice.over.getChildren(-1, 0))
     end for
 end sub
 
@@ -1222,7 +1275,7 @@ sub sharpen(pl as Object)
     spots = pl.spots
     pl.spots = invalid ' once is enough
     keep = m.sz
-    m.sz = m.big
+    m.sz = m.low
     uris = spineArt(pl.mv)
     if spots.art <> invalid
         p = spots.art.createChild("Poster")
@@ -1230,6 +1283,8 @@ sub sharpen(pl as Object)
         p.uri = uris.poster
         copyAgain(pl, spots.art)
     end if
+    m.sz = m.big
+    uris = spineArt(pl.mv)
     if uris.logo <> ""
         d = design(pl.mv)
         under = [spots.title]
