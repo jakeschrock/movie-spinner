@@ -423,8 +423,8 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     if hasPhoto
         bottom = bottom - 40
         art = t.createChild("Poster")
-        art.setFields({ translation: [3, H - 106], width: W - 6, height: 37, loadWidth: 88, loadHeight: 80, loadDisplayMode: "scaleToZoom" })
-        art.uri = m.top.serverUri + "/photo/:/transcode?width=88&height=80&minSize=1&url=" + rrEscape(mv.th) + "&X-Plex-Token=" + rrEscape(m.top.token)
+        art.setFields({ translation: [3, H - 106], width: W - 6, height: 37, loadWidth: 48, loadHeight: 40, loadDisplayMode: "scaleToZoom" })
+        art.uri = m.top.serverUri + "/photo/:/transcode?width=48&height=40&minSize=1&url=" + rrEscape(mv.th) + "&X-Plex-Token=" + rrEscape(m.top.token)
     end if
     if d.layout = "band"
         rrRect(t, d.accent, 0, 0, W, 52)
@@ -476,7 +476,7 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
     l.setFields({ width: tw + 2, height: W - 2, vertAlign: "center", horizAlign: "left", scale: [sc, 1], translation: [6 + (room - tw * sc) / 2, 0] })
     if mv.lg <> "" and m.top.serverUri <> ""
         p = tg.createChild("Poster")
-        p.setFields({ translation: [5, 5], width: span - 10, height: W - 12, loadDisplayMode: "scaleToFit", loadWidth: 160, loadHeight: 40, opacity: 0 })
+        p.setFields({ translation: [5, 5], width: span - 10, height: W - 12, loadDisplayMode: "scaleToFit", loadWidth: 128, loadHeight: 40, opacity: 0 })
         ' logos are made for dark backgrounds, so on a light sleeve they're printed in black, as on the phone
         p.id = "lg" + t.id
         if d.light then p.blendColor = "0x000000FF"
@@ -499,9 +499,9 @@ function buildTape(shelf as Object, s as Integer, i as Integer) as Object
 
     ' shelf light and the card's shading
     sh = t.createChild("Poster")
-    sh.setFields({ uri: "pkg:/images/box_spine_light.png", width: W, height: H, opacity: 0.55 })
+    sh.setFields({ uri: "pkg:/images/box_spine_light.png", width: W, height: H, loadWidth: 50, loadHeight: 288, opacity: 0.55 })
     surface = t.createChild("Poster")
-    surface.setFields({ uri: "pkg:/images/spine-" + d.wear.ToStr() + ".png", width: W, height: H, opacity: rrWearStrength(d.wear) })
+    surface.setFields({ uri: "pkg:/images/spine-" + d.wear.ToStr() + ".png", width: W, height: H, loadWidth: 50, loadHeight: 288, opacity: rrWearStrength(d.wear) })
 
     ' One label per spine. Watchlist and arrival labels take precedence.
     sticker = rrSticker(rrKeyHash(mv.k), isNew(mv), mv.staff)
@@ -579,7 +579,7 @@ end sub
 
 ' The movie's title logo from Plex, see-through, small enough for a spine
 function logoUrl(mv as Object) as String
-    q = "width=160&height=40&format=png&url=" + rrEscape(mv.lg)
+    q = "width=128&height=40&format=png&url=" + rrEscape(mv.lg)
     return m.top.serverUri + "/photo/:/transcode?" + q + "&X-Plex-Token=" + rrEscape(m.top.token)
 end function
 
@@ -689,7 +689,11 @@ sub showDetails(mv as Object)
         if genres.Count() < 2 then genres.push(UCase(g))
     end for
     parts.push(rrJoin(genres, ", "))
-    if isNew(mv) then parts.push("NEW RELEASE")
+    if isNew(mv)
+        parts.push("NEW ARRIVAL")
+    else if mv.staff
+        parts.push("STAFF PICK")
+    end if
     if mv.w then parts.push("SEEN IT")
     m.vMeta.text = rrJoin(parts, " · ")
 end sub
@@ -700,6 +704,7 @@ end sub
 sub onFade()
     m.coverFade.control = "stop"
     if m.top.fade = "in"
+        if m.pulled = invalid then refocus(false)
         m.coverFadeI.keyValue = [1.0, 0.0]
     else
         m.coverFadeI.keyValue = [m.cover.opacity, 1.0]
@@ -709,7 +714,19 @@ sub onFade()
 end sub
 
 sub onCoverFade()
-    if m.coverFade.state = "stopped" then m.top.faded = m.top.fade
+    if m.coverFade.state <> "stopped" then return
+    if m.top.fade = "out"
+        ' Release poster and logo textures before loading the full-size cover.
+        m.later.control = "stop"
+        if m.focusFrame.getParent() <> invalid then m.focusFrame.getParent().removeChild(m.focusFrame)
+        m.pulled = invalid
+        m.logoTitles = {}
+        for each sh in m.shelves
+            sh.row.removeChildren(sh.row.getChildren(-1, 0))
+            sh.built = {}
+        end for
+    end if
+    m.top.faded = m.top.fade
 end sub
 
 function current(arg = invalid as Dynamic) as Dynamic

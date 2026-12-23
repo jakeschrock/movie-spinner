@@ -109,7 +109,7 @@ sub onToFrontState()
     end if
 end sub
 
-' The back's pictures (cardboard light and wear, its shadow, the still from the film) take about 10 MB of the
+' The back's pictures (cardboard light and wear, its shadow, the still from the film) share the
 ' TV's picture memory, so they're loaded only while the box is turned over
 sub loadBack()
     m.stillFailed = false

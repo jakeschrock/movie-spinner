@@ -35,7 +35,7 @@
 
     <!-- the focused tape -->
     <Group id="cassette" translation="[96,951]" visible="false">
-      <Poster uri="pkg:/images/cassette.jpg" width="220" height="120"/>
+      <Poster uri="pkg:/images/cassette.jpg" loadWidth="220" loadHeight="120" width="220" height="120"/>
       <Label id="cassetteLabel" translation="[68,39]" width="84" height="37" color="0x201915FF"
         wrap="true" maxLines="2" horizAlign="center" vertAlign="center"/>
     </Group>

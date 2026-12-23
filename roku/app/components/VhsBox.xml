@@ -19,7 +19,7 @@
   <children>
     <Group id="frontSide">
       <Group id="boxArt" opacity="0">
-        <Poster id="boxShadow" uri="pkg:/images/box_shadow_front.png"/>
+        <Poster id="boxShadow" loadWidth="260" loadHeight="375" uri="pkg:/images/box_shadow_front.png"/>
         <Poster id="painted"/>
       </Group>
       <!-- only if painting fails: the poster, flat -->
@@ -28,16 +28,16 @@
 
     <Group id="backSide" visible="false" scaleRotateCenter="[300,450]">
       <!-- the back's pictures load only while it's turned over (see loadBack) -->
-      <Poster id="backShadowPic" translation="[-48,-48]" width="696" height="996"/>
+      <Poster id="backShadowPic" loadWidth="174" loadHeight="249" translation="[-48,-48]" width="696" height="996"/>
       <Rectangle id="backBg" width="600" height="900"/>
       <Group id="backFrame"/>
       <Label id="backTag" translation="[40,34]" width="520" horizAlign="center" wrap="true" maxLines="2"/>
       <Label id="backTitle" translation="[40,60]" width="520" horizAlign="center" wrap="true" maxLines="2"/>
-      <Poster id="backLogo" translation="[60,60]" width="480" height="104" loadDisplayMode="scaleToFit" loadWidth="960" loadHeight="208" visible="false"/>
+      <Poster id="backLogo" translation="[60,60]" width="480" height="104" loadDisplayMode="scaleToFit" loadWidth="480" loadHeight="104" visible="false"/>
       <Group id="photo" translation="[30,190]">
         <Rectangle id="photoMat" width="540" height="250" color="0xF4F1EAFF"/>
         <Poster id="insetPhoto" translation="[5,5]" width="260" height="180" loadDisplayMode="scaleToZoom" loadWidth="372" loadHeight="560"/>
-        <Poster id="still" translation="[7,7]" width="526" height="236" loadDisplayMode="scaleToZoom" loadWidth="1052" loadHeight="472"/>
+        <Poster id="still" translation="[7,7]" width="526" height="236" loadDisplayMode="scaleToZoom" loadWidth="600" loadHeight="270"/>
       </Group>
       <Label id="backSum" translation="[40,460]" width="520" wrap="true" lineSpacing="4"/>
       <!-- the credits, set tall and narrow as on real sleeves -->
@@ -51,8 +51,8 @@
       <Label id="backSpecs" translation="[40,820]" width="380" maxLines="1"/>
       <Label id="finePrint" translation="[40,844]" width="380" wrap="true" maxLines="2" lineSpacing="0"/>
       <Group id="barcode" translation="[426,826]"/>
-      <Poster id="backLightPic" width="600" height="900"/>
-      <Poster id="backWearPic" width="600" height="900" opacity="0.10"/>
+      <Poster id="backLightPic" loadWidth="300" loadHeight="450" width="600" height="900"/>
+      <Poster id="backWearPic" loadWidth="300" loadHeight="450" width="600" height="900" opacity="0.10"/>
     </Group>
 
     <Animation id="artIn" duration="0.2" easeFunction="linear">
